@@ -43,6 +43,9 @@ pub struct RemoteDesktopConnectRequest {
     pub gateway_credential_id: Option<String>,
     #[serde(default)]
     pub credential_id: Option<String>,
+    /// RDP only: SHA-256 of the server certificate to trust (hex, colons allowed).
+    #[serde(default)]
+    pub pinned_cert_sha256: Option<String>,
     pub width: u16,
     pub height: u16,
     #[serde(default = "default_color_depth")]
@@ -242,6 +245,12 @@ impl RemoteDesktopManager {
             gateway_username: request.gateway_username,
             gateway_credential_ref: (!gateway_credential_id.is_empty())
                 .then_some(gateway_credential_id),
+            pinned_cert_sha256: request
+                .pinned_cert_sha256
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned),
             display: DisplaySize {
                 width: request.width,
                 height: request.height,
@@ -1633,6 +1642,7 @@ mod tests {
             gateway_username: None,
             gateway_credential_id: None,
             credential_id: None,
+            pinned_cert_sha256: None,
             width: 1024,
             height: 768,
             color_depth: 32,

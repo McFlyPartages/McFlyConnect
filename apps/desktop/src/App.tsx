@@ -219,6 +219,7 @@ type RemoteDesktopConnectRequest = {
   gatewayUsername?: string;
   gatewayCredentialId?: string;
   credentialId?: string;
+  pinnedCertSha256?: string;
   width: number;
   height: number;
   colorDepth: number;
@@ -3112,6 +3113,7 @@ function App() {
         gatewayUsername: profile.gateway?.username ?? undefined,
         gatewayCredentialId: profile.gateway?.credential_ref ?? undefined,
         credentialId,
+        pinnedCertSha256: protocol === "rdp" ? session.pinned_fingerprint ?? undefined : undefined,
         width: profile.width,
         height: profile.height,
         colorDepth: profile.color_depth,
@@ -6158,6 +6160,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
   const remoteDesktopClipboardAvailable = session.protocol === "VNC" || nativeRdpClipboardAvailable;
   const supportsStartup = isSsh || isLocal;
   const [desktopDomain, setDesktopDomain] = useState(session.remote_desktop_profile?.domain ?? "");
+  const [rdpPinnedCert, setRdpPinnedCert] = useState(session.protocol === "RDP" ? session.pinned_fingerprint ?? "" : "");
   const [gatewayEndpoint, setGatewayEndpoint] = useState(session.remote_desktop_profile?.gateway?.endpoint ?? "");
   const [gatewayUsername, setGatewayUsername] = useState(session.remote_desktop_profile?.gateway?.username ?? "");
   const [gatewayCredentialRef, setGatewayCredentialRef] = useState(session.remote_desktop_profile?.gateway?.credential_ref ?? "");
@@ -6237,6 +6240,10 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
       }
     }
     let remoteDesktopProfile = session.remote_desktop_profile;
+    if (session.protocol === "RDP" && rdpPinnedCert.trim() && !/^[0-9a-fA-F]{64}$/.test(rdpPinnedCert.trim().replace(/:/g, ""))) {
+      setAuthError("The server certificate fingerprint must be 64 hexadecimal digits (SHA-256).");
+      return;
+    }
     if (isRemoteDesktop) {
       const parsedProfile = parseRemoteDesktopProfile(session.protocol === "RDP" ? "RDP" : "VNC", {
         domain: desktopDomain,
@@ -6270,6 +6277,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
       environment,
       auth,
       remote_desktop_profile: remoteDesktopProfile,
+      pinned_fingerprint: session.protocol === "RDP" ? rdpPinnedCert.trim() || null : session.pinned_fingerprint ?? null,
       server_alive_interval: isSsh ? parsedServerAliveInterval : session.server_alive_interval ?? null,
     };
     setSaving(true);
@@ -6350,6 +6358,11 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
               Domain <span className="optional">optional</span>
               <input value={desktopDomain} onChange={(event) => setDesktopDomain(event.target.value)} placeholder="WORKGROUP" />
               <small>Passed as RDP session metadata; credentials remain opaque references.</small>
+            </label>}
+            {session.protocol === "RDP" && <label>
+              Server certificate SHA-256 <span className="optional">optional</span>
+              <input value={rdpPinnedCert} onChange={(event) => setRdpPinnedCert(event.target.value)} placeholder="AA:BB:CC:… (64 hex digits)" />
+              <small>Trusts exactly this certificate (Windows uses a self-signed one). Connect once to read its fingerprint in the error message.</small>
             </label>}
             {session.protocol === "RDP" && <>
               <label>
@@ -6739,6 +6752,7 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
         gatewayUsername: protocol === "rdp" ? gatewayUsername.trim() || undefined : undefined,
         gatewayCredentialId: protocol === "rdp" ? gatewayCredentialId.trim() || undefined : undefined,
         credentialId: credentialId.trim() || undefined,
+        pinnedCertSha256: protocol === "rdp" ? pinnedFingerprint.trim() || undefined : undefined,
         width: Number(desktopWidth),
         height: Number(desktopHeight),
         colorDepth: Number(desktopColorDepth),
@@ -7014,6 +7028,11 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
                     {protocol === "rdp" && <label>
                       Domain <span className="optional">optional</span>
                       <input value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="WORKGROUP" />
+                    </label>}
+                    {protocol === "rdp" && <label className="quick-connect-wide">
+                      Server certificate SHA-256 <span className="optional">optional</span>
+                      <input value={pinnedFingerprint} onChange={(event) => setPinnedFingerprint(event.target.value)} placeholder="AA:BB:CC:… (64 hex digits)" />
+                      <small>Windows presents a self-signed certificate. Connect once: the error shows its fingerprint; paste it here to trust exactly that certificate.</small>
                     </label>}
                     {protocol === "rdp" && <>
                       <label>

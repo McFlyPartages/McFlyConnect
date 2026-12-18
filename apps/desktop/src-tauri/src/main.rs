@@ -1499,7 +1499,13 @@ fn session_save_remote_desktop(
         auth,
         last_used_at: None,
         known_hosts_path: None,
-        pinned_fingerprint: None,
+        // RDP: SHA-256 of the pinned server certificate (hex); unused by VNC.
+        pinned_fingerprint: request
+            .pinned_cert_sha256
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned),
         x11_display: None,
         x11_single_connection: false,
         server_alive_interval: None,
