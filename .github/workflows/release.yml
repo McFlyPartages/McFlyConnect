@@ -64,7 +64,7 @@ jobs:
       - name: Check binary startup
         shell: bash
         run: |
-          binary=target/release/mobarust
+          binary=target/release/mcflyconnect
           if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
           "$binary" --version
       - name: Collect installers and checksums
@@ -91,4 +91,4 @@ jobs:
       - name: Publish preview with installers
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --prerelease --title "MobaRust $GITHUB_REF_NAME — Desktop Preview" --notes-file docs/release/preview-notes.md
+        run: gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --prerelease --title "McFlyConnect $GITHUB_REF_NAME — Desktop Preview" --notes-file docs/release/preview-notes.md

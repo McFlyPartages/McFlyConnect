@@ -2,7 +2,7 @@
 resolver = "2"
 
 [package]
-name = "mobarust-rdp-helper"
+name = "mcflyconnect-rdp-helper"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
@@ -22,7 +22,7 @@ ironrdp-tls = { path = "ironrdp-tls-validated", features = ["rustls"] }
 ironrdp-connector = "0.10.0"
 ironrdp-pdu = "0.9.0"
 ironrdp-server = { version = "0.13.0", default-features = false, features = ["helper"], optional = true }
-mobarust-remote-desktop = { path = "../../crates/mobarust-remote-desktop" }
+mcflyconnect-remote-desktop = { path = "../../crates/mcflyconnect-remote-desktop" }
 smallvec = "1.15"
 tokio = { version = "1.47", features = ["io-std", "io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
 zeroize = "1.9"

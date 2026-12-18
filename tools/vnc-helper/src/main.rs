@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use jpeg_decoder::{ColorTransform, Decoder, PixelFormat as JpegPixelFormat};
-use mobarust_remote_desktop::{
+use mcflyconnect_remote_desktop::{
     DEFAULT_REMOTE_DESKTOP_RECONNECT_ATTEMPTS, DEFAULT_REMOTE_DESKTOP_RECONNECT_ENABLED,
     DesktopProtocol, DisplaySize, HelperCapabilities, HelperCommand, HelperCredential,
     HelperCredentialKind, HelperEvent, HelperProtocolError, HelperState, MAX_CLIPBOARD_BYTES,
@@ -1005,7 +1005,7 @@ async fn send_error<W: AsyncWrite + Unpin>(
     write_event_frame(
         writer,
         &HelperEvent::Diagnostic {
-            level: mobarust_remote_desktop::DiagnosticLevel::Error,
+            level: mcflyconnect_remote_desktop::DiagnosticLevel::Error,
             message: message.to_owned(),
         },
     )
@@ -1054,8 +1054,8 @@ where
 
     while let Some(argument) = iterator.next() {
         match argument.as_str() {
-            "--mobarust-protocol" => {
-                if next_argument(&mut iterator, "--mobarust-protocol")? != "vnc" {
+            "--mcflyconnect-protocol" => {
+                if next_argument(&mut iterator, "--mcflyconnect-protocol")? != "vnc" {
                     return Err(ArgumentError(
                         "only the vnc helper protocol is supported".into(),
                     ));
@@ -1230,7 +1230,7 @@ mod tests {
     fn parser_accepts_loopback_metadata_without_secret_arguments() {
         let arguments = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "vnc",
                 "--host",
                 "127.0.0.1",
@@ -1256,7 +1256,7 @@ mod tests {
     fn parser_accepts_explicit_clipboard_opt_in() {
         let arguments = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "vnc",
                 "--host",
                 "127.0.0.1",
@@ -1288,7 +1288,7 @@ mod tests {
     fn parser_accepts_explicit_bounded_reconnect_policy() {
         let arguments = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "vnc",
                 "--host",
                 "127.0.0.1",
@@ -1311,7 +1311,7 @@ mod tests {
     fn parser_rejects_unbounded_reconnect_policy_without_echoing_value() {
         let error = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "vnc",
                 "--host",
                 "127.0.0.1",
@@ -1332,7 +1332,7 @@ mod tests {
     fn parser_accepts_bounded_quality_profiles() {
         let arguments = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "vnc",
                 "--host",
                 "127.0.0.1",
@@ -1360,7 +1360,7 @@ mod tests {
     fn parser_rejects_unknown_quality_without_echoing_input() {
         let error = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "vnc",
                 "--host",
                 "127.0.0.1",
@@ -1388,7 +1388,7 @@ mod tests {
     fn parser_rejects_oversized_metadata_without_echoing_input() {
         let oversized_host = "h".repeat(MAX_HOST_BYTES + 1);
         let error = parse_arguments(vec![
-            "--mobarust-protocol".into(),
+            "--mcflyconnect-protocol".into(),
             "vnc".into(),
             "--host".into(),
             oversized_host.clone(),
@@ -1427,7 +1427,7 @@ mod tests {
     fn parser_requires_the_explicit_insecure_vnc_flag_for_remote_metadata() {
         let arguments = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "vnc",
                 "--host",
                 "example.invalid",

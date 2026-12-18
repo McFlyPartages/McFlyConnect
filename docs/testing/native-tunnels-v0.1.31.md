@@ -42,7 +42,7 @@ server and tunnel listeners also bound loopback. No personal SSH configuration,
 keys or agent were used. Remote Login and firewall/router rules were unchanged.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test local_sshd native_file_editor_lab -- --ignored --exact --nocapture
+cargo test --locked -p mcflyconnect-ssh --test local_sshd native_file_editor_lab -- --ignored --exact --nocapture
 ```
 
 The harness passed in 472.03 seconds (475.74 seconds including its wrapper).

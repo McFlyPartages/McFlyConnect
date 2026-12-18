@@ -59,7 +59,7 @@ path** and enter the path to the `.ppk`. PPK v2 and v3 are supported. MobaRust a
 for the passphrase of an encrypted file when it connects.
 If a key exceeds the app's resource limit, use PuTTYgen to export it in
 OpenSSH format. RSA, Ed25519 and ECDSA keys work, including `.pem` files from cloud providers.
-[PPK decoder details](../vendor/ssh-key/MOBARUST_PATCH.md)
+[PPK decoder details](../vendor/ssh-key/MCFLYCONNECT_PATCH.md)
 
 ## Organize and use a workspace
 

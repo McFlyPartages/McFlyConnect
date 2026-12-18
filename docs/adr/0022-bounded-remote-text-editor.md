@@ -102,7 +102,7 @@ The new loopback OpenSSH regression failed on that operation before the fix
 and passed after it.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test local_sshd \
+cargo test --locked -p mcflyconnect-ssh --test local_sshd \
   remote_editor_encoding_changes_preserve_byte_conflicts_and_permissions -- --exact
 ```
 
@@ -134,7 +134,7 @@ regular temporary path was accepted and the regression failed. The ordinary
 upload API retains its existing overwrite semantics.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test local_sshd \
+cargo test --locked -p mcflyconnect-ssh --test local_sshd \
   remote_editor_temporary_collisions_preserve_unowned_files -- --exact
 ```
 
@@ -164,7 +164,7 @@ On `main` after v0.1.24, three portable regressions cover nine normal Save,
 replacing Save as and creating Save as flows over authenticated loopback SSH:
 
 ```sh
-cargo test --locked -p mobarust-ssh --test remote_editor
+cargo test --locked -p mcflyconnect-ssh --test remote_editor
 ```
 
 The scripted SFTP peer keeps files and generated host keys in memory and
@@ -210,7 +210,7 @@ JSON boundary. The shared Rust enum now emits the renderer's names and accepts
 the old names as input aliases; unsupported encodings remain rejected.
 
 ```sh
-cargo test --locked -p mobarust-ssh --lib \
+cargo test --locked -p mcflyconnect-ssh --lib \
   tests::remote_editor_encoding_json_matches_native_ui_values -- --exact
 ```
 
@@ -262,8 +262,8 @@ containing Windows-1252 bytes and checks the decoded text, encoding, original
 byte revision, size, permissions and unchanged remote bytes before conversion.
 
 ```sh
-cargo test --locked -p mobarust ssh::tests::remote_text_open_preserves_explicit_encoding_and_path_validation -- --exact
-cargo test --locked -p mobarust-ssh --test local_sshd remote_editor_encoding_changes_preserve_byte_conflicts_and_permissions -- --exact
+cargo test --locked -p mcflyconnect ssh::tests::remote_text_open_preserves_explicit_encoding_and_path_validation -- --exact
+cargo test --locked -p mcflyconnect-ssh --test local_sshd remote_editor_encoding_changes_preserve_byte_conflicts_and_permissions -- --exact
 cargo xtask check
 ```
 

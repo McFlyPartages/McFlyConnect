@@ -150,7 +150,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mobarust-core"
+name = "mcflyconnect-core"
 version = "0.3.0"
 dependencies = [
  "serde",
@@ -159,17 +159,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "mobarust-fuzz"
+name = "mcflyconnect-fuzz"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
- "mobarust-core",
- "mobarust-remote-desktop",
+ "mcflyconnect-core",
+ "mcflyconnect-remote-desktop",
  "serde_json",
 ]
 
 [[package]]
-name = "mobarust-remote-desktop"
+name = "mcflyconnect-remote-desktop"
 version = "0.3.0"
 dependencies = [
  "serde",

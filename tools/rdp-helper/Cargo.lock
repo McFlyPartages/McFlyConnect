@@ -1784,6 +1784,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "mcflyconnect-rdp-helper"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "bytes",
+ "ironrdp-client",
+ "ironrdp-connector",
+ "ironrdp-displaycontrol",
+ "ironrdp-pdu",
+ "ironrdp-server",
+ "ironrdp-tls",
+ "mcflyconnect-remote-desktop",
+ "smallvec",
+ "tokio",
+ "zeroize",
+]
+
+[[package]]
+name = "mcflyconnect-remote-desktop"
+version = "0.3.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "zeroize",
+]
+
+[[package]]
 name = "md-5"
 version = "0.10.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1843,36 +1873,6 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "mobarust-rdp-helper"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "bytes",
- "ironrdp-client",
- "ironrdp-connector",
- "ironrdp-displaycontrol",
- "ironrdp-pdu",
- "ironrdp-server",
- "ironrdp-tls",
- "mobarust-remote-desktop",
- "smallvec",
- "tokio",
- "zeroize",
-]
-
-[[package]]
-name = "mobarust-remote-desktop"
-version = "0.3.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
- "zeroize",
 ]
 
 [[package]]

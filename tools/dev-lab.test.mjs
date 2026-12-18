@@ -29,8 +29,8 @@ async function release(server) {
 }
 
 test('persistent OpenSSH lab owns its fixtures, faults and teardown', { skip: process.platform !== 'darwin' }, async () => {
-    const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'mobarust-dev-lab-test-')));
-    const root = join(scratch, 'mobarust-dev-lab-' + process.getuid());
+    const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'mcflyconnect-dev-lab-test-')));
+    const root = join(scratch, 'mcflyconnect-dev-lab-' + process.getuid());
     const labHome = join(root, 'home');
     const config = join(scratch, 'client.conf');
     const env = { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', TMPDIR: scratch, HOME: labHome };
@@ -52,7 +52,7 @@ test('persistent OpenSSH lab owns its fixtures, faults and teardown', { skip: pr
 
         assert.match(lab('start'), /sessions\.mxtsessions/);
         assert.equal(statSync(root).mode & 0o777, 0o700);
-        const key = name => join(root, 'keys', 'mobarust-lab-' + name);
+        const key = name => join(root, 'keys', 'mcflyconnect-lab-' + name);
         for (const name of ['ed25519', 'ecdsa', 'rsa', 'encrypted']) {
             assert.equal(statSync(key(name)).mode & 0o777, 0o600);
         }
@@ -89,7 +89,7 @@ test('persistent OpenSSH lab owns its fixtures, faults and teardown', { skip: pr
         const request = 'GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n';
         for (let count = 0; count < 2; count++) {
             const response = run('/usr/bin/curl', ['--noproxy', '*', '-fsS', '--max-time', '3', 'http://127.0.0.1:22635']);
-            assert.equal(response, 'MobaRust dev lab\n');
+            assert.equal(response, 'McFlyConnect dev lab\n');
         }
         active = spawn('/usr/bin/ssh', ['-F', config, '-W', '127.0.0.1:22635', 'ordinary'], { env, timeout: 5000 });
         const tunnelEnded = once(active, 'exit');
@@ -97,7 +97,7 @@ test('persistent OpenSSH lab owns its fixtures, faults and teardown', { skip: pr
         active.stdin.write(request);
         let tunneled = false;
         for await (const line of createInterface({ input: active.stdout })) {
-            if (line === 'MobaRust dev lab') {
+            if (line === 'McFlyConnect dev lab') {
                 tunneled = true;
                 break;
             }

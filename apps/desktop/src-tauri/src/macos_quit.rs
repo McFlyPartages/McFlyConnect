@@ -19,7 +19,7 @@ pub(crate) fn install(allow_quit: impl Fn() -> bool + Send + Sync + 'static) -> 
     if superclass.instance_method(selector).is_some() {
         return Ok(());
     }
-    let mut subclass = ClassBuilder::new(c"MobaRustQuitDelegate", superclass)
+    let mut subclass = ClassBuilder::new(c"McFlyConnectQuitDelegate", superclass)
         .ok_or_else(|| io::Error::other("quit delegate class already registered"))?;
     // SAFETY: The method has the signature required by NSApplicationDelegate.
     unsafe {

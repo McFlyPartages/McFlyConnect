@@ -269,7 +269,7 @@ gap without pretending that a refused port is RDP interoperability evidence.
 
 The first experiment should package a pinned FreeRDP client helper and expose a
 small versioned IPC protocol. The Rust-side contract is now captured in
-`mobarust-remote-desktop` and `docs/adr/0013-remote-desktop-helper-wire-contract.md`:
+`mcflyconnect-remote-desktop` and `docs/adr/0013-remote-desktop-helper-wire-contract.md`:
 
 Packaging is currently gated: the isolated IronRDP candidate fails the
 separate dependency audit because its pinned `picky` chain contains

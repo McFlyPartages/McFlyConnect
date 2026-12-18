@@ -1,0 +1,16 @@
+[package]
+name = "mcflyconnect-serial"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Native serial terminal transport and device lifecycle for McFlyConnect"
+
+[dependencies]
+libc.workspace = true
+mcflyconnect-core = { path = "../mcflyconnect-core" }
+serialport.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true

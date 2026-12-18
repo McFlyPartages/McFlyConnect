@@ -29,7 +29,7 @@ pub fn validate_server_name(value: &str) -> io::Result<()> {
 
 #[cfg(feature = "fixture-ca")]
 fn fixture_root_store() -> io::Result<Option<rustls::RootCertStore>> {
-    let Some(path) = std::env::var_os("MOBARUST_RDP_FIXTURE_CA") else {
+    let Some(path) = std::env::var_os("MCFLYCONNECT_RDP_FIXTURE_CA") else {
         return Ok(None);
     };
     let path = Path::new(&path);

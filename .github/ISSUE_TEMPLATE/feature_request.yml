@@ -1,5 +1,5 @@
 name: Workflow improvement
-description: Explain a concrete operator workflow MobaRust should improve.
+description: Explain a concrete operator workflow McFlyConnect should improve.
 body:
   - type: textarea
     id: workflow

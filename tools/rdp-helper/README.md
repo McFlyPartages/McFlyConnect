@@ -1,7 +1,7 @@
 # MobaRust isolated RDP helper
 
 This is a separate Cargo workspace for evaluating IronRDP behind the
-`mobarust-remote-desktop` native-process contract. It is not included in the
+`mcflyconnect-remote-desktop` native-process contract. It is not included in the
 main Cargo workspace because its prerelease crypto dependency conflicts with
 the application's portable-vault dependency.
 
@@ -99,7 +99,7 @@ Safe local checks:
 ```text
 cargo xtask check-rdp-helper
 cargo run --manifest-path tools/rdp-helper/Cargo.toml -- \
-  --mobarust-protocol rdp --host 127.0.0.1 --port 3389 --username fixture-user < /dev/null
+  --mcflyconnect-protocol rdp --host 127.0.0.1 --port 3389 --username fixture-user < /dev/null
 ```
 
 The EOF smoke test never opens a network connection. A real interoperability

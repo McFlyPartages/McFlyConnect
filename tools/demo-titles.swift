@@ -28,7 +28,7 @@ func canvas(_ name: String, height: Int = 1080, draw: () -> Void) throws {
 try canvas("intro") {
     color(0x101b18).setFill(); NSRect(x: 0, y: 0, width: 1920, height: 1080).fill()
     color(0xc99870).setFill(); NSRect(x: 112, y: 830, width: 76, height: 6).fill()
-    text("MOBARUST  /  DESKTOP WALKTHROUGH", x: 112, y: 862, size: 23, ink: 0xa8b9af, bold: true)
+    text("MCFLYCONNECT  /  DESKTOP WALKTHROUGH", x: 112, y: 862, size: 23, ink: 0xa8b9af, bold: true)
     text("Servers. Shells. Files.", x: 104, y: 625, size: 112, ink: 0xf2f0e8, bold: true)
     text("One place to work.", x: 104, y: 491, size: 112, ink: 0xc99870, bold: true)
     text("Real native app. Disposable SSH, SFTP and tunnel fixtures.", x: 112, y: 368, size: 34, ink: 0xa8b9af)

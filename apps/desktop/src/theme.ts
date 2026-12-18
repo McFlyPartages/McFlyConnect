@@ -31,7 +31,7 @@ export function terminalAppearanceFromPrefs(font: string | null, palette: string
 
 export function cachedTheme(): ThemePreference {
   try {
-    const value = localStorage.getItem("mobarust-theme");
+    const value = localStorage.getItem("mcflyconnect-theme");
     return value === "light" || value === "system" ? value : "dark";
   } catch { return "dark"; }
 }

@@ -6,7 +6,7 @@ Accepted for the first SSH desktop adapter.
 
 ## Decision
 
-`mobarust-ssh` owns connection, host-key, authentication, PTY, and channel
+`mcflyconnect-ssh` owns connection, host-key, authentication, PTY, and channel
 semantics. The Tauri layer owns only a map of opaque terminal IDs to bounded
 command queues. Each connected shell runs as one native task with independent
 read and write halves:

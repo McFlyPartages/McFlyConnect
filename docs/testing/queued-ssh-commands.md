@@ -108,8 +108,8 @@ not establish native GUI acceptance.
 ### Queue retirement
 
 ```sh
-cargo test --locked -p mobarust command_sender_refuses_close
-cargo test --locked -p mobarust retired_queue
+cargo test --locked -p mcflyconnect command_sender_refuses_close
+cargo test --locked -p mcflyconnect retired_queue
 cargo xtask check
 ```
 

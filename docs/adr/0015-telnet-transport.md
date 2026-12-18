@@ -7,7 +7,7 @@ Quick Connect, and secret-free saved-session path.
 
 ## Decision
 
-Telnet is implemented in a dedicated `mobarust-telnet` crate instead of being
+Telnet is implemented in a dedicated `mcflyconnect-telnet` crate instead of being
 treated as an SSH variant. Rust owns TCP connection setup, incremental IAC
 framing, the small supported option set, terminal encoding, lifecycle state,
 timeouts, reconnect attempts, and cancellation. The desktop manager exposes

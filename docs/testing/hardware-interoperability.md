@@ -92,7 +92,7 @@ On 2026-09-27, source `a6c1b47` also passed `cargo xtask package-check` and
 VNC helper, portable archive, and SHA-256 manifests passed their local checks.
 The archive SHA-256 was
 `352f0378a3f1724e2d1ec1589cf6f30c91a82537a4c5a885de48b3bdcbcaa8fd`.
-The startup probe exercised only `mobarust --version`; this run did not open a
+The startup probe exercised only `mcflyconnect --version`; this run did not open a
 GUI or add interoperability evidence.
 
 On 2026-09-27, source `04875af` passed both packaging checks again on macOS

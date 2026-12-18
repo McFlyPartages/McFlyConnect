@@ -19,14 +19,14 @@ uses synthetic state; a working preview alone does not prove native behavior.
 
 | Location | Responsibility |
 | --- | --- |
-| `crates/mobarust-core` | Secret-free session/settings/snippet/macro/audit models; connection/transfer state transitions; terminal batching |
-| `crates/mobarust-ssh` | russh transport, per-hop trust/authentication, PTY channels, SFTP/SCP, forwarding, bounded remote editing/monitoring, X11 channels |
-| `crates/mobarust-store` | Versioned atomic persistence; OpenSSH and profile import/export; validation and corruption refusal |
-| `crates/mobarust-vault` | Native OS credential store and separate Argon2id/AES-GCM portable vault; zeroizing secret material |
-| `crates/mobarust-network` | Bounded DNS/TCP/scan/ping/traceroute primitives |
-| `crates/mobarust-telnet` | Plaintext Telnet negotiation, transport, and lifecycle |
-| `crates/mobarust-serial` | Serial configuration, transport, and recoverable device loss |
-| `crates/mobarust-remote-desktop` | Versioned bounded helper frames, capability validation, credentials/control separation, process supervision |
+| `crates/mcflyconnect-core` | Secret-free session/settings/snippet/macro/audit models; connection/transfer state transitions; terminal batching |
+| `crates/mcflyconnect-ssh` | russh transport, per-hop trust/authentication, PTY channels, SFTP/SCP, forwarding, bounded remote editing/monitoring, X11 channels |
+| `crates/mcflyconnect-store` | Versioned atomic persistence; OpenSSH and profile import/export; validation and corruption refusal |
+| `crates/mcflyconnect-vault` | Native OS credential store and separate Argon2id/AES-GCM portable vault; zeroizing secret material |
+| `crates/mcflyconnect-network` | Bounded DNS/TCP/scan/ping/traceroute primitives |
+| `crates/mcflyconnect-telnet` | Plaintext Telnet negotiation, transport, and lifecycle |
+| `crates/mcflyconnect-serial` | Serial configuration, transport, and recoverable device loss |
+| `crates/mcflyconnect-remote-desktop` | Versioned bounded helper frames, capability validation, credentials/control separation, process supervision |
 | `apps/desktop/src-tauri/src/main.rs` | Tauri command registration, app stores/vaults, sanitized diagnostics, native pickers |
 | `apps/desktop/src-tauri/src/{ssh,terminal,network,serial,telnet,remote_desktop}.rs` | Session/job managers, typed request validation, cancellation, event routing, cleanup |
 | `apps/desktop/src/App.tsx` and focused `.ts` modules | Operator UI and interaction policies, including macro targets, paste confirmation, remote paths, and saved-session requests |

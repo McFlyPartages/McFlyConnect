@@ -1,7 +1,7 @@
-use mobarust_core::{
+use mcflyconnect_core::{
     ConnectionState, TerminalInputError, Utf8OutputDecoder, validate_terminal_input,
 };
-use mobarust_serial::{
+use mcflyconnect_serial::{
     SerialConnection, SerialDataBits, SerialFlowControl, SerialOptions, SerialParity,
     SerialStopBits,
 };
@@ -30,7 +30,7 @@ pub struct SerialConnectRequest {
     pub parity: SerialParity,
     pub flow_control: SerialFlowControl,
     #[serde(default)]
-    pub line_ending: mobarust_serial::LineEnding,
+    pub line_ending: mcflyconnect_serial::LineEnding,
 }
 
 #[derive(Debug, Serialize)]
@@ -96,7 +96,7 @@ pub enum SerialManagerError {
     #[error("invalid serial request: {0}")]
     InvalidRequest(String),
     #[error(transparent)]
-    Transport(#[from] mobarust_serial::SerialError),
+    Transport(#[from] mcflyconnect_serial::SerialError),
     #[error(transparent)]
     Input(#[from] TerminalInputError),
 }
@@ -119,11 +119,11 @@ impl Default for SerialManager {
 impl SerialManager {
     pub async fn list_devices(
         &self,
-    ) -> Result<Vec<mobarust_serial::SerialDeviceInfo>, SerialManagerError> {
+    ) -> Result<Vec<mcflyconnect_serial::SerialDeviceInfo>, SerialManagerError> {
         enumerate_with_worker_slot(
             Arc::clone(&self.enumeration_slots),
             SERIAL_ENUMERATION_TIMEOUT,
-            mobarust_serial::enumerate_devices,
+            mcflyconnect_serial::enumerate_devices,
         )
         .await
     }
@@ -282,9 +282,9 @@ async fn enumerate_with_worker_slot<F>(
     slots: Arc<Semaphore>,
     timeout: Duration,
     enumerate: F,
-) -> Result<Vec<mobarust_serial::SerialDeviceInfo>, SerialManagerError>
+) -> Result<Vec<mcflyconnect_serial::SerialDeviceInfo>, SerialManagerError>
 where
-    F: FnOnce() -> Result<Vec<mobarust_serial::SerialDeviceInfo>, mobarust_serial::SerialError>
+    F: FnOnce() -> Result<Vec<mcflyconnect_serial::SerialDeviceInfo>, mcflyconnect_serial::SerialError>
         + Send
         + 'static,
 {
@@ -298,7 +298,7 @@ where
     tokio::time::timeout(timeout, worker)
         .await
         .map_err(|_| SerialManagerError::EnumerationTimeout)?
-        .map_err(|_| SerialManagerError::Transport(mobarust_serial::SerialError::Worker))?
+        .map_err(|_| SerialManagerError::Transport(mcflyconnect_serial::SerialError::Worker))?
         .map_err(SerialManagerError::Transport)
 }
 
@@ -324,7 +324,7 @@ async fn run_serial_session(
                     }
                     Err(error) => {
                         let reason = error.to_string();
-                        if matches!(error, mobarust_serial::SerialError::DeviceDisconnected { .. }) {
+                        if matches!(error, mcflyconnect_serial::SerialError::DeviceDisconnected { .. }) {
                             manager.emit_state(&app, &terminal_id, SerialSessionState::Reconnecting, Some(reason));
                             continue 'session;
                         }
@@ -342,7 +342,7 @@ async fn run_serial_session(
                         }
                         if let Err(error) = connection.write(&data).await {
                             let reason = error.to_string();
-                            if matches!(error, mobarust_serial::SerialError::DeviceDisconnected { .. }) {
+                            if matches!(error, mcflyconnect_serial::SerialError::DeviceDisconnected { .. }) {
                                 manager.emit_state(&app, &terminal_id, SerialSessionState::Reconnecting, Some(reason));
                                 continue 'session;
                             }
@@ -446,14 +446,14 @@ mod tests {
 
     #[tokio::test]
     async fn oversized_serial_write_is_rejected_before_session_lookup() {
-        let data = "x".repeat(mobarust_core::MAX_TERMINAL_INPUT_BYTES + 1);
+        let data = "x".repeat(mcflyconnect_core::MAX_TERMINAL_INPUT_BYTES + 1);
         let error = SerialManager::default()
             .write("missing", data)
             .await
             .expect_err("oversized serial input must be rejected");
         assert!(matches!(
             error,
-            SerialManagerError::Input(mobarust_core::TerminalInputError::TooLarge)
+            SerialManagerError::Input(mcflyconnect_core::TerminalInputError::TooLarge)
         ));
     }
 

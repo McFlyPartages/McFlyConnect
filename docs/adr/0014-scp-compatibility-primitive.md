@@ -45,7 +45,7 @@ with a clearly weaker atomicity guarantee.
 
 ## Verification
 
-`crates/mobarust-ssh/tests/local_sshd.rs` uploads and downloads a 128 KiB
+`crates/mcflyconnect-ssh/tests/local_sshd.rs` uploads and downloads a 128 KiB
 fixture through the local OpenSSH server and verifies the exact bytes. The
 same fixture also covers host-key rejection, key authentication, PTY I/O,
 SFTP, forwarding, and jump-host behavior.

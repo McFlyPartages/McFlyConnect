@@ -128,8 +128,8 @@ commands remain rejected. Close, application shutdown, missing sessions and a
 terminated size receiver refuse further resize updates.
 
 ```sh
-cargo test --locked -p mobarust terminal_resize_survives_retired_command_queue
-cargo test --locked -p mobarust blocked_shell_input_keeps_output_and_cancellation_live
+cargo test --locked -p mcflyconnect terminal_resize_survives_retired_command_queue
+cargo test --locked -p mcflyconnect blocked_shell_input_keeps_output_and_cancellation_live
 cargo xtask check
 ```
 
@@ -176,8 +176,8 @@ live output in both split and unsplit readers. The 1 MiB setup budget accounts
 for data and queue entries, including empty/tiny packets.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test authentication shell_setup_requires_server_acceptance
-cargo test --locked -p mobarust blocked_shell_input_keeps_output_and_cancellation_live
+cargo test --locked -p mcflyconnect-ssh --test authentication shell_setup_requires_server_acceptance
+cargo test --locked -p mcflyconnect blocked_shell_input_keeps_output_and_cancellation_live
 cargo xtask check
 ```
 
@@ -221,8 +221,8 @@ includes queue entries. Timeout, early exit and overflow use the same path that
 retires the reader before bounded channel-close cleanup.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test authentication startup_input_keeps_shell_output_draining
-cargo test --locked -p mobarust-ssh --test authentication cancelling_pending_startup_releases_the_owned_transport
+cargo test --locked -p mcflyconnect-ssh --test authentication startup_input_keeps_shell_output_draining
+cargo test --locked -p mcflyconnect-ssh --test authentication cancelling_pending_startup_releases_the_owned_transport
 cargo xtask check
 ```
 
@@ -355,9 +355,9 @@ must explicitly open a fresh connection and review its startup configuration.
 Runnable regressions:
 
 ```sh
-cargo test --locked -p mobarust reconnect_policy_
-cargo test --locked -p mobarust-ssh --test authentication startup_input_keeps_shell_output_draining
-cargo test --locked -p mobarust-ssh --test authentication shell_setup_requires_server_acceptance
+cargo test --locked -p mcflyconnect reconnect_policy_
+cargo test --locked -p mcflyconnect-ssh --test authentication startup_input_keeps_shell_output_draining
+cargo test --locked -p mcflyconnect-ssh --test authentication shell_setup_requires_server_acceptance
 cargo xtask check
 ```
 
@@ -501,5 +501,5 @@ the marker was written twice. After the correction the directory still
 matched and the marker contained one write.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test local_sshd automatic_reconnect_retains_the_startup_directory_without_replaying_commands
+cargo test --locked -p mcflyconnect-ssh --test local_sshd automatic_reconnect_retains_the_startup_directory_without_replaying_commands
 ```

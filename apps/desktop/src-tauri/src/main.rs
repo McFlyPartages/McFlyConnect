@@ -10,19 +10,19 @@ mod ssh;
 mod telnet;
 mod terminal;
 
-use mobarust_core::{
+use mcflyconnect_core::{
     AppSettings, AuditEvent, AuditEventKind, AuthMethod, JumpHostRecord, Protocol,
     RdpGatewayProfile, RemoteDesktopProfile, SerialProfile, SessionId, SessionRecord,
     TelnetProfile,
 };
-use mobarust_network::{TcpCheckOptions, check_tcp, resolve_host};
-use mobarust_remote_desktop::HelperCommand;
-use mobarust_ssh::{SshError, SshFingerprintOptions, SshHostKeyInspection, inspect_host_key};
-use mobarust_store::{
+use mcflyconnect_network::{TcpCheckOptions, check_tcp, resolve_host};
+use mcflyconnect_remote_desktop::HelperCommand;
+use mcflyconnect_ssh::{SshError, SshFingerprintOptions, SshHostKeyInspection, inspect_host_key};
+use mcflyconnect_store::{
     AuditStore, ImportAction, ImportDecision, MacroStore, MobaXtermPreview, OpenSshImportReport,
     SessionImportReport, SessionStore, SettingsStore, SnippetStore, StoreError,
 };
-use mobarust_vault::{
+use mcflyconnect_vault::{
     CredentialId, CredentialLookup, PlatformVault, PortableVault, SecretMaterial, VaultError,
 };
 use network::{NetworkManager, NetworkScanRequest};
@@ -284,7 +284,7 @@ struct CredentialResolver {
 impl CredentialLookup for CredentialResolver {
     fn get(&self, credential_id: &CredentialId) -> Result<SecretMaterial, VaultError> {
         tracing::trace!(
-            target: "mobarust::security",
+            target: "mcflyconnect::security",
             operation = "credential_lookup",
             credential_ref = ?logging::REDACTED,
         );
@@ -370,7 +370,7 @@ async fn remote_desktop_resize(
         .send(
             &session_id,
             HelperCommand::Resize {
-                display: mobarust_remote_desktop::DisplaySize { width, height },
+                display: mcflyconnect_remote_desktop::DisplaySize { width, height },
             },
         )
         .await
@@ -409,7 +409,7 @@ async fn remote_desktop_stop(
 #[tauri::command]
 fn app_snapshot() -> AppSnapshot {
     AppSnapshot {
-        product: "MobaRust",
+        product: "McFlyConnect",
         version: env!("CARGO_PKG_VERSION"),
         platform: std::env::consts::OS,
         local_terminal_available: true,
@@ -423,7 +423,7 @@ fn app_snapshot() -> AppSnapshot {
 fn diagnostic_export() -> Result<String, String> {
     serde_json::to_string_pretty(&DiagnosticExport {
         schema_version: 1,
-        product: "MobaRust",
+        product: "McFlyConnect",
         version: env!("CARGO_PKG_VERSION"),
         platform: std::env::consts::OS,
         architecture: std::env::consts::ARCH,
@@ -447,12 +447,12 @@ fn session_list(store: State<'_, Mutex<SessionStore>>) -> Result<SessionListResp
     let problem = store.load_error().map(|error| SessionListProblem {
         message: match error {
             StoreError::UnsupportedSchema { version, .. } => format!(
-                "Saved sessions use catalog version {version}. Open them in a compatible version of MobaRust."
+                "Saved sessions use catalog version {version}. Open them in a compatible version of McFlyConnect."
             ),
             error if error.allows_session_restore() => {
-                "Saved sessions are damaged. Restore a MobaRust export to recover them. The original file will be kept as a backup.".to_owned()
+                "Saved sessions are damaged. Restore a McFlyConnect export to recover them. The original file will be kept as a backup.".to_owned()
             }
-            _ => "MobaRust could not read saved sessions. Check the session data file and its permissions, then retry.".to_owned(),
+            _ => "McFlyConnect could not read saved sessions. Check the session data file and its permissions, then retry.".to_owned(),
         },
         can_restore: error.allows_session_restore(),
     });
@@ -791,7 +791,7 @@ fn session_import_openssh(
         .filter(|path| !path.trim().is_empty())
         .map(|path| expand_user_path(&path))
         .ok_or_else(|| {
-            "an explicit OpenSSH config path is required; MobaRust never reads ~/.ssh/config automatically".to_owned()
+            "an explicit OpenSSH config path is required; McFlyConnect never reads ~/.ssh/config automatically".to_owned()
         })?;
     store
         .lock()
@@ -830,7 +830,7 @@ fn session_apply_import(
         .map_err(|error| error.to_string())
 }
 
-/// `mobarust --open-group "Folder/Path"` asks the UI to open every saved SSH
+/// `mcflyconnect --open-group "Folder/Path"` asks the UI to open every saved SSH
 /// session in that group. Only a group name is accepted, never credentials.
 #[tauri::command]
 fn launch_open_group() -> Option<String> {
@@ -1063,7 +1063,7 @@ fn vault_import_key_file(
     let credential_id =
         CredentialId::new(payload.credential_id).map_err(|error| error.to_string())?;
     let path = expand_user_path(payload.path.trim());
-    let text = mobarust_ssh::read_private_key_text(&path).map_err(|error| error.to_string())?;
+    let text = mcflyconnect_ssh::read_private_key_text(&path).map_err(|error| error.to_string())?;
     if !looks_like_private_key(&text) {
         return Err("this file does not look like an SSH private key".into());
     }
@@ -1255,7 +1255,7 @@ fn portable_vault_delete(
 #[tauri::command]
 fn snippet_list(
     store: State<'_, Mutex<SnippetStore>>,
-) -> Result<Vec<mobarust_core::SnippetRecord>, String> {
+) -> Result<Vec<mcflyconnect_core::SnippetRecord>, String> {
     store
         .lock()
         .map_err(|_| "snippet store lock poisoned".to_owned())
@@ -1265,8 +1265,8 @@ fn snippet_list(
 #[tauri::command]
 fn snippet_save(
     store: State<'_, Mutex<SnippetStore>>,
-    snippet: mobarust_core::SnippetRecord,
-) -> Result<mobarust_core::SnippetRecord, String> {
+    snippet: mcflyconnect_core::SnippetRecord,
+) -> Result<mcflyconnect_core::SnippetRecord, String> {
     store
         .lock()
         .map_err(|_| "snippet store lock poisoned".to_owned())?
@@ -1289,7 +1289,7 @@ fn snippet_delete(
 #[tauri::command]
 fn macro_list(
     store: State<'_, Mutex<MacroStore>>,
-) -> Result<Vec<mobarust_core::MacroRecord>, String> {
+) -> Result<Vec<mcflyconnect_core::MacroRecord>, String> {
     store
         .lock()
         .map_err(|_| "macro store lock poisoned".to_owned())
@@ -1299,8 +1299,8 @@ fn macro_list(
 #[tauri::command]
 fn macro_save(
     store: State<'_, Mutex<MacroStore>>,
-    record: mobarust_core::MacroRecord,
-) -> Result<mobarust_core::MacroRecord, String> {
+    record: mcflyconnect_core::MacroRecord,
+) -> Result<mcflyconnect_core::MacroRecord, String> {
     store
         .lock()
         .map_err(|_| "macro store lock poisoned".to_owned())?
@@ -1325,7 +1325,7 @@ fn session_save_ssh(
     let SaveSshSessionRequest { name, request } = payload;
     ssh::validate_ssh_connection_policy(&request).map_err(|error| error.to_string())?;
     if let Some(x11) = &request.x11 {
-        mobarust_ssh::X11ForwardingOptions::parse(&x11.display, x11.single_connection)
+        mcflyconnect_ssh::X11ForwardingOptions::parse(&x11.display, x11.single_connection)
             .map_err(|error| format!("invalid X11 configuration: {error}"))?;
     }
     let SshConnectRequest {
@@ -1479,10 +1479,10 @@ fn session_save_serial(
             parity: format!("{:?}", request.parity).to_lowercase(),
             flow_control: format!("{:?}", request.flow_control).to_lowercase(),
             line_ending: match request.line_ending {
-                mobarust_serial::LineEnding::None => "none",
-                mobarust_serial::LineEnding::CrLf => "cr-lf",
-                mobarust_serial::LineEnding::Cr => "cr",
-                mobarust_serial::LineEnding::Lf => "lf",
+                mcflyconnect_serial::LineEnding::None => "none",
+                mcflyconnect_serial::LineEnding::CrLf => "cr-lf",
+                mcflyconnect_serial::LineEnding::Cr => "cr",
+                mcflyconnect_serial::LineEnding::Lf => "lf",
             }
             .into(),
         }),
@@ -1511,8 +1511,8 @@ fn session_save_telnet(
         rows,
     } = request;
     let encoding = match encoding {
-        mobarust_telnet::TelnetEncoding::Utf8 => "utf-8",
-        mobarust_telnet::TelnetEncoding::Windows1252 => "windows-1252",
+        mcflyconnect_telnet::TelnetEncoding::Utf8 => "utf-8",
+        mcflyconnect_telnet::TelnetEncoding::Windows1252 => "windows-1252",
     };
     let session = SessionRecord {
         id: SessionId::new(),
@@ -1561,12 +1561,12 @@ fn session_save_remote_desktop(
     remote_desktop::validate_request(&payload.request)?;
     let SaveRemoteDesktopSessionRequest { name, request } = payload;
     let protocol = match request.protocol {
-        mobarust_remote_desktop::DesktopProtocol::Rdp => Protocol::Rdp,
-        mobarust_remote_desktop::DesktopProtocol::Vnc => Protocol::Vnc,
+        mcflyconnect_remote_desktop::DesktopProtocol::Rdp => Protocol::Rdp,
+        mcflyconnect_remote_desktop::DesktopProtocol::Vnc => Protocol::Vnc,
     };
     let protocol_tag = match request.protocol {
-        mobarust_remote_desktop::DesktopProtocol::Rdp => "rdp",
-        mobarust_remote_desktop::DesktopProtocol::Vnc => "vnc",
+        mcflyconnect_remote_desktop::DesktopProtocol::Rdp => "rdp",
+        mcflyconnect_remote_desktop::DesktopProtocol::Vnc => "vnc",
     };
     let credential_ref = request.credential_id.unwrap_or_default().trim().to_owned();
     let auth = if credential_ref.is_empty() {
@@ -1659,7 +1659,7 @@ async fn network_resolve_host(request: NetworkResolveRequest) -> Result<Vec<Stri
 #[tauri::command]
 async fn network_check_tcp(
     request: NetworkTcpCheckRequest,
-) -> Result<mobarust_network::TcpCheckResult, String> {
+) -> Result<mcflyconnect_network::TcpCheckResult, String> {
     let timeout = diagnostic_timeout(request.timeout_ms)?;
     check_tcp(TcpCheckOptions {
         host: request.host,
@@ -1673,7 +1673,7 @@ async fn network_check_tcp(
 #[tauri::command]
 async fn ssh_inspect_host_key(
     request: SshFingerprintRequest,
-) -> Result<mobarust_ssh::SshHostKeyInspection, String> {
+) -> Result<mcflyconnect_ssh::SshHostKeyInspection, String> {
     let timeout = diagnostic_timeout(request.timeout_ms)?;
     inspect_host_key(SshFingerprintOptions {
         host: request.host,
@@ -1909,7 +1909,7 @@ async fn ssh_list_directory(
     manager: State<'_, SshManager>,
     terminal_id: String,
     path: String,
-) -> Result<Vec<mobarust_ssh::RemoteEntry>, String> {
+) -> Result<Vec<mcflyconnect_ssh::RemoteEntry>, String> {
     manager
         .list_directory(&terminal_id, path)
         .await
@@ -1921,8 +1921,8 @@ async fn ssh_open_remote_text_file(
     manager: State<'_, SshManager>,
     terminal_id: String,
     path: String,
-    encoding: Option<mobarust_ssh::RemoteTextEncoding>,
-) -> Result<mobarust_ssh::RemoteTextDocument, String> {
+    encoding: Option<mcflyconnect_ssh::RemoteTextEncoding>,
+) -> Result<mcflyconnect_ssh::RemoteTextDocument, String> {
     manager
         .open_remote_text_file(&terminal_id, path, encoding.unwrap_or_default())
         .await
@@ -1933,7 +1933,7 @@ async fn ssh_open_remote_text_file(
 async fn ssh_collect_remote_monitor(
     manager: State<'_, SshManager>,
     terminal_id: String,
-) -> Result<mobarust_ssh::RemoteMonitorSnapshot, String> {
+) -> Result<mcflyconnect_ssh::RemoteMonitorSnapshot, String> {
     manager
         .collect_remote_monitor(&terminal_id)
         .await
@@ -1947,8 +1947,8 @@ async fn ssh_save_remote_text_file(
     path: String,
     expected_revision: String,
     content: String,
-    encoding: mobarust_ssh::RemoteTextEncoding,
-) -> Result<mobarust_ssh::RemoteTextDocument, String> {
+    encoding: mcflyconnect_ssh::RemoteTextEncoding,
+) -> Result<mcflyconnect_ssh::RemoteTextDocument, String> {
     manager
         .save_remote_text_file(&terminal_id, path, expected_revision, content, encoding)
         .await
@@ -1961,9 +1961,9 @@ async fn ssh_save_remote_text_file_as(
     terminal_id: String,
     path: String,
     content: String,
-    encoding: mobarust_ssh::RemoteTextEncoding,
+    encoding: mcflyconnect_ssh::RemoteTextEncoding,
     overwrite: bool,
-) -> Result<mobarust_ssh::RemoteTextDocument, String> {
+) -> Result<mcflyconnect_ssh::RemoteTextDocument, String> {
     manager
         .save_remote_text_file_as(&terminal_id, path, content, encoding, overwrite)
         .await
@@ -2308,7 +2308,7 @@ async fn serial_connect(
 #[tauri::command]
 async fn serial_list_devices(
     manager: State<'_, SerialManager>,
-) -> Result<Vec<mobarust_serial::SerialDeviceInfo>, String> {
+) -> Result<Vec<mcflyconnect_serial::SerialDeviceInfo>, String> {
     manager
         .list_devices()
         .await
@@ -2381,7 +2381,7 @@ fn terminal_spawn(
         terminal::LocalTerminalTarget::Wsl { .. } => "wsl",
     };
     tracing::debug!(
-        target: "mobarust::terminal",
+        target: "mcflyconnect::terminal",
         operation = "spawn",
         target_kind,
         cols,
@@ -2406,7 +2406,7 @@ async fn terminal_attach(
 #[tauri::command]
 async fn terminal_list_wsl() -> Result<Vec<String>, String> {
     tracing::debug!(
-        target: "mobarust::terminal",
+        target: "mcflyconnect::terminal",
         operation = "wsl_discovery",
         platform = std::env::consts::OS,
     );
@@ -2444,6 +2444,50 @@ fn terminal_close(manager: State<'_, TerminalManager>, terminal_id: String) -> R
     manager
         .close(&terminal_id)
         .map_err(|error| error.to_string())
+}
+
+/// Previous application identifier, before the project was renamed.
+const LEGACY_IDENTIFIER: &str = "com.othmane.mobarust";
+
+/// The identifier changed with the rename, which moves the per-user data
+/// directory. Copy the previous one once, so saved sessions, settings and the
+/// encrypted vault follow. Non-destructive: the old directory is left in place,
+/// existing files are never overwritten, and links are not followed.
+fn migrate_legacy_data_dir(new_dir: &Path) {
+    let Some(parent) = new_dir.parent() else {
+        return;
+    };
+    let legacy = parent.join(LEGACY_IDENTIFIER);
+    if new_dir.join("sessions.json").exists() {
+        return;
+    }
+    match copy_missing_files(&legacy, new_dir, 0) {
+        Ok(0) => {}
+        Ok(copied) => tracing::info!(event = "legacy_data_migrated", copied),
+        Err(error) => tracing::warn!(event = "legacy_data_migration_failed", %error),
+    }
+}
+
+fn copy_missing_files(from: &Path, to: &Path, depth: u8) -> std::io::Result<usize> {
+    if depth > 6 || !from.is_dir() {
+        return Ok(0);
+    }
+    std::fs::create_dir_all(to)?;
+    let mut copied = 0;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let target = to.join(entry.file_name());
+        if kind.is_symlink() {
+            continue;
+        } else if kind.is_dir() {
+            copied += copy_missing_files(&entry.path(), &target, depth + 1)?;
+        } else if kind.is_file() && !target.exists() {
+            std::fs::copy(entry.path(), &target)?;
+            copied += 1;
+        }
+    }
+    Ok(copied)
 }
 
 fn detect_portable_data_dir() -> Option<PathBuf> {
@@ -2493,9 +2537,9 @@ fn check_ui_lab_environment(executable: &Path) -> std::io::Result<()> {
 
 fn cli_message(argument: Option<&str>) -> Option<String> {
     match argument {
-        Some("--version") => Some(format!("MobaRust {}", env!("CARGO_PKG_VERSION"))),
+        Some("--version") => Some(format!("McFlyConnect {}", env!("CARGO_PKG_VERSION"))),
         Some("--help") => {
-            Some("MobaRust desktop application\n  --version  Print the version and exit".to_owned())
+            Some("McFlyConnect desktop application\n  --version  Print the version and exit".to_owned())
         }
         _ => None,
     }
@@ -2527,7 +2571,7 @@ impl RemoteEditorExitGate {
             (Self::Editing, true) => {
                 return Err("Close the current remote file before opening another.".into());
             }
-            (Self::Exiting, _) => return Err("MobaRust is closing.".into()),
+            (Self::Exiting, _) => return Err("McFlyConnect is closing.".into()),
         };
         Ok(())
     }
@@ -2585,7 +2629,7 @@ fn main() {
     }
     logging::init();
     tracing::info!(
-        target: "mobarust::runtime",
+        target: "mcflyconnect::runtime",
         event = "runtime_start",
         platform = std::env::consts::OS,
     );
@@ -2622,7 +2666,7 @@ fn main() {
                 app_menu.remove(&quit)?;
                 app_menu.append(&tauri::menu::MenuItem::with_id(
                     app,
-                    "mobarust.quit",
+                    "mcflyconnect.quit",
                     text,
                     true,
                     Some("CmdOrCtrl+Q"),
@@ -2631,7 +2675,7 @@ fn main() {
             Ok(menu)
         })
         .on_menu_event(|app, event| {
-            if event.id().as_ref() == "mobarust.quit" {
+            if event.id().as_ref() == "mcflyconnect.quit" {
                 app.exit(0);
             }
         });
@@ -2662,6 +2706,7 @@ fn main() {
                     false,
                 ),
             };
+            migrate_legacy_data_dir(&data_dir);
             let platform_vault = PlatformVault::default();
             let portable_vault = Arc::new(Mutex::new(None));
             app.manage(platform_vault.clone());
@@ -2811,7 +2856,7 @@ fn main() {
             terminal_close
         ])
         .build(tauri::generate_context!())
-        .expect("error while building MobaRust");
+        .expect("error while building McFlyConnect");
     desktop.run(move |app, event| match event {
         RunEvent::WindowEvent {
             event: WindowEvent::CloseRequested { api, .. },
@@ -2861,6 +2906,30 @@ fn open_remote_editor_blocks_exit_until_released() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn legacy_data_is_copied_once_and_never_overwrites() {
+        let root = tempfile::tempdir().expect("temp dir");
+        let legacy = root.path().join(super::LEGACY_IDENTIFIER);
+        let current = root.path().join("fr.mcflypartages.mcflyconnect");
+        std::fs::create_dir_all(legacy.join("sub")).unwrap();
+        std::fs::write(legacy.join("sessions.json"), "old-sessions").unwrap();
+        std::fs::write(legacy.join("vault.bin"), "old-vault").unwrap();
+        std::fs::write(legacy.join("sub").join("nested"), "n").unwrap();
+
+        super::migrate_legacy_data_dir(&current);
+        assert_eq!(std::fs::read_to_string(current.join("sessions.json")).unwrap(), "old-sessions");
+        assert_eq!(std::fs::read_to_string(current.join("vault.bin")).unwrap(), "old-vault");
+        assert!(current.join("sub").join("nested").exists());
+        assert!(legacy.join("sessions.json").exists(), "the old directory is left untouched");
+
+        // Once the new directory holds sessions, a later start changes nothing.
+        std::fs::write(current.join("sessions.json"), "new-sessions").unwrap();
+        std::fs::write(legacy.join("vault.bin"), "changed-after").unwrap();
+        super::migrate_legacy_data_dir(&current);
+        assert_eq!(std::fs::read_to_string(current.join("sessions.json")).unwrap(), "new-sessions");
+        assert_eq!(std::fs::read_to_string(current.join("vault.bin")).unwrap(), "old-vault");
+    }
+
     #[test]
     fn only_ssh_private_key_text_is_importable_into_a_vault() {
         use super::looks_like_private_key;
@@ -2956,7 +3025,7 @@ mod tests {
     #[test]
     fn native_picker_paths_are_bounded_without_opening_the_selected_paths() {
         let selected: Vec<PathBuf> = (0..MAX_NATIVE_PICKER_PATHS)
-            .map(|index| PathBuf::from(format!("/tmp/mobarust-picker-{index}")))
+            .map(|index| PathBuf::from(format!("/tmp/mcflyconnect-picker-{index}")))
             .collect();
 
         let paths = native_picker_paths(selected.clone()).expect("fixture paths are UTF-8");
@@ -2964,14 +3033,14 @@ mod tests {
         assert_eq!(paths.len(), MAX_NATIVE_PICKER_PATHS);
         assert_eq!(
             paths.first().map(String::as_str),
-            Some("/tmp/mobarust-picker-0")
+            Some("/tmp/mcflyconnect-picker-0")
         );
         assert_eq!(
             paths.last().map(String::as_str),
-            Some("/tmp/mobarust-picker-15")
+            Some("/tmp/mcflyconnect-picker-15")
         );
         let mut oversized = selected;
-        oversized.push(PathBuf::from("/tmp/mobarust-picker-16"));
+        oversized.push(PathBuf::from("/tmp/mcflyconnect-picker-16"));
         let error = native_picker_paths(oversized).unwrap_err();
         assert!(error.contains("Select up to 16 files"));
         assert!(error.contains("Split this selection"));
@@ -2984,7 +3053,7 @@ mod tests {
             serde_json::from_str(&report).expect("diagnostic export should be valid JSON");
 
         assert_eq!(value["schemaVersion"], 1);
-        assert_eq!(value["product"], "MobaRust");
+        assert_eq!(value["product"], "McFlyConnect");
         assert_eq!(value["platform"], std::env::consts::OS);
         assert_eq!(value["architecture"], std::env::consts::ARCH);
         for forbidden in [
@@ -3006,7 +3075,7 @@ mod tests {
     fn cli_version_exits_before_initializing_the_desktop_runtime() {
         assert_eq!(
             cli_message(Some("--version")).as_deref(),
-            Some(concat!("MobaRust ", env!("CARGO_PKG_VERSION")))
+            Some(concat!("McFlyConnect ", env!("CARGO_PKG_VERSION")))
         );
         assert!(cli_message(Some("--help")).is_some());
         assert_eq!(cli_message(Some("--unexpected")), None);
@@ -3026,7 +3095,7 @@ mod tests {
     #[test]
     fn portable_mode_requires_a_regular_marker_beside_the_executable() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-portable-marker-test-{}-{}",
+            "mcflyconnect-portable-marker-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -3034,7 +3103,7 @@ mod tests {
                 .as_nanos()
         ));
         fs::create_dir_all(&root).expect("create test directory");
-        let executable = root.join("mobarust");
+        let executable = root.join("mcflyconnect");
 
         assert_eq!(portable_data_dir_for(&executable), None);
         fs::create_dir(root.join("portable.flag")).expect("create marker directory");
@@ -3055,7 +3124,7 @@ mod tests {
         let lab = tempfile::tempdir().expect("create isolated lab");
         let executable = lab
             .path()
-            .join("MobaRust UI Lab.app/Contents/MacOS/mobarust");
+            .join("MobaRust UI Lab.app/Contents/MacOS/mcflyconnect");
         fs::create_dir_all(executable.parent().unwrap()).unwrap();
         assert!(super::check_ui_lab_environment(&executable).is_ok());
 

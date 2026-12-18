@@ -1,4 +1,4 @@
-use mobarust_core::{OutputBatcher, SessionRecord};
+use mcflyconnect_core::{OutputBatcher, SessionRecord};
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
@@ -23,7 +23,7 @@ impl TerminalFixture {
 }
 
 fn main() {
-    println!("# MobaRust synthetic benchmarks");
+    println!("# McFlyConnect synthetic benchmarks");
     println!("environment.os={}", std::env::consts::OS);
     println!("environment.arch={}", std::env::consts::ARCH);
     println!(

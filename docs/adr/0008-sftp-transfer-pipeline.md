@@ -35,7 +35,7 @@ once shutdown begins. The receipt verifies macOS ARM64 menu Quit during an uploa
 and window close during a download. OS-originated Quit and other platform acceptance remain open;
 force-kill, crash and runtime restart cleanup are not guaranteed.
 
-Downloads stream into a uniquely named local sibling `.mobarust.part` file,
+Downloads stream into a uniquely named local sibling `.mcflyconnect.part` file,
 sync it, and replace the destination only after the complete remote byte count
 has been copied. Uploads stream into a uniquely named remote sibling `.part`
 file and rename it to the requested path only after completion. Replacing an
@@ -171,9 +171,9 @@ and the scripted SFTP fixture accepted an occupied destination without type
 metadata. None of these checks uses a public SSH server.
 
 ```text
-cargo test --locked -p mobarust-ssh --test sftp_metadata
-cargo test --locked -p mobarust-ssh --test remote_editor
-cargo test --locked -p mobarust-ssh --test local_sshd upload_replacement_replaces_links_without_following_their_targets -- --exact
+cargo test --locked -p mcflyconnect-ssh --test sftp_metadata
+cargo test --locked -p mcflyconnect-ssh --test remote_editor
+cargo test --locked -p mcflyconnect-ssh --test local_sshd upload_replacement_replaces_links_without_following_their_targets -- --exact
 cargo xtask check
 ```
 
@@ -240,10 +240,10 @@ structured errors through READ, FSTAT, WRITE, fsync and CLOSE; MobaRust maps the
 status code while keeping server text out of its displayed error.
 
 ```text
-cargo test --locked -p mobarust-ssh --test local_sshd transfer_parts_ -- --show-output
-cargo test --locked -p mobarust-ssh --test remote_editor
-cargo test --locked -p mobarust-ssh --test sftp_bounds
-cargo test --locked -p mobarust ssh::tests::download_parts_are_private_and_exclusive -- --exact
+cargo test --locked -p mcflyconnect-ssh --test local_sshd transfer_parts_ -- --show-output
+cargo test --locked -p mcflyconnect-ssh --test remote_editor
+cargo test --locked -p mcflyconnect-ssh --test sftp_bounds
+cargo test --locked -p mcflyconnect ssh::tests::download_parts_are_private_and_exclusive -- --exact
 cargo xtask check
 ```
 
@@ -303,8 +303,8 @@ failed CLOSE replies; the first write status survives, the close occurs once,
 and further nonempty writes refuse. No dependency version or feature changed.
 
 ```text
-cargo test --locked -p mobarust-ssh --test remote_editor --test sftp_bounds
-cargo test --locked -p mobarust-ssh --test local_sshd download_source_guards_keep_regular_files_and_file_symlinks_working -- --exact --show-output
+cargo test --locked -p mcflyconnect-ssh --test remote_editor --test sftp_bounds
+cargo test --locked -p mcflyconnect-ssh --test local_sshd download_source_guards_keep_regular_files_and_file_symlinks_working -- --exact --show-output
 cargo xtask check
 ```
 
@@ -356,7 +356,7 @@ still pins the connection and requires the user's approval; it now describes
 link deletion and the empty-directory limit.
 
 ```text
-cargo test --locked -p mobarust-ssh --test local_sshd deleting_remote_entries_unlinks_links_and_preserves_their_targets -- --exact --show-output
+cargo test --locked -p mcflyconnect-ssh --test local_sshd deleting_remote_entries_unlinks_links_and_preserves_their_targets -- --exact --show-output
 cargo xtask check
 ```
 
@@ -414,9 +414,9 @@ uses the same guard. No file OPEN is required to repair an owned mode-000 entry.
 
 ```text
 cargo test --locked --workspace ssh::tests::remote_mutations_require_named_paths_before_session_lookup -- --exact --show-output
-cargo test --locked -p mobarust-ssh --test remote_editor remote_permission_guards -- --show-output
-cargo test --locked -p mobarust-ssh --test local_sshd remote_permission_changes -- --show-output
-cargo test --locked -p mobarust-ssh --test local_sshd deleting_remote_entries -- --show-output
+cargo test --locked -p mcflyconnect-ssh --test remote_editor remote_permission_guards -- --show-output
+cargo test --locked -p mcflyconnect-ssh --test local_sshd remote_permission_changes -- --show-output
+cargo test --locked -p mcflyconnect-ssh --test local_sshd deleting_remote_entries -- --show-output
 cargo xtask check
 ```
 
@@ -462,7 +462,7 @@ A positive control preserves size, mode and exact regular-file classification.
 The existing unit check covers inclusive boundaries and saturating overflow.
 
 ```text
-CARGO_BUILD_JOBS=2 CARGO_NET_OFFLINE=true cargo test --locked -p mobarust-ssh --lib --test remote_editor
+CARGO_BUILD_JOBS=2 CARGO_NET_OFFLINE=true cargo test --locked -p mcflyconnect-ssh --lib --test remote_editor
 CARGO_BUILD_JOBS=2 CARGO_NET_OFFLINE=true cargo xtask check
 ```
 

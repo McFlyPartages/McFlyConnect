@@ -378,7 +378,7 @@ check. The corresponding transfer controls still need native interaction.
 ## Package and protocol checks at 6b15180 (2026-12-08)
 
 At `f805d65`, the desktop download and real OpenSSH upload tests verified
-that the cleanup messages identify `.mobarust-` within temporary filenames.
+that the cleanup messages identify `.mcflyconnect-` within temporary filenames.
 The 500,000,000-byte interrupted overwrite and download check also passed
 again on that source. It verified that the remote message guides the user to
 reconnect and include hidden files during cleanup.

@@ -1,4 +1,4 @@
-use mobarust_core::{
+use mcflyconnect_core::{
     OutputBatcher, TerminalInputError, Utf8OutputDecoder, validate_session_environment,
     validate_session_startup, validate_terminal_input,
 };
@@ -26,7 +26,7 @@ pub enum TerminalError {
     Missing(String),
     #[error("terminal session is already attached")]
     AlreadyAttached,
-    #[error("MobaRust is closing; no new local terminal can be opened")]
+    #[error("McFlyConnect is closing; no new local terminal can be opened")]
     ShuttingDown,
     #[error("local terminal shutdown cleanup failed")]
     ShutdownIncomplete,
@@ -300,7 +300,7 @@ impl TerminalManager {
         let terminal_id = id.clone();
         // The frontend must know the ID before any PTY output can be emitted.
         if let Err(error) = thread::Builder::new()
-            .name(format!("mobarust-pty-{id}"))
+            .name(format!("mcflyconnect-pty-{id}"))
             .spawn(move || match ready.recv_timeout(ATTACH_TIMEOUT) {
                 Ok(()) => stream_output(app, manager, terminal_id, reader),
                 Err(_) => {
@@ -428,7 +428,7 @@ impl TerminalManager {
             // Use a dedicated worker: blocked input may occupy the runtime's
             // blocking pool, but shutdown must still be able to kill its children.
             if thread::Builder::new()
-                .name("mobarust-pty-shutdown".into())
+                .name("mcflyconnect-pty-shutdown".into())
                 .spawn(move || manager.finish_shutdown())
                 .is_err()
             {
@@ -649,7 +649,7 @@ fn stream_output<R: Read + Send + 'static>(
 ) {
     let (sender, receiver) = mpsc::sync_channel::<Vec<u8>>(OUTPUT_CHANNEL_CAPACITY);
     let reader_thread = thread::Builder::new()
-        .name(format!("mobarust-pty-reader-{terminal_id}"))
+        .name(format!("mcflyconnect-pty-reader-{terminal_id}"))
         .spawn(move || {
             let mut buffer = vec![0_u8; OUTPUT_BATCH_BYTES];
             loop {
@@ -788,7 +788,7 @@ mod tests {
 
     #[cfg(not(target_os = "windows"))]
     // Let the selected shell print readiness, then use a plain reader for the PTY exchange.
-    const UNIX_PTY_ROUND_TRIP: &str = "printf 'MOBARUST_PTY_OK\\n'; \
+    const UNIX_PTY_ROUND_TRIP: &str = "printf 'MCFLYCONNECT_PTY_OK\\n'; \
         exec /bin/sh -c 'read line; printf \"INPUT:%s\\n\" \"$line\"; read done'";
 
     #[test]
@@ -838,7 +838,7 @@ mod tests {
                 "/Q",
                 "/V:ON",
                 "/C",
-                "echo MOBARUST_PTY_OK & set /p line= & echo INPUT:!line! & exit /b 0",
+                "echo MCFLYCONNECT_PTY_OK & set /p line= & echo INPUT:!line! & exit /b 0",
             ]);
             assert_native_pty_round_trip(command);
         }
@@ -910,7 +910,7 @@ mod tests {
                         cursor_queries_replied += 1;
                     }
                 }
-                if output.contains("MOBARUST_PTY_OK") && !sent_input {
+                if output.contains("MCFLYCONNECT_PTY_OK") && !sent_input {
                     let input = if cfg!(target_os = "windows") {
                         b"hello\r"
                     } else {
@@ -951,7 +951,7 @@ mod tests {
             };
 
             assert!(status.success());
-            assert!(output.contains("MOBARUST_PTY_OK"), "{output:?}");
+            assert!(output.contains("MCFLYCONNECT_PTY_OK"), "{output:?}");
             assert!(output.contains("INPUT:hello"));
         }));
         // Close the PTY and join its output reader before xtask removes the
@@ -1091,7 +1091,7 @@ mod tests {
 
     #[tokio::test]
     async fn oversized_terminal_write_is_rejected_before_session_lookup() {
-        let data = vec![b'x'; mobarust_core::MAX_TERMINAL_INPUT_BYTES + 1];
+        let data = vec![b'x'; mcflyconnect_core::MAX_TERMINAL_INPUT_BYTES + 1];
         let error = TerminalManager::default()
             .write("missing", data)
             .await
@@ -1259,7 +1259,7 @@ mod tests {
             child: Mutex::new(child),
             start: Mutex::new(startup.then(|| TerminalStart {
                 ready: start,
-                startup_command: Some("x".repeat(mobarust_core::MAX_SESSION_STARTUP_COMMAND_BYTES)),
+                startup_command: Some("x".repeat(mcflyconnect_core::MAX_SESSION_STARTUP_COMMAND_BYTES)),
             })),
         });
         let manager = TerminalManager::default();
@@ -1312,7 +1312,7 @@ mod tests {
                 write_manager
                     .write(
                         "non-reader",
-                        vec![b'x'; mobarust_core::MAX_TERMINAL_INPUT_BYTES],
+                        vec![b'x'; mcflyconnect_core::MAX_TERMINAL_INPUT_BYTES],
                     )
                     .await
             }
@@ -1401,7 +1401,7 @@ mod tests {
                 "-NoLogo",
                 "-NoProfile",
                 "-Command",
-                "[Console]::WriteLine('MOBARUST_PTY_OK'); $line = [Console]::ReadLine(); [Console]::WriteLine('INPUT:' + $line); exit 0",
+                "[Console]::WriteLine('MCFLYCONNECT_PTY_OK'); $line = [Console]::ReadLine(); [Console]::WriteLine('INPUT:' + $line); exit 0",
             ]);
             command
         }
@@ -1519,7 +1519,7 @@ mod tests {
     fn local_target_rejects_invalid_startup_configuration_without_touching_paths() {
         let target = LocalTerminalTarget::Default {
             shell: LocalShell::Default,
-            cwd: Some("/tmp/mobarust\nfixture".into()),
+            cwd: Some("/tmp/mcflyconnect\nfixture".into()),
             environment: vec![("SAFE_NAME".into(), "safe".into())],
             startup_command: None,
         };

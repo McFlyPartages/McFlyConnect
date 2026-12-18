@@ -53,7 +53,7 @@ a native check.
 
 ## M3 — MobaXterm import, partial (2026-11-19)
 
-- New `mobarust-store::mobaxterm` parser for `[Bookmarks]` / `[Bookmarks_N]`
+- New `mcflyconnect-store::mobaxterm` parser for `[Bookmarks]` / `[Bookmarks_N]`
   sections of `.mxtsessions` exports and `MobaXterm.ini`.
 - Imports SSH bookmarks (type code 109) with name, nested folder (`SubRep`),
   host, port and username. Everything else is reported, not guessed. Password
@@ -85,7 +85,7 @@ on this Mac) and native UI inspection.
 - Each folder has "Open all" for every SSH session in its subtree, opened
   with at most 4 handshakes in flight, with per-session progress, cancel of
   queued sessions, and retry of failed/cancelled ones.
-- `mobarust --open-group "My Servers"` (or `--open-group=Prod/Web`) opens a
+- `mcflyconnect --open-group "My Servers"` (or `--open-group=Prod/Web`) opens a
   group at launch. Resolution: exact path, then case-insensitive path, then a
   unique last segment; ambiguous names show every match instead of guessing.
   Only a group name is accepted on the command line.

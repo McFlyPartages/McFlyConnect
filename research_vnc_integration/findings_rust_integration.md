@@ -1,6 +1,6 @@
 # Rust integration findings
 
-The existing `mobarust-remote-desktop` contract is a suitable seam for VNC:
+The existing `mcflyconnect-remote-desktop` contract is a suitable seam for VNC:
 typed start/stop/resize/key/pointer messages, bounded framebuffer events,
 bounded diagnostics, and a separate native credential frame.
 

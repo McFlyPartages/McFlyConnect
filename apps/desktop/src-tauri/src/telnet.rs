@@ -1,7 +1,7 @@
-use mobarust_core::{
+use mcflyconnect_core::{
     ConnectionState, TerminalInputError, Utf8OutputDecoder, validate_terminal_input,
 };
-use mobarust_telnet::{TelnetConnection, TelnetEncoding, TelnetError, TelnetOptions};
+use mcflyconnect_telnet::{TelnetConnection, TelnetEncoding, TelnetError, TelnetOptions};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -440,14 +440,14 @@ mod tests {
 
     #[tokio::test]
     async fn oversized_telnet_write_is_rejected_before_session_lookup() {
-        let data = "x".repeat(mobarust_core::MAX_TERMINAL_INPUT_BYTES + 1);
+        let data = "x".repeat(mcflyconnect_core::MAX_TERMINAL_INPUT_BYTES + 1);
         let error = TelnetManager::default()
             .write("missing", data)
             .await
             .expect_err("oversized Telnet input must be rejected");
         assert!(matches!(
             error,
-            TelnetManagerError::Input(mobarust_core::TerminalInputError::TooLarge)
+            TelnetManagerError::Input(mcflyconnect_core::TerminalInputError::TooLarge)
         ));
     }
 }

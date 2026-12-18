@@ -49,7 +49,7 @@ connection, and failures are bounded by per-hop timeouts.
 
 ## Verification
 
-`cargo xtask test-ssh` exercises `crates/mobarust-ssh/tests/local_sshd.rs` with
+`cargo xtask test-ssh` exercises `crates/mcflyconnect-ssh/tests/local_sshd.rs` with
 two distinct ephemeral jump servers and a separate target. It rejects a wrong
 fingerprint at each hop, verifies target shell execution and exit status, and
 round-trips a Unicode-named file over SFTP through the chain. Each server has

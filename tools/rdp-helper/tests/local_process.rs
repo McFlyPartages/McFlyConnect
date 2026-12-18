@@ -1,7 +1,7 @@
 use std::process::Stdio;
 use std::time::Duration;
 
-use mobarust_remote_desktop::{
+use mcflyconnect_remote_desktop::{
     DisplaySize, HelperCommand, HelperCredential, HelperEvent, HelperState, WIRE_VERSION,
     decode_event_frame, encode_command_frame, encode_credential_frame, read_frame,
     write_frame_with_timeout,
@@ -59,9 +59,9 @@ async fn real_helper_process_round_trips_native_start_and_exits_on_closed_loopba
         }
     });
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_mobarust-rdp-helper"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mcflyconnect-rdp-helper"))
         .args([
-            "--mobarust-protocol",
+            "--mcflyconnect-protocol",
             "rdp",
             "--host",
             "127.0.0.1",
@@ -102,7 +102,7 @@ async fn real_helper_process_round_trips_native_start_and_exits_on_closed_loopba
     ));
 
     let start = encode_command_frame(&HelperCommand::Start {
-        protocol: mobarust_remote_desktop::DesktopProtocol::Rdp,
+        protocol: mcflyconnect_remote_desktop::DesktopProtocol::Rdp,
         display: DisplaySize {
             width: 640,
             height: 480,
@@ -128,7 +128,7 @@ async fn real_helper_process_round_trips_native_start_and_exits_on_closed_loopba
     assert!(matches!(
         next_event(&mut stdout, "capabilities").await,
         HelperEvent::Capabilities { capabilities }
-            if capabilities.protocol == mobarust_remote_desktop::DesktopProtocol::Rdp
+            if capabilities.protocol == mcflyconnect_remote_desktop::DesktopProtocol::Rdp
                 && capabilities.color_depths == vec![16, 32]
                 && !capabilities.audio
                 && capabilities.gateway
@@ -183,9 +183,9 @@ async fn real_helper_waits_for_the_gateway_credential_before_starting() {
         }
     });
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_mobarust-rdp-helper"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mcflyconnect-rdp-helper"))
         .args([
-            "--mobarust-protocol",
+            "--mcflyconnect-protocol",
             "rdp",
             "--host",
             "127.0.0.1",
@@ -234,7 +234,7 @@ async fn real_helper_waits_for_the_gateway_credential_before_starting() {
     send_frame(
         &mut stdin,
         &encode_command_frame(&HelperCommand::Start {
-            protocol: mobarust_remote_desktop::DesktopProtocol::Rdp,
+            protocol: mcflyconnect_remote_desktop::DesktopProtocol::Rdp,
             display: DisplaySize {
                 width: 640,
                 height: 480,

@@ -1,4 +1,4 @@
-use mobarust_remote_desktop::{
+use mcflyconnect_remote_desktop::{
     DEFAULT_REMOTE_DESKTOP_RECONNECT_ATTEMPTS, DEFAULT_REMOTE_DESKTOP_RECONNECT_ENABLED,
     DesktopProtocol, DisplaySize, HelperCapabilities, HelperCommand, HelperCredential, HelperEvent,
     HelperLaunchConfig, HelperProtocolError, HelperSupervisor, MAX_CREDENTIAL_BYTES,
@@ -8,7 +8,7 @@ use mobarust_remote_desktop::{
     encode_command_frame, read_frame, validate_gateway_endpoint, validate_rdp_color_depth,
     vnc_keysym_is_supported, write_frame_with_timeout,
 };
-use mobarust_vault::{CredentialId, CredentialLookup};
+use mcflyconnect_vault::{CredentialId, CredentialLookup};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -251,7 +251,7 @@ impl RemoteDesktopManager {
                 CredentialId::new(&gateway_credential_id).map_err(|error| error.to_string())?;
             let secret = resolver.get(&id).map_err(|error| error.to_string())?;
             Some(HelperCredential::from_zeroizing_with_kind(
-                mobarust_remote_desktop::HelperCredentialKind::Gateway,
+                mcflyconnect_remote_desktop::HelperCredentialKind::Gateway,
                 secret.into_zeroizing(),
             ))
         };
@@ -453,8 +453,8 @@ pub fn helper_program(app: &AppHandle, protocol: DesktopProtocol) -> Result<Path
         .resource_dir()
         .map_err(|error| format!("application resources are unavailable: {error}"))?;
     let filename = match protocol {
-        DesktopProtocol::Rdp => "mobarust-rdp-helper",
-        DesktopProtocol::Vnc => "mobarust-vnc-helper",
+        DesktopProtocol::Rdp => "mcflyconnect-rdp-helper",
+        DesktopProtocol::Vnc => "mcflyconnect-vnc-helper",
     };
     let filename = if cfg!(windows) {
         format!("{filename}.exe")
@@ -664,14 +664,14 @@ async fn report_helper_input_failure(
     let _ = emit_helper_event(
         events,
         HelperEvent::Diagnostic {
-            level: mobarust_remote_desktop::DiagnosticLevel::Error,
+            level: mcflyconnect_remote_desktop::DiagnosticLevel::Error,
             message: helper_input_failure_message(error).into(),
         },
     );
     let _ = emit_helper_event(
         events,
         HelperEvent::State {
-            state: mobarust_remote_desktop::HelperState::Crashed,
+            state: mcflyconnect_remote_desktop::HelperState::Crashed,
         },
     );
     let _ = supervisor.lock().await.stop(HELPER_GRACE_PERIOD).await;
@@ -750,7 +750,7 @@ async fn read_helper_events(
                     let _ = emit_helper_event(
                         &events,
                         HelperEvent::State {
-                            state: mobarust_remote_desktop::HelperState::Crashed,
+                            state: mcflyconnect_remote_desktop::HelperState::Crashed,
                         },
                     );
                 }
@@ -761,14 +761,14 @@ async fn read_helper_events(
                     let _ = emit_helper_event(
                         &events,
                         HelperEvent::Diagnostic {
-                            level: mobarust_remote_desktop::DiagnosticLevel::Error,
+                            level: mcflyconnect_remote_desktop::DiagnosticLevel::Error,
                             message: "remote desktop helper handshake timed out".into(),
                         },
                     );
                     let _ = emit_helper_event(
                         &events,
                         HelperEvent::State {
-                            state: mobarust_remote_desktop::HelperState::Failed,
+                            state: mcflyconnect_remote_desktop::HelperState::Failed,
                         },
                     );
                 }
@@ -779,14 +779,14 @@ async fn read_helper_events(
                     let _ = emit_helper_event(
                         &events,
                         HelperEvent::Diagnostic {
-                            level: mobarust_remote_desktop::DiagnosticLevel::Error,
+                            level: mcflyconnect_remote_desktop::DiagnosticLevel::Error,
                             message: "remote desktop helper protocol failed".into(),
                         },
                     );
                     let _ = emit_helper_event(
                         &events,
                         HelperEvent::State {
-                            state: mobarust_remote_desktop::HelperState::Crashed,
+                            state: mcflyconnect_remote_desktop::HelperState::Crashed,
                         },
                     );
                 }
@@ -800,14 +800,14 @@ async fn read_helper_events(
                     let _ = emit_helper_event(
                         &events,
                         HelperEvent::Diagnostic {
-                            level: mobarust_remote_desktop::DiagnosticLevel::Error,
+                            level: mcflyconnect_remote_desktop::DiagnosticLevel::Error,
                             message: "remote desktop helper sent an invalid event".into(),
                         },
                     );
                     let _ = emit_helper_event(
                         &events,
                         HelperEvent::State {
-                            state: mobarust_remote_desktop::HelperState::Crashed,
+                            state: mcflyconnect_remote_desktop::HelperState::Crashed,
                         },
                     );
                 }
@@ -821,14 +821,14 @@ async fn read_helper_events(
                     let _ = emit_helper_event(
                         &events,
                         HelperEvent::Diagnostic {
-                            level: mobarust_remote_desktop::DiagnosticLevel::Error,
+                            level: mcflyconnect_remote_desktop::DiagnosticLevel::Error,
                             message: message.into(),
                         },
                     );
                     let _ = emit_helper_event(
                         &events,
                         HelperEvent::State {
-                            state: mobarust_remote_desktop::HelperState::Failed,
+                            state: mcflyconnect_remote_desktop::HelperState::Failed,
                         },
                     );
                 }
@@ -844,36 +844,36 @@ async fn read_helper_events(
         if matches!(
             &event,
             HelperEvent::State {
-                state: mobarust_remote_desktop::HelperState::Reconnecting,
+                state: mcflyconnect_remote_desktop::HelperState::Reconnecting,
             }
         ) {
             *capabilities.lock().await = None;
             handshake_deadline = Instant::now() + HELPER_HANDSHAKE_TIMEOUT;
         }
         if let HelperEvent::State { state } = &event {
-            if !matches!(state, mobarust_remote_desktop::HelperState::Active) {
+            if !matches!(state, mcflyconnect_remote_desktop::HelperState::Active) {
                 framebuffer.lock().await.clear();
             }
             *phase.lock().await = match state {
-                mobarust_remote_desktop::HelperState::Starting => HelperSessionPhase::Starting,
-                mobarust_remote_desktop::HelperState::Ready => HelperSessionPhase::Ready,
-                mobarust_remote_desktop::HelperState::Active => HelperSessionPhase::Active,
-                mobarust_remote_desktop::HelperState::Reconnecting => {
+                mcflyconnect_remote_desktop::HelperState::Starting => HelperSessionPhase::Starting,
+                mcflyconnect_remote_desktop::HelperState::Ready => HelperSessionPhase::Ready,
+                mcflyconnect_remote_desktop::HelperState::Active => HelperSessionPhase::Active,
+                mcflyconnect_remote_desktop::HelperState::Reconnecting => {
                     HelperSessionPhase::Reconnecting
                 }
-                mobarust_remote_desktop::HelperState::Stopping => HelperSessionPhase::Stopping,
-                mobarust_remote_desktop::HelperState::Created
-                | mobarust_remote_desktop::HelperState::Stopped
-                | mobarust_remote_desktop::HelperState::Failed
-                | mobarust_remote_desktop::HelperState::Crashed => HelperSessionPhase::Terminal,
+                mcflyconnect_remote_desktop::HelperState::Stopping => HelperSessionPhase::Stopping,
+                mcflyconnect_remote_desktop::HelperState::Created
+                | mcflyconnect_remote_desktop::HelperState::Stopped
+                | mcflyconnect_remote_desktop::HelperState::Failed
+                | mcflyconnect_remote_desktop::HelperState::Crashed => HelperSessionPhase::Terminal,
             };
         }
         let terminal_event = matches!(
             &event,
             HelperEvent::State {
-                state: mobarust_remote_desktop::HelperState::Stopped
-                    | mobarust_remote_desktop::HelperState::Failed
-                    | mobarust_remote_desktop::HelperState::Crashed
+                state: mcflyconnect_remote_desktop::HelperState::Stopped
+                    | mcflyconnect_remote_desktop::HelperState::Failed
+                    | mcflyconnect_remote_desktop::HelperState::Crashed
             }
         );
         let delivery = if let HelperEvent::Framebuffer { width, height, .. } = event {
@@ -939,13 +939,13 @@ fn validate_helper_event(
             Ok(progress)
         }
         HelperEvent::State {
-            state: mobarust_remote_desktop::HelperState::Starting,
+            state: mcflyconnect_remote_desktop::HelperState::Starting,
         } => {
             progress.starting_seen = true;
             Ok(progress)
         }
         HelperEvent::State {
-            state: mobarust_remote_desktop::HelperState::Ready,
+            state: mcflyconnect_remote_desktop::HelperState::Ready,
         } => {
             if !progress.starting_seen {
                 return Err("remote desktop helper sent ready state before starting state");
@@ -957,7 +957,7 @@ fn validate_helper_event(
             Ok(progress)
         }
         HelperEvent::State {
-            state: mobarust_remote_desktop::HelperState::Reconnecting,
+            state: mcflyconnect_remote_desktop::HelperState::Reconnecting,
         } => {
             if !progress.ready_seen {
                 return Err("remote desktop helper sent reconnecting state before ready state");
@@ -970,7 +970,7 @@ fn validate_helper_event(
             Ok(progress)
         }
         HelperEvent::State {
-            state: mobarust_remote_desktop::HelperState::Active,
+            state: mcflyconnect_remote_desktop::HelperState::Active,
         } => match progress.data_phase {
             HelperDataPhase::AwaitingCapabilities => {
                 Err("remote desktop helper sent active state before reporting capabilities")
@@ -1079,7 +1079,7 @@ mod tests {
         read_next_helper_frame, validate_command_for_session, validate_helper_capabilities,
         validate_helper_event, validate_helper_resource, validate_request,
     };
-    use mobarust_remote_desktop::{
+    use mcflyconnect_remote_desktop::{
         DEFAULT_REMOTE_DESKTOP_RECONNECT_ATTEMPTS, DesktopProtocol, HelperCapabilities,
         HelperCommand, HelperEvent, HelperProtocolError, HelperState,
         MAX_REMOTE_DESKTOP_RECONNECT_ATTEMPTS, WIRE_VERSION, encode_event_frame,
@@ -1666,7 +1666,7 @@ mod tests {
         assert!(printed.contains("redacted"));
         assert!(validate_request(&typed).is_ok());
 
-        typed.password = serde_json::from_str(&format!("\"{}\"", "x".repeat(mobarust_remote_desktop::MAX_CREDENTIAL_BYTES + 1))).unwrap();
+        typed.password = serde_json::from_str(&format!("\"{}\"", "x".repeat(mcflyconnect_remote_desktop::MAX_CREDENTIAL_BYTES + 1))).unwrap();
         assert!(validate_request(&typed).is_err());
     }
 
@@ -1710,7 +1710,7 @@ mod tests {
             None,
             HelperSessionPhase::Active,
             &HelperCommand::Resize {
-                display: mobarust_remote_desktop::DisplaySize {
+                display: mcflyconnect_remote_desktop::DisplaySize {
                     width: 1024,
                     height: 768,
                 },
@@ -1781,7 +1781,7 @@ mod tests {
             None,
             HelperSessionPhase::Active,
             &HelperCommand::Resize {
-                display: mobarust_remote_desktop::DisplaySize {
+                display: mcflyconnect_remote_desktop::DisplaySize {
                     width: 1280,
                     height: 720,
                 },
@@ -1839,7 +1839,7 @@ mod tests {
             Some(&capabilities),
             HelperSessionPhase::Active,
             &HelperCommand::Resize {
-                display: mobarust_remote_desktop::DisplaySize {
+                display: mcflyconnect_remote_desktop::DisplaySize {
                     width: 1280,
                     height: 720,
                 },
@@ -2057,7 +2057,7 @@ mod tests {
     #[test]
     fn helper_resource_must_be_a_regular_file() {
         let directory = tempfile::tempdir().unwrap();
-        let helper = directory.path().join("mobarust-vnc-helper");
+        let helper = directory.path().join("mcflyconnect-vnc-helper");
         std::fs::write(&helper, b"fixture helper").unwrap();
         validate_helper_resource(&helper, DesktopProtocol::Vnc).unwrap();
 
@@ -2074,7 +2074,7 @@ mod tests {
 
         let directory = tempfile::tempdir().unwrap();
         let target = directory.path().join("target");
-        let helper = directory.path().join("mobarust-rdp-helper");
+        let helper = directory.path().join("mcflyconnect-rdp-helper");
         std::fs::write(&target, b"fixture target").unwrap();
         symlink(&target, &helper).unwrap();
 

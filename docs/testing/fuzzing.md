@@ -7,11 +7,11 @@ access a keychain, launch a helper, or touch a clipboard.
 
 ## Property tests
 
-The `mobarust-core` test suite uses `proptest` for secret-free session JSON
+The `mcflyconnect-core` test suite uses `proptest` for secret-free session JSON
 round-trips and the bounded `ServerAliveInterval` invariant:
 
 ```text
-cargo test -p mobarust-core --test property_invariants --locked
+cargo test -p mcflyconnect-core --test property_invariants --locked
 ```
 
 Generated cases use synthetic ASCII fixture values and never contain real

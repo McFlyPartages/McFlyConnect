@@ -18,7 +18,7 @@ and would create unnecessary risk for the host machine.
 ## Decision
 
 MobaRust will keep protocol engines behind a controlled helper process. The
-Rust crate `mobarust-remote-desktop` owns the versioned boundary and validates
+Rust crate `mcflyconnect-remote-desktop` owns the versioned boundary and validates
 messages before a process is started:
 
 - launch arguments contain host metadata only, never passwords, credential

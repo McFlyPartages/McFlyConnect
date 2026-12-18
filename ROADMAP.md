@@ -18,7 +18,7 @@
 
 **Rules:** GitHub Quality and Release installers workflows stay disabled; enable "Release installers" only for an authorized tag, then disable it again. Keep fixtures disposable and loopback-only; do not use personal SSH config, keys or agent. Distinguish source checks, native observations and published installer evidence.
 
-**Code/evidence:** [desktop UI](apps/desktop/src/App.tsx), [dialog queue](apps/desktop/src/text-prompt.ts), [MobaXterm import](crates/mobarust-store/src/mobaxterm.rs), [release notes](docs/release/v0.3.0.md), [native evidence](docs/evidence/native-macos/).
+**Code/evidence:** [desktop UI](apps/desktop/src/App.tsx), [dialog queue](apps/desktop/src/text-prompt.ts), [MobaXterm import](crates/mcflyconnect-store/src/mobaxterm.rs), [release notes](docs/release/v0.3.0.md), [native evidence](docs/evidence/native-macos/).
 
 Earlier preview receipts stay valid for their own artifacts: [v0.1.31 tunnels](docs/testing/native-tunnels-v0.1.31.md), [v0.1.31 busy-session recovery](docs/testing/native-busy-recovery-v0.1.31.md), [v0.1.30 tunnels](docs/testing/native-tunnels-v0.1.30.md), [v0.1.29 notes](docs/release/v0.1.29.md), [setup lab](docs/testing/ssh-lab.md#repeatable-native-shell-setup-lab-on-main), [Windows cross-check](docs/testing/windows-cross-check.md) and [Linux SSH runtime](docs/testing/linux-ssh-vm.md).
 
@@ -44,7 +44,7 @@ Sources: [test matrix](docs/TEST_MATRIX.md), [native benchmark](benchmarks/2026-
 
 - [x] Terminal-first workspace: resizable or collapsible sidebar (⇧⌘B), focus mode, tab menu and reliable tab closing.
 - [x] Import MobaXterm `.mxtsessions`, `.moba` and `MobaXterm.ini` files exported on Windows (Windows-1252, UTF-8, UTF-16, CRLF), with a preview and one atomic write; passwords are never read.
-- [x] Open a whole group in one click: nested folders, all or selected hosts, four at a time, cancel and retry, pins, opt-in tab restore and `mobarust --open-group`.
+- [x] Open a whole group in one click: nested folders, all or selected hosts, four at a time, cancel and retry, pins, opt-in tab restore and `mcflyconnect --open-group`.
 - [x] Trust imported host keys explicitly: one confirmation per observed fingerprint, pinned to the listed sessions; changed pinned keys stay refused.
 - [x] Queue startup-command reviews during a group open instead of failing every session after the first.
 - [x] Tab rename (name kept against shell titles), ⌃⇧PageUp/PageDown move with terminal focus, opt-in copy on select.
@@ -156,7 +156,7 @@ with explicit refusal/closure, bounded early output and owned failed-channel cle
 Both readers also enforce the configured 256 KiB response payload limit before
 allocation, reject impossible sequence counts and excess read data, and settle
 requests when malformed frames close their SFTP channel. [Regression evidence
-and installer limits](vendor/russh-sftp/MOBARUST_PATCH.md) remain separate from
+and installer limits](vendor/russh-sftp/MCFLYCONNECT_PATCH.md) remain separate from
 native file-browser/editor acceptance.
 These accepted-operation, SFTP setup and response-bound corrections are packaged
 in both verified [v0.1.23 Mac previews](docs/release/v0.1.23.md). Windows/Linux
@@ -180,7 +180,7 @@ are included in both v0.1.24 Mac installers; native upload acceptance remains pe
 After v0.1.24, source also retires failed SFTP seek futures and uses checked
 unsigned offsets. Tiny in-memory peers verify seek recovery, metadata failures,
 the full unsigned range and READ/WRITE refusal before position wrap.
-[Offset checks and installer limits](vendor/russh-sftp/MOBARUST_PATCH.md)
+[Offset checks and installer limits](vendor/russh-sftp/MCFLYCONNECT_PATCH.md)
 remain separate from native file-workflow acceptance. Both v0.1.25 Mac DMGs now include these corrections; historical v0.1.24 downloads remain unchanged.
 Source after v0.1.24 also corrects overlapping SFTP file-type classification
 and shares a no-follow upload destination guard across SCP, SFTP and recursive

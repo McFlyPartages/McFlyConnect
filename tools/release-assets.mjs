@@ -14,7 +14,7 @@ if (process.argv[2] === 'check-version') {
   const platform = process.argv[3];
   if (!['windows-x64', 'linux-x64', 'macos-arm64', 'macos-x64'].includes(platform)) throw new Error('Unknown platform');
   const helperDir = 'apps/desktop/src-tauri/helpers';
-  const helper = `mobarust-vnc-helper${platform.startsWith('windows') ? '.exe' : ''}`;
+  const helper = `mcflyconnect-vnc-helper${platform.startsWith('windows') ? '.exe' : ''}`;
   if (!existsSync(join(helperDir, helper)) || readdirSync(helperDir).some(name => name.includes('rdp'))) throw new Error('Invalid helper staging');
   const extensions = platform.startsWith('windows') ? ['.exe'] : platform.startsWith('linux') ? ['.deb', '.AppImage'] : ['.dmg'];
   function walk(dir) {
@@ -35,12 +35,12 @@ if (process.argv[2] === 'check-version') {
   }
   const out = process.argv[5] ?? 'target/release-assets';
   if (existsSync(out)) {
-    const stale = readdirSync(out).find(name => name.startsWith('MobaRust-') && !name.startsWith(`MobaRust-${config.version}-`));
+    const stale = readdirSync(out).find(name => name.startsWith('McFlyConnect-') && !name.startsWith(`McFlyConnect-${config.version}-`));
     if (stale) throw new Error(`Release output contains a different version: ${stale}`);
   }
   mkdirSync(out, { recursive: true });
   const checksums = files.map(path => {
-    const name = `MobaRust-${config.version}-${platform}${extensions.find(ext => path.endsWith(ext))}`;
+    const name = `McFlyConnect-${config.version}-${platform}${extensions.find(ext => path.endsWith(ext))}`;
     copyFileSync(path, join(out, name));
     return `${createHash('sha256').update(readFileSync(path)).digest('hex')}  ${basename(name)}`;
   });
