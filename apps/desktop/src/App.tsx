@@ -43,6 +43,7 @@ import { remoteChildPath, remoteParentPath } from "./remote-path";
 import { quoteRemotePromptPath } from "./remote-prompt";
 import { dropHitsPanel, MAX_DROPPED_UPLOADS, normalizeDroppedUploadPaths } from "./transfer-input";
 import desktopPackage from "../package.json";
+import { ServiceIcon, ServiceIconPicker } from "./ServiceIcon";
 import { broadcastTargetLabels, clampSidebarWidth, clampSftpDockWidth, folderTree, inFolder, normalizeFolder, pushClosed, readUiPref, resolveGroupName, runBounded, sshSessionIdsByFolder, writeUiPref, groupHue, parsePinnedGroups, parseRestoredTabs, SFTP_DOCK_DEFAULT, SFTP_DOCK_MAX, SFTP_DOCK_MIN, parseSessionAccents, sessionAccentOptions, type SessionAccent, preapproveStartup, startupPreapproved } from "./workspace-layout";
 import { MobaXtermImportDialog } from "./MobaXtermImportDialog";
 import { Modal } from "./Modal";
@@ -388,6 +389,7 @@ function downloadDiagnosticReport(report: string) {
 
 type SessionListItem = {
   id?: string;
+  icon?: string | null;
   name: string;
   detail: string;
   type: string;
@@ -408,6 +410,7 @@ type SavedSession = {
   last_used_at?: number | null;
   known_hosts_path?: string | null;
   pinned_fingerprint?: string | null;
+  icon?: string | null;
   x11_display?: string | null;
   x11_single_connection?: boolean;
   server_alive_interval?: number | null;
@@ -5112,18 +5115,18 @@ function requestFromSavedSession(session: SavedSession, catalog: SavedSession[],
 
 function toSessionListItem(session: SavedSession): SessionListItem {
   if (session.protocol === "LOCAL") {
-    return { id: session.id, name: session.name, detail: "Local shell · localhost", type: "LOCAL", folder: session.folder ?? "Local terminals", active: true, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
+    return { id: session.id, icon: session.icon ?? null, name: session.name, detail: "Local shell · localhost", type: "LOCAL", folder: session.folder ?? "Local terminals", active: true, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
   }
   if (session.protocol === "SERIAL" && session.serial_profile) {
-    return { id: session.id, name: session.name, detail: `${session.serial_profile.device} · ${session.serial_profile.baud_rate}`, type: session.protocol, folder: session.folder ?? "Serial devices", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
+    return { id: session.id, icon: session.icon ?? null, name: session.name, detail: `${session.serial_profile.device} · ${session.serial_profile.baud_rate}`, type: session.protocol, folder: session.folder ?? "Serial devices", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
   }
   if (session.protocol === "TELNET") {
     const port = session.port && session.port !== 23 ? `:${session.port}` : "";
-    return { id: session.id, name: session.name, detail: `${session.hostname}${port} · unencrypted`, type: session.protocol, folder: session.folder ?? "Telnet sessions", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
+    return { id: session.id, icon: session.icon ?? null, name: session.name, detail: `${session.hostname}${port} · unencrypted`, type: session.protocol, folder: session.folder ?? "Telnet sessions", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
   }
   const user = session.username ? `${session.username}@` : "";
   const port = session.port && session.port !== 22 ? `:${session.port}` : "";
-  return { id: session.id, name: session.name, detail: `${user}${session.hostname}${port}`, type: session.protocol, folder: session.folder ?? "Unfiled", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
+  return { id: session.id, icon: session.icon ?? null, name: session.name, detail: `${user}${session.hostname}${port}`, type: session.protocol, folder: session.folder ?? "Unfiled", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
 }
 
 function groupSessionsByFolder(sessions: SessionListItem[]): Array<[string, SessionListItem[]]> {
@@ -5277,9 +5280,9 @@ function SessionBatchEditor({ sessions, onClose, onSave }: {
   </Modal>;
 }
 
-function SessionRow({ name, detail, type, active, favorite, accent = "default", onSelect, onEdit, onDelete, onToggleFavorite }: SessionListItem & { accent?: SessionAccent; onSelect: () => void; onEdit?: () => void; onDelete?: () => void; onToggleFavorite: () => void }) {
+function SessionRow({ name, detail, type, icon, active, favorite, accent = "default", onSelect, onEdit, onDelete, onToggleFavorite }: SessionListItem & { accent?: SessionAccent; onSelect: () => void; onEdit?: () => void; onDelete?: () => void; onToggleFavorite: () => void }) {
   const { hue, label } = sessionAccentOptions[accent];
-  return <div className={`session-row ${active ? "active" : ""}`} style={hue ? { "--session-accent": hue } as CSSProperties : undefined} title={hue ? `${name} · ${detail} · ${label}` : `${name} · ${detail}`}><button className="session-row-main" onClick={onSelect}><span className={`session-icon ${type === "LOCAL" ? "local" : "remote"}`}>{type === "LOCAL" ? <TerminalIcon size={14} /> : <Server size={14} />}</span><span className="session-copy"><strong>{name}</strong><small>{detail}</small></span>{type !== "SSH" && type !== "LOCAL" && <span className="session-type">{type}</span>}</button><div className="session-row-actions">{onEdit && <button className="session-action" onClick={onEdit} aria-label={`Edit ${name}`} title="Edit session"><Pencil size={12} /></button>}{onDelete && <button className="session-action danger" onClick={onDelete} aria-label={`Delete ${name}`} title="Delete session"><Trash2 size={12} /></button>}<button className={`session-favorite ${favorite ? "selected" : ""}`} onClick={onToggleFavorite} aria-label={`${favorite ? "Remove" : "Add"} ${name} ${favorite ? "from" : "to"} favorites`} title={favorite ? "Remove from favorites" : "Add to favorites"}><Star size={13} fill={favorite ? "currentColor" : "none"} /></button></div></div>;
+  return <div className={`session-row ${active ? "active" : ""}`} style={hue ? { "--session-accent": hue } as CSSProperties : undefined} title={hue ? `${name} · ${detail} · ${label}` : `${name} · ${detail}`}><button className="session-row-main" onClick={onSelect}><span className={`session-icon ${type === "LOCAL" ? "local" : "remote"}`}><ServiceIcon id={icon} protocol={type} size={18} fallback={type === "LOCAL" ? <TerminalIcon size={14} /> : <Server size={14} />} /></span><span className="session-copy"><strong>{name}</strong><small>{detail}</small></span>{type !== "SSH" && type !== "LOCAL" && <span className="session-type">{type}</span>}</button><div className="session-row-actions">{onEdit && <button className="session-action" onClick={onEdit} aria-label={`Edit ${name}`} title="Edit session"><Pencil size={12} /></button>}{onDelete && <button className="session-action danger" onClick={onDelete} aria-label={`Delete ${name}`} title="Delete session"><Trash2 size={12} /></button>}<button className={`session-favorite ${favorite ? "selected" : ""}`} onClick={onToggleFavorite} aria-label={`${favorite ? "Remove" : "Add"} ${name} ${favorite ? "from" : "to"} favorites`} title={favorite ? "Remove from favorites" : "Add to favorites"}><Star size={13} fill={favorite ? "currentColor" : "none"} /></button></div></div>;
 }
 
 function SftpDock({ panelRef, children }: { panelRef: RefObject<HTMLDivElement | null>; children: ReactNode }) {
@@ -6307,6 +6310,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
   const [desktopDomain, setDesktopDomain] = useState(session.remote_desktop_profile?.domain ?? "");
   const [rdpPinnedCert, setRdpPinnedCert] = useState(session.protocol === "RDP" ? session.pinned_fingerprint ?? "" : "");
   const [secretNotice, setSecretNotice] = useState("");
+  const [serviceIcon, setServiceIcon] = useState<string | null>(session.icon ?? null);
   const replaceVaultSecret = async () => {
     const reference = credentialRef.trim();
     if (!reference || !IS_TAURI) return;
@@ -6444,6 +6448,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
       auth,
       remote_desktop_profile: remoteDesktopProfile,
       pinned_fingerprint: session.protocol === "RDP" ? rdpPinnedCert.trim() || null : session.pinned_fingerprint ?? null,
+      icon: serviceIcon,
       server_alive_interval: isSsh ? parsedServerAliveInterval : session.server_alive_interval ?? null,
     };
     setSaving(true);
@@ -6488,6 +6493,10 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             Session name
             <input data-initial-focus required value={name} onChange={(event) => setName(event.target.value)} />
           </label>
+          <div className="quick-connect-wide icon-field">
+            <span>Icon</span>
+            <ServiceIconPicker value={serviceIcon} protocol={session.protocol} onChange={setServiceIcon} />
+          </div>
           <label>
             Folder
             <input value={folder} onChange={(event) => setFolder(event.target.value)} placeholder="Production" />

@@ -1368,6 +1368,7 @@ fn session_save_ssh(
         _ => return Err("cannot save an SSH session with incomplete authentication".into()),
     };
     let session = SessionRecord {
+        icon: None,
         id: SessionId::new(),
         name,
         protocol: Protocol::Ssh,
@@ -1449,6 +1450,7 @@ fn session_save_serial(
 ) -> Result<SessionRecord, String> {
     let SaveSerialSessionRequest { name, request } = payload;
     let session = SessionRecord {
+        icon: None,
         id: SessionId::new(),
         name,
         protocol: Protocol::Serial,
@@ -1515,6 +1517,7 @@ fn session_save_telnet(
         mcflyconnect_telnet::TelnetEncoding::Windows1252 => "windows-1252",
     };
     let session = SessionRecord {
+        icon: None,
         id: SessionId::new(),
         name,
         protocol: Protocol::Telnet,
@@ -1579,6 +1582,7 @@ fn session_save_remote_desktop(
         AuthMethod::Password { credential_ref }
     };
     let session = SessionRecord {
+        icon: None,
         id: SessionId::new(),
         name,
         protocol,

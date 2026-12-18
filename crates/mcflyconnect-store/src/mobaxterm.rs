@@ -317,6 +317,7 @@ pub fn parse_mobaxterm_sessions(contents: &str, existing: &[SessionRecord]) -> M
                 .filter(|comment| !comment.trim().is_empty()),
         );
         let session = SessionRecord {
+            icon: None,
             id: SessionId::new(),
             name: key.to_owned(),
             protocol,

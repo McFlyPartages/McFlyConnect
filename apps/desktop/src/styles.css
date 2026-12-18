@@ -773,3 +773,21 @@ label small { font-size: 11px; }
 .terminal-workspace-content { position: relative; }
 .workspace-messages > .workspace-notice { margin: 0; padding: 10px 14px; border-color: var(--line-strong); border-radius: 10px; background: var(--panel-raised); color: var(--text); box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
 .workspace-messages > .workspace-notice > svg { color: var(--mint); }
+
+/* ---- Service icons and icon picker (McFlyConnect brand kit) ---- */
+.service-icon { display: block; flex: none; object-fit: contain; }
+.session-icon .service-icon { width: 18px; height: 18px; }
+.icon-field > span { display: block; margin-bottom: 6px; color: var(--muted); font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; }
+.icon-picker { display: grid; gap: 8px; }
+.icon-picker-current { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--text); font-size: 12px; }
+.icon-picker-preview { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel-raised); }
+.icon-picker-panel { border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel-raised); padding: 8px; }
+.icon-picker-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.icon-picker-tabs button { padding: 5px 9px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--muted); font-size: 11px; }
+.icon-picker-tabs button:hover { color: var(--text); }
+.icon-picker-tabs button.selected { border-color: var(--line-strong); background: var(--panel-soft); color: var(--text); }
+.icon-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; max-height: 188px; overflow-y: auto; }
+.icon-picker-grid button { display: inline-flex; align-items: center; justify-content: center; height: 48px; border: 1px solid transparent; border-radius: 6px; background: var(--panel); }
+.icon-picker-grid button:hover { border-color: var(--line-strong); }
+.icon-picker-grid button.selected { border-color: var(--accent, var(--amber)); background: var(--panel-soft); }
+.icon-picker button:focus-visible { outline: 2px solid var(--accent, var(--amber)); outline-offset: 2px; }

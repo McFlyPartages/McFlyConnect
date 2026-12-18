@@ -323,10 +323,33 @@ pub struct SessionRecord {
     pub telnet_profile: Option<TelnetProfile>,
     #[serde(default)]
     pub remote_desktop_profile: Option<RemoteDesktopProfile>,
+    /// Service icon shown in the session list, as `family/name` (for example
+    /// `servers/proxmox`). `None` uses the default icon of the protocol.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+}
+
+/// Service icons are referenced by a bounded `family/name` identifier. The
+/// frontend maps it to a bundled image; an unknown value falls back to the
+/// protocol's default icon, so this only needs to reject malformed input.
+pub fn is_valid_service_icon_id(value: &str) -> bool {
+    let Some((family, name)) = value.split_once('/') else {
+        return false;
+    };
+    let part_ok = |part: &str, max: usize| {
+        !part.is_empty()
+            && part.len() <= max
+            && part
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+    };
+    part_ok(family, 32) && part_ok(name, 48)
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum SessionValidationError {
+    #[error("the service icon identifier is invalid")]
+    InvalidIcon,
     #[error("session name cannot be empty")]
     EmptyName,
     #[error("hostname cannot be empty")]
@@ -398,6 +421,7 @@ impl std::fmt::Debug for SessionRecord {
             .field("serial_profile", &self.serial_profile)
             .field("telnet_profile", &self.telnet_profile)
             .field("remote_desktop_profile", &self.remote_desktop_profile)
+            .field("icon", &self.icon)
             .finish()
     }
 }
@@ -405,6 +429,7 @@ impl std::fmt::Debug for SessionRecord {
 impl SessionRecord {
     pub fn local_terminal(name: impl Into<String>) -> Self {
         Self {
+            icon: None,
             id: SessionId::new(),
             name: name.into(),
             protocol: Protocol::Local,
@@ -472,6 +497,11 @@ impl SessionRecord {
             (Protocol::Telnet, None) => return Err(SessionValidationError::InvalidTelnetProfile),
             (_, Some(profile)) => profile.validate()?,
             (_, None) => {}
+        }
+        if let Some(icon) = &self.icon
+            && !is_valid_service_icon_id(icon)
+        {
+            return Err(SessionValidationError::InvalidIcon);
         }
         if let Some(profile) = &self.remote_desktop_profile {
             profile.validate_for_protocol(self.protocol)?
@@ -599,6 +629,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn service_icon_ids_are_bounded_and_the_field_is_backward_compatible() {
+        assert!(is_valid_service_icon_id("servers/proxmox"));
+        assert!(is_valid_service_icon_id("remote-access/rdp"));
+        for bad in ["", "proxmox", "/x", "x/", "a/b/c", "Servers/Proxmox", "servers/pro xmox", "../etc/passwd", "servers/proxmox\n"] {
+            assert!(!is_valid_service_icon_id(bad), "{bad:?}");
+        }
+        assert!(!is_valid_service_icon_id(&format!("{}/x", "a".repeat(33))));
+        assert!(!is_valid_service_icon_id(&format!("a/{}", "b".repeat(49))));
+
+        let mut session = SessionRecord::local_terminal("shell");
+        assert_eq!(session.icon, None);
+        let json = serde_json::to_string(&session).unwrap();
+        assert!(!json.contains("\"icon\""), "an unset icon is not written, so older files stay identical");
+
+        // A saved file from before this field existed still loads.
+        let reloaded: SessionRecord = serde_json::from_str(&json).unwrap();
+        assert_eq!(reloaded.icon, None);
+
+        session.icon = Some("servers/proxmox".into());
+        assert_eq!(session.validate(), Ok(()));
+        let with_icon: SessionRecord = serde_json::from_str(&serde_json::to_string(&session).unwrap()).unwrap();
+        assert_eq!(with_icon.icon.as_deref(), Some("servers/proxmox"));
+
+        session.icon = Some("not an icon".into());
+        assert_eq!(session.validate(), Err(SessionValidationError::InvalidIcon));
+    }
+
+    #[test]
     fn local_terminal_has_no_secret_bearing_fields() {
         let session = SessionRecord::local_terminal("Mac shell");
         assert_eq!(session.protocol, Protocol::Local);
@@ -609,6 +667,7 @@ mod tests {
     #[test]
     fn remote_sessions_require_a_port() {
         let session = SessionRecord {
+            icon: None,
             id: SessionId::new(),
             name: "production".into(),
             protocol: Protocol::Ssh,
