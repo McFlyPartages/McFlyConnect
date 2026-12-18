@@ -1613,6 +1613,7 @@ version = "0.2.2"
 dependencies = [
  "rustls-pemfile",
  "rustls-platform-verifier",
+ "sha2",
  "tokio",
  "tokio-rustls",
  "x509-cert",

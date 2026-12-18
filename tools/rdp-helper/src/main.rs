@@ -498,7 +498,7 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
                                 policy.reconnecting,
                             ));
                         }
-                        send_error(stdout, rdp_failure_message(&error)).await?;
+                        send_error(stdout, &rdp_failure_text(&error)).await?;
                         stop_client(&input_tx, &mut client_task).await;
                         write_state(stdout, HelperState::Failed).await?;
                         return Ok(RdpAttemptOutcome::Fatal);
@@ -840,6 +840,28 @@ fn is_tls_certificate_override(name: &std::ffi::OsStr) -> bool {
     )
 }
 
+/// Failure text for the user. A refused certificate also reports its SHA-256
+/// fingerprint so it can be pinned in the session settings (like an SSH host
+/// key), or flags that a pinned certificate has changed.
+fn rdp_failure_text(error: &ironrdp_connector::ConnectorError) -> String {
+    if matches!(error.kind(), ironrdp_connector::ConnectorErrorKind::Custom)
+        && let Some(rejection) = ironrdp_tls::take_rejection()
+    {
+        return if rejection.pin_mismatch {
+            format!(
+                "RDP certificate changed: it does not match the pinned fingerprint (server presented SHA-256 {})",
+                rejection.sha256
+            )
+        } else {
+            format!(
+                "RDP certificate is not trusted. SHA-256 fingerprint: {}. Pin this fingerprint in the session settings to trust it",
+                rejection.sha256
+            )
+        };
+    }
+    rdp_failure_message(error).to_owned()
+}
+
 fn rdp_failure_message(error: &ironrdp_connector::ConnectorError) -> &'static str {
     use ironrdp_connector::ConnectorErrorKind;
 
@@ -1013,6 +1035,13 @@ where
                 validate_gateway_endpoint(&endpoint)
                     .map_err(|_| ArgumentError("invalid gateway endpoint".into()))?;
                 gateway_endpoint = Some(endpoint);
+            }
+            "--pinned-cert-sha256" => {
+                ironrdp_tls::set_pinned_sha256(&next_argument(
+                    &mut iterator,
+                    "--pinned-cert-sha256",
+                )?)
+                .map_err(|_| ArgumentError("invalid pinned certificate fingerprint".into()))?;
             }
             "--gateway-username" => {
                 gateway_username = Some(validated_text(
@@ -1526,6 +1555,27 @@ mod tests {
         .unwrap();
         let _ = config;
         assert_eq!(gateway.kind(), HelperCredentialKind::Gateway);
+    }
+
+    #[test]
+    fn invalid_pinned_certificate_fingerprint_is_refused() {
+        let error = parse_arguments(
+            [
+                "--mobarust-protocol",
+                "rdp",
+                "--host",
+                "example.invalid",
+                "--port",
+                "3389",
+                "--username",
+                "user",
+                "--pinned-cert-sha256",
+                "not-a-fingerprint",
+            ]
+            .map(String::from),
+        )
+        .unwrap_err();
+        assert_eq!(error.to_string(), "invalid pinned certificate fingerprint");
     }
 
     #[test]
