@@ -1,7 +1,7 @@
 // Pure workspace helpers: UI preferences, closed-tab history, session-group
 // trees, bounded group opening and `--open-group` name resolution.
 
-const PREFIX = "mobarust.ui.";
+const PREFIX = "mcflyconnect.ui.";
 
 export function readUiPref(key: string): string | null {
   try {
@@ -229,4 +229,26 @@ export function parseRestoredTabs(raw: string | null): RestoredTab[] {
     tabs.push({ shell: entry.shell as RestoredShell | undefined, cwd: entry.cwd as string | undefined, label: entry.label });
   }
   return tabs;
+}
+
+const LEGACY_PREF_PREFIX = "mobarust.ui.";
+const LEGACY_THEME_KEY = "mobarust-theme";
+
+/** The storage keys were renamed with the project: copy the old ones once, never overwriting a new key. */
+export function migrateLegacyStorage(storage: Pick<Storage, "length" | "key" | "getItem" | "setItem">): number {
+  const legacy: string[] = [];
+  for (let index = 0; index < storage.length; index += 1) {
+    const key = storage.key(index);
+    if (key && (key.startsWith(LEGACY_PREF_PREFIX) || key === LEGACY_THEME_KEY)) legacy.push(key);
+  }
+  let copied = 0;
+  for (const key of legacy) {
+    const next = key === LEGACY_THEME_KEY ? "mcflyconnect-theme" : `mcflyconnect.ui.${key.slice(LEGACY_PREF_PREFIX.length)}`;
+    const value = storage.getItem(key);
+    if (value !== null && storage.getItem(next) === null) {
+      storage.setItem(next, value);
+      copied += 1;
+    }
+  }
+  return copied;
 }

@@ -64,7 +64,7 @@ descendant process tree, native OS termination path or Windows/WSL lifecycle.
 
 ```sh
 node --experimental-strip-types apps/desktop/test/terminal-input-queue.test.mjs
-cargo test --locked -p mobarust terminal::tests:: -- --test-threads=1 --nocapture
+cargo test --locked -p mcflyconnect terminal::tests:: -- --test-threads=1 --nocapture
 ```
 
 The frontend regression covers FIFO ordering, independent panes, failure
@@ -119,7 +119,7 @@ private HOME, shell startup file and portable session store. SSH-agent settings
 were blank. This was a source-candidate check, not the published v0.1.31 DMG.
 
 Through the native UI, a saved local zsh profile displayed its startup review.
-After approval, the terminal showed `MOBARUST_STARTUP_GUI_OK` and its shell PID.
+After approval, the terminal showed `MCFLYCONNECT_STARTUP_GUI_OK` and its shell PID.
 A split was opened; synthetic input produced visible output in both panes.
 Each shell then used `exec /bin/sleep 300`, leaving two directly owned native
 children running for the Quit check. A PID-scoped check found no TCP listeners.

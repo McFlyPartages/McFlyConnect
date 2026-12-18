@@ -10,19 +10,19 @@ mod ssh;
 mod telnet;
 mod terminal;
 
-use mobarust_core::{
+use mcflyconnect_core::{
     AppSettings, AuditEvent, AuditEventKind, AuthMethod, JumpHostRecord, Protocol,
     RdpGatewayProfile, RemoteDesktopProfile, SerialProfile, SessionId, SessionRecord,
     TelnetProfile,
 };
-use mobarust_network::{TcpCheckOptions, check_tcp, resolve_host};
-use mobarust_remote_desktop::HelperCommand;
-use mobarust_ssh::{SshError, SshFingerprintOptions, SshHostKeyInspection, inspect_host_key};
-use mobarust_store::{
+use mcflyconnect_network::{TcpCheckOptions, check_tcp, resolve_host};
+use mcflyconnect_remote_desktop::HelperCommand;
+use mcflyconnect_ssh::{SshError, SshFingerprintOptions, SshHostKeyInspection, inspect_host_key};
+use mcflyconnect_store::{
     AuditStore, ImportAction, ImportDecision, MacroStore, MobaXtermPreview, OpenSshImportReport,
     SessionImportReport, SessionStore, SettingsStore, SnippetStore, StoreError,
 };
-use mobarust_vault::{
+use mcflyconnect_vault::{
     CredentialId, CredentialLookup, PlatformVault, PortableVault, SecretMaterial, VaultError,
 };
 use network::{NetworkManager, NetworkScanRequest};
@@ -284,7 +284,7 @@ struct CredentialResolver {
 impl CredentialLookup for CredentialResolver {
     fn get(&self, credential_id: &CredentialId) -> Result<SecretMaterial, VaultError> {
         tracing::trace!(
-            target: "mobarust::security",
+            target: "mcflyconnect::security",
             operation = "credential_lookup",
             credential_ref = ?logging::REDACTED,
         );
@@ -370,7 +370,7 @@ async fn remote_desktop_resize(
         .send(
             &session_id,
             HelperCommand::Resize {
-                display: mobarust_remote_desktop::DisplaySize { width, height },
+                display: mcflyconnect_remote_desktop::DisplaySize { width, height },
             },
         )
         .await
@@ -830,7 +830,7 @@ fn session_apply_import(
         .map_err(|error| error.to_string())
 }
 
-/// `mobarust --open-group "Folder/Path"` asks the UI to open every saved SSH
+/// `mcflyconnect --open-group "Folder/Path"` asks the UI to open every saved SSH
 /// session in that group. Only a group name is accepted, never credentials.
 #[tauri::command]
 fn launch_open_group() -> Option<String> {
@@ -1063,7 +1063,7 @@ fn vault_import_key_file(
     let credential_id =
         CredentialId::new(payload.credential_id).map_err(|error| error.to_string())?;
     let path = expand_user_path(payload.path.trim());
-    let text = mobarust_ssh::read_private_key_text(&path).map_err(|error| error.to_string())?;
+    let text = mcflyconnect_ssh::read_private_key_text(&path).map_err(|error| error.to_string())?;
     if !looks_like_private_key(&text) {
         return Err("this file does not look like an SSH private key".into());
     }
@@ -1255,7 +1255,7 @@ fn portable_vault_delete(
 #[tauri::command]
 fn snippet_list(
     store: State<'_, Mutex<SnippetStore>>,
-) -> Result<Vec<mobarust_core::SnippetRecord>, String> {
+) -> Result<Vec<mcflyconnect_core::SnippetRecord>, String> {
     store
         .lock()
         .map_err(|_| "snippet store lock poisoned".to_owned())
@@ -1265,8 +1265,8 @@ fn snippet_list(
 #[tauri::command]
 fn snippet_save(
     store: State<'_, Mutex<SnippetStore>>,
-    snippet: mobarust_core::SnippetRecord,
-) -> Result<mobarust_core::SnippetRecord, String> {
+    snippet: mcflyconnect_core::SnippetRecord,
+) -> Result<mcflyconnect_core::SnippetRecord, String> {
     store
         .lock()
         .map_err(|_| "snippet store lock poisoned".to_owned())?
@@ -1289,7 +1289,7 @@ fn snippet_delete(
 #[tauri::command]
 fn macro_list(
     store: State<'_, Mutex<MacroStore>>,
-) -> Result<Vec<mobarust_core::MacroRecord>, String> {
+) -> Result<Vec<mcflyconnect_core::MacroRecord>, String> {
     store
         .lock()
         .map_err(|_| "macro store lock poisoned".to_owned())
@@ -1299,8 +1299,8 @@ fn macro_list(
 #[tauri::command]
 fn macro_save(
     store: State<'_, Mutex<MacroStore>>,
-    record: mobarust_core::MacroRecord,
-) -> Result<mobarust_core::MacroRecord, String> {
+    record: mcflyconnect_core::MacroRecord,
+) -> Result<mcflyconnect_core::MacroRecord, String> {
     store
         .lock()
         .map_err(|_| "macro store lock poisoned".to_owned())?
@@ -1325,7 +1325,7 @@ fn session_save_ssh(
     let SaveSshSessionRequest { name, request } = payload;
     ssh::validate_ssh_connection_policy(&request).map_err(|error| error.to_string())?;
     if let Some(x11) = &request.x11 {
-        mobarust_ssh::X11ForwardingOptions::parse(&x11.display, x11.single_connection)
+        mcflyconnect_ssh::X11ForwardingOptions::parse(&x11.display, x11.single_connection)
             .map_err(|error| format!("invalid X11 configuration: {error}"))?;
     }
     let SshConnectRequest {
@@ -1479,10 +1479,10 @@ fn session_save_serial(
             parity: format!("{:?}", request.parity).to_lowercase(),
             flow_control: format!("{:?}", request.flow_control).to_lowercase(),
             line_ending: match request.line_ending {
-                mobarust_serial::LineEnding::None => "none",
-                mobarust_serial::LineEnding::CrLf => "cr-lf",
-                mobarust_serial::LineEnding::Cr => "cr",
-                mobarust_serial::LineEnding::Lf => "lf",
+                mcflyconnect_serial::LineEnding::None => "none",
+                mcflyconnect_serial::LineEnding::CrLf => "cr-lf",
+                mcflyconnect_serial::LineEnding::Cr => "cr",
+                mcflyconnect_serial::LineEnding::Lf => "lf",
             }
             .into(),
         }),
@@ -1511,8 +1511,8 @@ fn session_save_telnet(
         rows,
     } = request;
     let encoding = match encoding {
-        mobarust_telnet::TelnetEncoding::Utf8 => "utf-8",
-        mobarust_telnet::TelnetEncoding::Windows1252 => "windows-1252",
+        mcflyconnect_telnet::TelnetEncoding::Utf8 => "utf-8",
+        mcflyconnect_telnet::TelnetEncoding::Windows1252 => "windows-1252",
     };
     let session = SessionRecord {
         id: SessionId::new(),
@@ -1561,12 +1561,12 @@ fn session_save_remote_desktop(
     remote_desktop::validate_request(&payload.request)?;
     let SaveRemoteDesktopSessionRequest { name, request } = payload;
     let protocol = match request.protocol {
-        mobarust_remote_desktop::DesktopProtocol::Rdp => Protocol::Rdp,
-        mobarust_remote_desktop::DesktopProtocol::Vnc => Protocol::Vnc,
+        mcflyconnect_remote_desktop::DesktopProtocol::Rdp => Protocol::Rdp,
+        mcflyconnect_remote_desktop::DesktopProtocol::Vnc => Protocol::Vnc,
     };
     let protocol_tag = match request.protocol {
-        mobarust_remote_desktop::DesktopProtocol::Rdp => "rdp",
-        mobarust_remote_desktop::DesktopProtocol::Vnc => "vnc",
+        mcflyconnect_remote_desktop::DesktopProtocol::Rdp => "rdp",
+        mcflyconnect_remote_desktop::DesktopProtocol::Vnc => "vnc",
     };
     let credential_ref = request.credential_id.unwrap_or_default().trim().to_owned();
     let auth = if credential_ref.is_empty() {
@@ -1659,7 +1659,7 @@ async fn network_resolve_host(request: NetworkResolveRequest) -> Result<Vec<Stri
 #[tauri::command]
 async fn network_check_tcp(
     request: NetworkTcpCheckRequest,
-) -> Result<mobarust_network::TcpCheckResult, String> {
+) -> Result<mcflyconnect_network::TcpCheckResult, String> {
     let timeout = diagnostic_timeout(request.timeout_ms)?;
     check_tcp(TcpCheckOptions {
         host: request.host,
@@ -1673,7 +1673,7 @@ async fn network_check_tcp(
 #[tauri::command]
 async fn ssh_inspect_host_key(
     request: SshFingerprintRequest,
-) -> Result<mobarust_ssh::SshHostKeyInspection, String> {
+) -> Result<mcflyconnect_ssh::SshHostKeyInspection, String> {
     let timeout = diagnostic_timeout(request.timeout_ms)?;
     inspect_host_key(SshFingerprintOptions {
         host: request.host,
@@ -1909,7 +1909,7 @@ async fn ssh_list_directory(
     manager: State<'_, SshManager>,
     terminal_id: String,
     path: String,
-) -> Result<Vec<mobarust_ssh::RemoteEntry>, String> {
+) -> Result<Vec<mcflyconnect_ssh::RemoteEntry>, String> {
     manager
         .list_directory(&terminal_id, path)
         .await
@@ -1921,8 +1921,8 @@ async fn ssh_open_remote_text_file(
     manager: State<'_, SshManager>,
     terminal_id: String,
     path: String,
-    encoding: Option<mobarust_ssh::RemoteTextEncoding>,
-) -> Result<mobarust_ssh::RemoteTextDocument, String> {
+    encoding: Option<mcflyconnect_ssh::RemoteTextEncoding>,
+) -> Result<mcflyconnect_ssh::RemoteTextDocument, String> {
     manager
         .open_remote_text_file(&terminal_id, path, encoding.unwrap_or_default())
         .await
@@ -1933,7 +1933,7 @@ async fn ssh_open_remote_text_file(
 async fn ssh_collect_remote_monitor(
     manager: State<'_, SshManager>,
     terminal_id: String,
-) -> Result<mobarust_ssh::RemoteMonitorSnapshot, String> {
+) -> Result<mcflyconnect_ssh::RemoteMonitorSnapshot, String> {
     manager
         .collect_remote_monitor(&terminal_id)
         .await
@@ -1947,8 +1947,8 @@ async fn ssh_save_remote_text_file(
     path: String,
     expected_revision: String,
     content: String,
-    encoding: mobarust_ssh::RemoteTextEncoding,
-) -> Result<mobarust_ssh::RemoteTextDocument, String> {
+    encoding: mcflyconnect_ssh::RemoteTextEncoding,
+) -> Result<mcflyconnect_ssh::RemoteTextDocument, String> {
     manager
         .save_remote_text_file(&terminal_id, path, expected_revision, content, encoding)
         .await
@@ -1961,9 +1961,9 @@ async fn ssh_save_remote_text_file_as(
     terminal_id: String,
     path: String,
     content: String,
-    encoding: mobarust_ssh::RemoteTextEncoding,
+    encoding: mcflyconnect_ssh::RemoteTextEncoding,
     overwrite: bool,
-) -> Result<mobarust_ssh::RemoteTextDocument, String> {
+) -> Result<mcflyconnect_ssh::RemoteTextDocument, String> {
     manager
         .save_remote_text_file_as(&terminal_id, path, content, encoding, overwrite)
         .await
@@ -2308,7 +2308,7 @@ async fn serial_connect(
 #[tauri::command]
 async fn serial_list_devices(
     manager: State<'_, SerialManager>,
-) -> Result<Vec<mobarust_serial::SerialDeviceInfo>, String> {
+) -> Result<Vec<mcflyconnect_serial::SerialDeviceInfo>, String> {
     manager
         .list_devices()
         .await
@@ -2381,7 +2381,7 @@ fn terminal_spawn(
         terminal::LocalTerminalTarget::Wsl { .. } => "wsl",
     };
     tracing::debug!(
-        target: "mobarust::terminal",
+        target: "mcflyconnect::terminal",
         operation = "spawn",
         target_kind,
         cols,
@@ -2406,7 +2406,7 @@ async fn terminal_attach(
 #[tauri::command]
 async fn terminal_list_wsl() -> Result<Vec<String>, String> {
     tracing::debug!(
-        target: "mobarust::terminal",
+        target: "mcflyconnect::terminal",
         operation = "wsl_discovery",
         platform = std::env::consts::OS,
     );
@@ -2629,7 +2629,7 @@ fn main() {
     }
     logging::init();
     tracing::info!(
-        target: "mobarust::runtime",
+        target: "mcflyconnect::runtime",
         event = "runtime_start",
         platform = std::env::consts::OS,
     );
@@ -2666,7 +2666,7 @@ fn main() {
                 app_menu.remove(&quit)?;
                 app_menu.append(&tauri::menu::MenuItem::with_id(
                     app,
-                    "mobarust.quit",
+                    "mcflyconnect.quit",
                     text,
                     true,
                     Some("CmdOrCtrl+Q"),
@@ -2675,7 +2675,7 @@ fn main() {
             Ok(menu)
         })
         .on_menu_event(|app, event| {
-            if event.id().as_ref() == "mobarust.quit" {
+            if event.id().as_ref() == "mcflyconnect.quit" {
                 app.exit(0);
             }
         });
@@ -3025,7 +3025,7 @@ mod tests {
     #[test]
     fn native_picker_paths_are_bounded_without_opening_the_selected_paths() {
         let selected: Vec<PathBuf> = (0..MAX_NATIVE_PICKER_PATHS)
-            .map(|index| PathBuf::from(format!("/tmp/mobarust-picker-{index}")))
+            .map(|index| PathBuf::from(format!("/tmp/mcflyconnect-picker-{index}")))
             .collect();
 
         let paths = native_picker_paths(selected.clone()).expect("fixture paths are UTF-8");
@@ -3033,14 +3033,14 @@ mod tests {
         assert_eq!(paths.len(), MAX_NATIVE_PICKER_PATHS);
         assert_eq!(
             paths.first().map(String::as_str),
-            Some("/tmp/mobarust-picker-0")
+            Some("/tmp/mcflyconnect-picker-0")
         );
         assert_eq!(
             paths.last().map(String::as_str),
-            Some("/tmp/mobarust-picker-15")
+            Some("/tmp/mcflyconnect-picker-15")
         );
         let mut oversized = selected;
-        oversized.push(PathBuf::from("/tmp/mobarust-picker-16"));
+        oversized.push(PathBuf::from("/tmp/mcflyconnect-picker-16"));
         let error = native_picker_paths(oversized).unwrap_err();
         assert!(error.contains("Select up to 16 files"));
         assert!(error.contains("Split this selection"));
@@ -3095,7 +3095,7 @@ mod tests {
     #[test]
     fn portable_mode_requires_a_regular_marker_beside_the_executable() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-portable-marker-test-{}-{}",
+            "mcflyconnect-portable-marker-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -3103,7 +3103,7 @@ mod tests {
                 .as_nanos()
         ));
         fs::create_dir_all(&root).expect("create test directory");
-        let executable = root.join("mobarust");
+        let executable = root.join("mcflyconnect");
 
         assert_eq!(portable_data_dir_for(&executable), None);
         fs::create_dir(root.join("portable.flag")).expect("create marker directory");
@@ -3124,7 +3124,7 @@ mod tests {
         let lab = tempfile::tempdir().expect("create isolated lab");
         let executable = lab
             .path()
-            .join("MobaRust UI Lab.app/Contents/MacOS/mobarust");
+            .join("MobaRust UI Lab.app/Contents/MacOS/mcflyconnect");
         fs::create_dir_all(executable.parent().unwrap()).unwrap();
         assert!(super::check_ui_lab_environment(&executable).is_ok());
 

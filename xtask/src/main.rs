@@ -104,16 +104,16 @@ fn stage_helpers() -> Result<(), String> {
     // picky and fails the local RUSTSEC-2023-0071 audit. Keep it available for
     // isolated development checks, but never put that candidate in a normal
     // application bundle until its dependency chain is fixed and re-audited.
-    let helpers = [("tools/vnc-helper/Cargo.toml", "mobarust-vnc-helper")];
-    // Fork opt-in: MOBARUST_BUNDLE_EXPERIMENTAL_RDP=1 stages the experimental RDP
+    let helpers = [("tools/vnc-helper/Cargo.toml", "mcflyconnect-vnc-helper")];
+    // Fork opt-in: MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1 stages the experimental RDP
     // helper so that a locally built package can be tested against a real server.
     // Default behaviour is unchanged (the helper is removed from the bundle).
-    if std::env::var("MOBARUST_BUNDLE_EXPERIMENTAL_RDP").as_deref() == Ok("1") {
+    if std::env::var("MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP").as_deref() == Ok("1") {
         build_and_stage_helper(
             &repository_root,
             &staging_directory,
             "tools/rdp-helper/Cargo.toml",
-            "mobarust-rdp-helper",
+            "mcflyconnect-rdp-helper",
             executable_suffix,
         )?;
         println!("WARNING: experimental RDP helper included in this bundle (opt-in)");
@@ -148,7 +148,7 @@ fn stage_experimental_rdp_helper() -> Result<(), String> {
         &repository_root,
         &staging_directory,
         "tools/rdp-helper/Cargo.toml",
-        "mobarust-rdp-helper",
+        "mcflyconnect-rdp-helper",
         executable_suffix,
     )?;
     println!(
@@ -169,7 +169,7 @@ fn build_and_stage_helper(
     sanitize_process_environment(&mut command);
     let isolated_home = create_sanitized_test_home()?;
     apply_isolated_home(&mut command, &isolated_home);
-    let package_target = std::env::var("MOBARUST_PACKAGE_TARGET").ok();
+    let package_target = std::env::var("MCFLYCONNECT_PACKAGE_TARGET").ok();
     command.args(["build", "--locked", "--release"]);
     if let Some(target) = &package_target {
         command.args(["--target", target]);
@@ -227,7 +227,7 @@ fn remove_unshippable_rdp_helper(
     staging_directory: &std::path::Path,
     executable_suffix: &str,
 ) -> Result<(), String> {
-    let path = staging_directory.join(format!("mobarust-rdp-helper{executable_suffix}"));
+    let path = staging_directory.join(format!("mcflyconnect-rdp-helper{executable_suffix}"));
     match fs::remove_file(&path) {
         Ok(()) => println!(
             "removed unshippable experimental RDP helper {}",
@@ -296,17 +296,17 @@ impl PackagePlatform {
 
     fn vnc_helper(self) -> &'static str {
         match self {
-            Self::Macos => "Contents/Resources/helpers/mobarust-vnc-helper",
-            Self::Windows => "helpers/mobarust-vnc-helper.exe",
-            Self::Linux => "helpers/mobarust-vnc-helper",
+            Self::Macos => "Contents/Resources/helpers/mcflyconnect-vnc-helper",
+            Self::Windows => "helpers/mcflyconnect-vnc-helper.exe",
+            Self::Linux => "helpers/mcflyconnect-vnc-helper",
         }
     }
 
     fn rdp_helper(self) -> &'static str {
         match self {
-            Self::Macos => "Contents/Resources/helpers/mobarust-rdp-helper",
-            Self::Windows => "helpers/mobarust-rdp-helper.exe",
-            Self::Linux => "helpers/mobarust-rdp-helper",
+            Self::Macos => "Contents/Resources/helpers/mcflyconnect-rdp-helper",
+            Self::Windows => "helpers/mcflyconnect-rdp-helper.exe",
+            Self::Linux => "helpers/mcflyconnect-rdp-helper",
         }
     }
 }
@@ -757,7 +757,7 @@ fn validate_portable_archive_listing(listing: &str, package_name: &str) -> Resul
         format!("{package_name}/McFlyConnect.sha256"),
         format!("{package_name}/McFlyConnect.app/Contents/MacOS/mcflyconnect"),
         format!("{package_name}/McFlyConnect.app/Contents/MacOS/portable.flag"),
-        format!("{package_name}/McFlyConnect.app/Contents/Resources/helpers/mobarust-vnc-helper"),
+        format!("{package_name}/McFlyConnect.app/Contents/Resources/helpers/mcflyconnect-vnc-helper"),
     ] {
         if !entries.iter().any(|entry| *entry == required) {
             return Err(format!(
@@ -1439,7 +1439,7 @@ fn test_ssh() -> Result<(), String> {
             "test",
             "--locked",
             "-p",
-            "mobarust-ssh",
+            "mcflyconnect-ssh",
             "--",
             "--nocapture",
         ],
@@ -1753,7 +1753,7 @@ fn should_remove_process_variable(variable: &std::ffi::OsStr) -> bool {
         variable.as_str(),
         "SSH_AUTH_SOCK"
             | "SSH_AGENT_PID"
-            | "MOBARUST_TEST_AGENT_SOCKET"
+            | "MCFLYCONNECT_TEST_AGENT_SOCKET"
             | "GIT_SSH_COMMAND"
             | "GIT_SSH"
             | "GIT_SSH_VARIANT"
@@ -1805,7 +1805,7 @@ fn create_sanitized_test_home() -> Result<PathBuf, String> {
         .map_err(|error| format!("system clock is before the Unix epoch: {error}"))?
         .as_nanos();
     let test_home = std::env::temp_dir().join(format!(
-        "mobarust-safe-test-home-{}-{nonce}",
+        "mcflyconnect-safe-test-home-{}-{nonce}",
         std::process::id()
     ));
     fs::create_dir(&test_home).map_err(|error| {
@@ -1893,7 +1893,7 @@ mod tests {
     #[test]
     fn checksum_manifest_is_deterministic_and_excludes_itself() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-xtask-checksum-test-{}-{}",
+            "mcflyconnect-xtask-checksum-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -1920,7 +1920,7 @@ mod tests {
     #[test]
     fn explicit_checksum_command_rejects_tampering_and_unsafe_entries() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-xtask-verify-checksum-test-{}-{}",
+            "mcflyconnect-xtask-verify-checksum-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -1961,7 +1961,7 @@ mod tests {
     #[test]
     fn explicit_checksum_command_accepts_manifest_inside_artifact() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-xtask-inner-manifest-test-{}-{}",
+            "mcflyconnect-xtask-inner-manifest-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -1995,7 +1995,7 @@ mod tests {
             "CARGO_REGISTRIES_PRIVATE_TOKEN",
             "CARGO_NET_GIT_FETCH_WITH_CLI",
             "SSH_AUTH_SOCK",
-            "MOBARUST_TEST_AGENT_SOCKET",
+            "MCFLYCONNECT_TEST_AGENT_SOCKET",
             "NETRC",
             "SSLKEYLOGFILE",
             "SSL_CERT_FILE",
@@ -2035,7 +2035,7 @@ mod tests {
     #[test]
     fn benchmark_binary_scope_rejects_non_app_paths_and_symlinks() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-xtask-benchmark-scope-test-{}-{}",
+            "mcflyconnect-xtask-benchmark-scope-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -2051,7 +2051,7 @@ mod tests {
                 .expect("app fixture should be accepted"),
             app.canonicalize().expect("canonical app")
         );
-        let error = resolve_benchmark_binary(&root, "target/debug/not-mobarust")
+        let error = resolve_benchmark_binary(&root, "target/debug/not-mcflyconnect")
             .expect_err("only the app executable is accepted");
         assert!(error.contains("unavailable"));
 
@@ -2070,7 +2070,7 @@ mod tests {
     #[test]
     fn project_pnpm_store_dir_reads_only_ignored_install_metadata() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-xtask-pnpm-metadata-test-{}-{}",
+            "mcflyconnect-xtask-pnpm-metadata-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -2119,7 +2119,7 @@ mod tests {
     #[test]
     fn platform_package_contract_covers_mac_windows_and_linux_layouts() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-xtask-platform-layout-test-{}-{}",
+            "mcflyconnect-xtask-platform-layout-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -2202,7 +2202,7 @@ mod tests {
     #[test]
     fn macos_signature_target_accepts_only_an_explicit_app_directory() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-xtask-macos-signature-target-test-{}-{}",
+            "mcflyconnect-xtask-macos-signature-target-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -2226,7 +2226,7 @@ mod tests {
     #[test]
     fn macos_signature_target_rejects_symlink_without_following_it() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-xtask-macos-signature-symlink-test-{}-{}",
+            "mcflyconnect-xtask-macos-signature-symlink-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -2249,7 +2249,7 @@ mod tests {
     #[test]
     fn portable_copy_rejects_symlinked_bundle_entries() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-xtask-portable-copy-test-{}-{}",
+            "mcflyconnect-xtask-portable-copy-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -2274,7 +2274,7 @@ mod tests {
     fn portable_archive_listing_rejects_escape_and_requires_runtime_entries() {
         let package_name = "McFlyConnect-macos-arm64";
         let valid = format!(
-            "{package_name}/\n{package_name}/LICENSE\n{package_name}/NOTICE\n{package_name}/PORTABLE-UNSIGNED.txt\n{package_name}/McFlyConnect.sha256\n{package_name}/McFlyConnect.app/Contents/MacOS/mcflyconnect\n{package_name}/McFlyConnect.app/Contents/MacOS/portable.flag\n{package_name}/McFlyConnect.app/Contents/Resources/helpers/mobarust-vnc-helper\n"
+            "{package_name}/\n{package_name}/LICENSE\n{package_name}/NOTICE\n{package_name}/PORTABLE-UNSIGNED.txt\n{package_name}/McFlyConnect.sha256\n{package_name}/McFlyConnect.app/Contents/MacOS/mcflyconnect\n{package_name}/McFlyConnect.app/Contents/MacOS/portable.flag\n{package_name}/McFlyConnect.app/Contents/Resources/helpers/mcflyconnect-vnc-helper\n"
         );
         validate_portable_archive_listing(&valid, package_name)
             .expect("complete portable listing should pass");
@@ -2297,7 +2297,7 @@ mod tests {
     #[test]
     fn archive_checksum_manifest_detects_tampering() {
         let root = std::env::temp_dir().join(format!(
-            "mobarust-xtask-archive-checksum-test-{}-{}",
+            "mcflyconnect-xtask-archive-checksum-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)

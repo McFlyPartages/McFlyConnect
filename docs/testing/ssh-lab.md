@@ -40,7 +40,7 @@ specify that route. The strict endpoint has a shorter login grace period,
 fewer authentication attempts, and a five-second client-alive interval.
 
 Use the isolated app launcher described below. Put the generated
-**mobarust-lab-ed25519** and **mobarust-lab-ecdsa** files in the copied app's
+**mcflyconnect-lab-ed25519** and **mcflyconnect-lab-ecdsa** files in the copied app's
 disposable `home/.ssh` directory with mode 0600, then import the printed
 `sessions.mxtsessions` path. It contains 200 SSH sessions in nested groups.
 Use the printed `known_hosts` file for explicit trust, including the jump
@@ -105,7 +105,7 @@ deadline remains 2.5 seconds and the process is reaped on startup failure.
 ## Portable authentication-wire fixture
 
 ```bash
-cargo test --locked -p mobarust-ssh --test authentication
+cargo test --locked -p mcflyconnect-ssh --test authentication
 ```
 
 The portable cases in `tests/authentication.rs` start a single-connection `russh` server on
@@ -155,7 +155,7 @@ one secret for all non-echo prompts and rounds; distinct password-plus-OTP or
 user-selected responses are not supported by this path.
 
 Verified 2026-10-02 on macOS ARM64 with Rust 1.95.0 and the
-[repository-local `russh` 0.63.3 patch](../../vendor/russh/MOBARUST_PATCH.md):
+[repository-local `russh` 0.63.3 patch](../../vendor/russh/MCFLYCONNECT_PATCH.md):
 the local SSH suite passes eight automated wire tests and a Unix-only native
 lab directory-permission/cleanup regression; both opt-in native fixtures are
 ignored by default. The earlier static-response receipt
@@ -169,7 +169,7 @@ After preparing an isolated current-source app and verifying its native window
 and HOME/agent settings, run:
 
 ```sh
-cargo test --locked -p mobarust-ssh --test authentication native_shell_reconnect_lab -- --ignored --exact --nocapture
+cargo test --locked -p mcflyconnect-ssh --test authentication native_shell_reconnect_lab -- --ignored --exact --nocapture
 ```
 
 This five-minute Unix-only fixture exports one secret-free profile,
@@ -207,7 +207,7 @@ production reconnect manager. [Retry decision and acceptance limits](ssh-reconne
 cargo xtask package-check
 node tools/prepare-macos-ui-lab.mjs
 # After checking the disposable app environment and native window:
-cargo test --locked -p mobarust-ssh --test authentication native_shell_setup_lab -- --ignored --exact --nocapture
+cargo test --locked -p mcflyconnect-ssh --test authentication native_shell_setup_lab -- --ignored --exact --nocapture
 ```
 
 The Unix-only lab runs for five minutes with three OS-assigned `127.0.0.1`
@@ -654,7 +654,7 @@ XDG paths and empty SSH agent/askpass values. Open the printed **`launcherApp`**
 first, then select the running native app by its printed **`bundleId`**. The
 launcher replaces itself with the native runtime; its own bundle ID can disappear
 from the running-app inventory. Check the actual native PID/environment before
-interacting with it. Opening `app` or its `mobarust` binary directly bypasses
+interacting with it. Opening `app` or its `mcflyconnect` binary directly bypasses
 the environment launcher. A current-source copy checks its `ui-lab.flag` at
 startup and tells you to use the launcher when the environment is wrong.
 The launcher passes `-ApplePersistenceIgnoreState YES` for this launch only.
@@ -697,7 +697,7 @@ lab processes before restarting through `launcherApp`.
 ### Disposable native file-editor lab — 2026-10-03
 
 ```sh
-cargo test --locked -p mobarust-ssh --test local_sshd \
+cargo test --locked -p mcflyconnect-ssh --test local_sshd \
   native_file_editor_lab -- --ignored --exact --nocapture
 ```
 
@@ -723,15 +723,15 @@ An isolated copy of the verified v0.1.21 ARM64 runtime retained the published
 executable SHA-256 `60c8a89adb51452890435311164bd79954f15c28b99c5e5ae11bc50545e34128`.
 Its actual process had disposable HOME/ZDOTDIR/XDG paths and an empty agent.
 Native selection failed with `cgWindowNotFound`, while a process sample showed
-AppKit's event loop running. The sample reported identifier `mobarust` and
+AppKit's event loop running. The sample reported identifier `mcflyconnect` and
 version 0 instead of the generated lab ID and version 0.1.21.
 
 The earlier tool named its shell wrapper as the native bundle's main executable
-but then executed the differently named `mobarust` binary. Apple's
+but then executed the differently named `mcflyconnect` binary. Apple's
 [executable-key documentation](https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html)
 and [Core Foundation source](https://github.com/apple-oss-distributions/CF/blob/main/CFBundle.c#L686)
 describe that metadata relationship and the embedded-info fallback when names
-differ. A controlled copy kept `mobarust` as the native main executable and
+differ. A controlled copy kept `mcflyconnect` as the native main executable and
 launched it through a separate environment wrapper bundle. Its sample then
 reported the correct generated identifier and `0.1.21 (0.1.21)`; executable
 bytes and disposable environment stayed unchanged.
@@ -759,7 +759,7 @@ directory; a subsequent native observation may relaunch a stopped app.
 For a manual native SSH fixture on Unix:
 
 ```bash
-cargo test --locked -p mobarust-ssh --test authentication native_authentication_lab -- --ignored --nocapture
+cargo test --locked -p mcflyconnect-ssh --test authentication native_authentication_lab -- --ignored --nocapture
 ```
 
 This opt-in lab listens only on `127.0.0.1:0` for five minutes. The printed path
@@ -773,7 +773,7 @@ files, account password, agent or system SSH service.
 For a two-bastion native challenge check:
 
 ```bash
-cargo test --locked -p mobarust-ssh --test authentication native_jump_authentication_lab -- --ignored --nocapture
+cargo test --locked -p mcflyconnect-ssh --test authentication native_jump_authentication_lab -- --ignored --nocapture
 ```
 
 This opt-in lab starts three independently keyed endpoints, listening only on
@@ -980,7 +980,7 @@ existing 1 MiB setup-output bound. Extended data does not enter SFTP or error
 messages. There is no new dependency or server-selected error text.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test authentication sftp_setup_requires_server_acceptance_on_both_channels
+cargo test --locked -p mcflyconnect-ssh --test authentication sftp_setup_requires_server_acceptance_on_both_channels
 cargo xtask check
 ```
 

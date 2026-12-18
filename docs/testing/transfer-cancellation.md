@@ -25,7 +25,7 @@ The correction is on `main` after v0.1.18; existing release assets are unchanged
 ## Runnable checks
 
 ```sh
-cargo test --locked -p mobarust local_commit
+cargo test --locked -p mcflyconnect local_commit
 cargo xtask test-ssh
 cargo xtask check
 ```

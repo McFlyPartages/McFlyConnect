@@ -380,7 +380,7 @@ function downloadDiagnosticReport(report: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `mobarust-diagnostics-${new Date().toISOString().slice(0, 10)}.json`;
+  link.download = `mcflyconnect-diagnostics-${new Date().toISOString().slice(0, 10)}.json`;
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
@@ -1556,7 +1556,7 @@ function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = colorTheme;
     document.documentElement.style.colorScheme = colorTheme;
-    try { localStorage.setItem("mobarust-theme", settings.general.theme); } catch { /* Native settings still persist when browser storage is unavailable. */ }
+    try { localStorage.setItem("mcflyconnect-theme", settings.general.theme); } catch { /* Native settings still persist when browser storage is unavailable. */ }
   }, [colorTheme, settings.general.theme]);
   const settingsRef = useRef(settings);
   const zoomPersistTimerRef = useRef<number | null>(null);

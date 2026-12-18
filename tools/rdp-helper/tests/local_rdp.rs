@@ -13,7 +13,7 @@ use ironrdp_server::{
     RdpServer, RdpServerDisplay, RdpServerDisplayUpdates, RdpServerInputHandler, ServerEvent,
     TlsIdentityCtx,
 };
-use mobarust_remote_desktop::{
+use mcflyconnect_remote_desktop::{
     DisplaySize, HelperCommand, HelperCredential, HelperEvent, HelperState, WIRE_VERSION,
     decode_event_frame, encode_command_frame, encode_credential_frame, read_frame,
     write_frame_with_timeout,
@@ -141,7 +141,7 @@ impl Drop for DisposableFixtureDirectory {
 
 fn fixture_directory() -> DisposableFixtureDirectory {
     let directory = std::env::temp_dir().join(format!(
-        "mobarust-rdp-server-{}-{}",
+        "mcflyconnect-rdp-server-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -162,7 +162,7 @@ fn create_fixture_identity(directory: &Path) -> (PathBuf, PathBuf, PathBuf) {
     let extensions = directory.join("server-ext.cnf");
     std::fs::write(
         &ca_config,
-        "[req]\nprompt = no\ndistinguished_name = fixture_dn\nx509_extensions = fixture_ca\n\n[fixture_dn]\nCN = MobaRust local RDP fixture CA\n\n[fixture_ca]\nbasicConstraints = critical, CA:TRUE\nkeyUsage = critical, keyCertSign, cRLSign\n",
+        "[req]\nprompt = no\ndistinguished_name = fixture_dn\nx509_extensions = fixture_ca\n\n[fixture_dn]\nCN = McFlyConnect local RDP fixture CA\n\n[fixture_ca]\nbasicConstraints = critical, CA:TRUE\nkeyUsage = critical, keyCertSign, cRLSign\n",
     )
     .expect("write local RDP fixture CA configuration");
     let generated_ca = std::process::Command::new("openssl")
@@ -345,9 +345,9 @@ async fn real_helper_controls_a_real_loopback_rdp_server() {
             let server_task = tokio::task::spawn_local(async move { server.run().await });
             let port = server_port(&server_events).await;
 
-            let mut child = Command::new(env!("CARGO_BIN_EXE_mobarust-rdp-helper"))
+            let mut child = Command::new(env!("CARGO_BIN_EXE_mcflyconnect-rdp-helper"))
                 .args([
-                    "--mobarust-protocol",
+                    "--mcflyconnect-protocol",
                     "rdp",
                     "--host",
                     "127.0.0.1",
@@ -366,7 +366,7 @@ async fn real_helper_controls_a_real_loopback_rdp_server() {
                     "--color-depth",
                     "32",
                 ])
-                .env("MOBARUST_RDP_FIXTURE_CA", &ca_certificate)
+                .env("MCFLYCONNECT_RDP_FIXTURE_CA", &ca_certificate)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
@@ -391,7 +391,7 @@ async fn real_helper_controls_a_real_loopback_rdp_server() {
             send_frame(
                 &mut stdin,
                 &encode_command_frame(&HelperCommand::Start {
-                    protocol: mobarust_remote_desktop::DesktopProtocol::Rdp,
+                    protocol: mcflyconnect_remote_desktop::DesktopProtocol::Rdp,
                     display: DisplaySize {
                         width: WIDTH,
                         height: HEIGHT,
@@ -417,7 +417,7 @@ async fn real_helper_controls_a_real_loopback_rdp_server() {
             assert!(matches!(
                 next_event(&mut stdout, "capabilities").await,
                 HelperEvent::Capabilities { capabilities }
-                    if capabilities.protocol == mobarust_remote_desktop::DesktopProtocol::Rdp
+                    if capabilities.protocol == mcflyconnect_remote_desktop::DesktopProtocol::Rdp
                         && capabilities.transport_encrypted
                         && capabilities.color_depths == vec![16, 32]
             ));
@@ -610,9 +610,9 @@ async fn real_helper_reconnects_after_real_loopback_server_loss() {
             let server_task = tokio::task::spawn_local(async move { server.run().await });
             let port = server_port(&server_events).await;
 
-            let mut child = Command::new(env!("CARGO_BIN_EXE_mobarust-rdp-helper"))
+            let mut child = Command::new(env!("CARGO_BIN_EXE_mcflyconnect-rdp-helper"))
                 .args([
-                    "--mobarust-protocol",
+                    "--mcflyconnect-protocol",
                     "rdp",
                     "--host",
                     "127.0.0.1",
@@ -632,7 +632,7 @@ async fn real_helper_reconnects_after_real_loopback_server_loss() {
                     "--color-depth",
                     "32",
                 ])
-                .env("MOBARUST_RDP_FIXTURE_CA", &ca_certificate)
+                .env("MCFLYCONNECT_RDP_FIXTURE_CA", &ca_certificate)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
@@ -657,7 +657,7 @@ async fn real_helper_reconnects_after_real_loopback_server_loss() {
             send_frame(
                 &mut stdin,
                 &encode_command_frame(&HelperCommand::Start {
-                    protocol: mobarust_remote_desktop::DesktopProtocol::Rdp,
+                    protocol: mcflyconnect_remote_desktop::DesktopProtocol::Rdp,
                     display: DisplaySize {
                         width: WIDTH,
                         height: HEIGHT,
@@ -683,7 +683,7 @@ async fn real_helper_reconnects_after_real_loopback_server_loss() {
             assert!(matches!(
                 next_event(&mut stdout, "capabilities").await,
                 HelperEvent::Capabilities { capabilities }
-                    if capabilities.protocol == mobarust_remote_desktop::DesktopProtocol::Rdp
+                    if capabilities.protocol == mcflyconnect_remote_desktop::DesktopProtocol::Rdp
                         && capabilities.transport_encrypted
             ));
 
@@ -864,9 +864,9 @@ async fn real_helper_reports_rejected_credentials_from_real_loopback_server() {
             let server_task = tokio::task::spawn_local(async move { server.run().await });
             let port = server_port(&server_events).await;
 
-            let mut child = Command::new(env!("CARGO_BIN_EXE_mobarust-rdp-helper"))
+            let mut child = Command::new(env!("CARGO_BIN_EXE_mcflyconnect-rdp-helper"))
                 .args([
-                    "--mobarust-protocol",
+                    "--mcflyconnect-protocol",
                     "rdp",
                     "--host",
                     "127.0.0.1",
@@ -885,7 +885,7 @@ async fn real_helper_reports_rejected_credentials_from_real_loopback_server() {
                     "--color-depth",
                     "32",
                 ])
-                .env("MOBARUST_RDP_FIXTURE_CA", &ca_certificate)
+                .env("MCFLYCONNECT_RDP_FIXTURE_CA", &ca_certificate)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
@@ -910,7 +910,7 @@ async fn real_helper_reports_rejected_credentials_from_real_loopback_server() {
             send_frame(
                 &mut stdin,
                 &encode_command_frame(&HelperCommand::Start {
-                    protocol: mobarust_remote_desktop::DesktopProtocol::Rdp,
+                    protocol: mcflyconnect_remote_desktop::DesktopProtocol::Rdp,
                     display: DisplaySize {
                         width: WIDTH,
                         height: HEIGHT,
@@ -936,7 +936,7 @@ async fn real_helper_reports_rejected_credentials_from_real_loopback_server() {
             assert!(matches!(
                 next_event(&mut stdout, "capabilities").await,
                 HelperEvent::Capabilities { capabilities }
-                    if capabilities.protocol == mobarust_remote_desktop::DesktopProtocol::Rdp
+                    if capabilities.protocol == mcflyconnect_remote_desktop::DesktopProtocol::Rdp
                         && capabilities.transport_encrypted
             ));
 

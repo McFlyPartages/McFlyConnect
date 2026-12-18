@@ -7,7 +7,7 @@ reference save/delete flow.
 
 ## Decision
 
-Session records store opaque credential references. The Rust `mobarust-vault`
+Session records store opaque credential references. The Rust `mcflyconnect-vault`
 crate owns access to the platform credential store through `keyring`:
 
 - macOS Keychain

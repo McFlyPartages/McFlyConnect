@@ -8,7 +8,7 @@ secret-free saved serial profiles.
 
 ## Decision
 
-Serial support lives in a dedicated `mobarust-serial` crate. Rust owns serial
+Serial support lives in a dedicated `mcflyconnect-serial` crate. Rust owns serial
 driver configuration, open/close, blocking reads and writes, line-ending
 framing, lifecycle transitions, timeouts, cancellation, and reconnect attempts.
 The frontend will eventually send a typed configuration; it will not receive a

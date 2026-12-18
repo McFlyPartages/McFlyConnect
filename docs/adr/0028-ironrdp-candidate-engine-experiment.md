@@ -139,7 +139,7 @@ The isolated helper is validated locally with:
 ```text
 cargo xtask check-rdp-helper
 cargo run --manifest-path tools/rdp-helper/Cargo.toml -- \
-  --mobarust-protocol rdp --host 127.0.0.1 --port 3389 --username fixture-user < /dev/null
+  --mcflyconnect-protocol rdp --host 127.0.0.1 --port 3389 --username fixture-user < /dev/null
 ```
 
 The first command covers formatting, unit tests, and clippy. The second emits

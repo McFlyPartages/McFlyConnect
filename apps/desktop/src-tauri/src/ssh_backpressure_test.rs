@@ -1,6 +1,6 @@
 //! Production desktop I/O pump against encrypted, memory-only loopback SSH.
 use super::{ShellRunResult, open_shell_at_current_size, retire_shell_output, run_shell_operation};
-use mobarust_ssh::{HostKeyPolicy, SshConnectOptions, SshConnection, SshCredentials};
+use mcflyconnect_ssh::{HostKeyPolicy, SshConnectOptions, SshConnection, SshCredentials};
 use russh::keys::ssh_key::private::{Ed25519Keypair, KeypairData};
 use russh::keys::{HashAlg, PrivateKey};
 use russh::server::{self, Auth};
@@ -328,7 +328,7 @@ async fn blocked_shell_input_keeps_output_and_cancellation_live() {
             let connection = SshConnection::connect(SshConnectOptions {
                 host: "127.0.0.1".into(), port: address.port(),
                 host_key_policy: HostKeyPolicy::PinnedFingerprint(fingerprint), timeout: Duration::from_secs(5),
-                credentials: SshCredentials::password_secret("fixture", mobarust_ssh::Secret::from_zeroizing(password)),
+                credentials: SshCredentials::password_secret("fixture", mcflyconnect_ssh::Secret::from_zeroizing(password)),
                 keepalive_interval: None, x11: None, environment: Vec::new(), startup_directory: None, startup_command: None,
             }).await.unwrap();
             let (size, mut viewport) = watch::channel((80, 24));
@@ -583,7 +583,7 @@ async fn tunnel_workers_are_owned_and_joined_before_transport_cleanup() {
                     timeout: Duration::from_secs(5),
                     credentials: SshCredentials::password_secret(
                         "fixture",
-                        mobarust_ssh::Secret::from_zeroizing(password),
+                        mcflyconnect_ssh::Secret::from_zeroizing(password),
                     ),
                     keepalive_interval: None,
                     x11: None,
@@ -791,7 +791,7 @@ async fn tunnel_workers_are_owned_and_joined_before_transport_cleanup() {
             if kind != "remote" {
                 assert!(!server.is_finished());
             } else {
-                assert_eq!(connection.state(), mobarust_core::ConnectionState::Disconnected);
+                assert_eq!(connection.state(), mcflyconnect_core::ConnectionState::Disconnected);
             }
             let stopped_bytes = events.lock().unwrap().last().map(|event| event.bytes_forwarded);
             connection.disconnect().await.unwrap();
@@ -821,7 +821,7 @@ async fn tunnel_workers_are_owned_and_joined_before_transport_cleanup() {
 #[tokio::test]
 async fn finite_session_operations_settle_before_transport_cleanup() {
     use super::{SshCommand, SshFileOperation, SshManager, spawn_session_operation};
-    use mobarust_ssh::RemoteTextEncoding;
+    use mcflyconnect_ssh::RemoteTextEncoding;
     use std::future::{Future, poll_fn};
     use std::task::Poll;
     use tokio::task::{JoinHandle, JoinSet};
@@ -895,7 +895,7 @@ async fn finite_session_operations_settle_before_transport_cleanup() {
                     timeout: Duration::from_secs(5),
                     credentials: SshCredentials::password_secret(
                         "fixture",
-                        mobarust_ssh::Secret::from_zeroizing(password),
+                        mcflyconnect_ssh::Secret::from_zeroizing(password),
                     ),
                     keepalive_interval: None,
                     x11: None,

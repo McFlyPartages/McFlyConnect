@@ -49,7 +49,7 @@ boundary.
 
 ## Evidence
 
-`crates/mobarust-ssh` has unit tests for strict display parsing and loopback
+`crates/mcflyconnect-ssh` has unit tests for strict display parsing and loopback
 socket bridging. The Unix integration fixture starts an isolated OpenSSH
 server with generated keys, enables X11 forwarding with a fixture-local
 `xauth` executable, launches a synthetic Python X11 client through the SSH

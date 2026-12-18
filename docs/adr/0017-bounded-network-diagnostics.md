@@ -8,7 +8,7 @@ desktop DNS/TCP/port-scan command and UI wiring, and the bounded platform
 
 ## Decision
 
-Network diagnostics live in a Rust-native `mobarust-network` crate. A check
+Network diagnostics live in a Rust-native `mcflyconnect-network` crate. A check
 requires an explicit host, an explicit port, and an operation timeout. A scan
 requires an explicit inclusive range, a maximum concurrency, and a timeout.
 The range is limited to 4096 ports and concurrency to 128 tasks. Cancellation

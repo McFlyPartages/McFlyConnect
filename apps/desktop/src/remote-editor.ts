@@ -20,7 +20,7 @@ export async function reloadRemoteEditorDocument<T>({ dirty, confirmDiscard, sti
 
 export function remoteEditorSaveNotice(path: string, backupCleanupFailed = false): string {
   return backupCleanupFailed
-    ? `Saved ${path}. Backup cleanup could not be confirmed. Inspect nearby .mobarust-edit-backup files before removing them.`
+    ? `Saved ${path}. Backup cleanup could not be confirmed. Inspect nearby .mcflyconnect-edit-backup files before removing them.`
     : `Saved ${path}.`;
 }
 

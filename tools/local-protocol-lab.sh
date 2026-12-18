@@ -25,11 +25,11 @@ run() {
 }
 
 echo "== SSH, SFTP, SCP, tunnels, remote editing, 14-session group (loopback sshd)"
-run -p mobarust-ssh
+run -p mcflyconnect-ssh
 echo "== Telnet (loopback fixture server), serial (PTY pairs), network diagnostics"
-run -p mobarust-telnet -p mobarust-serial -p mobarust-network
+run -p mcflyconnect-telnet -p mcflyconnect-serial -p mcflyconnect-network
 echo "== Desktop managers (local PTY, SSH manager, backpressure, shutdown)"
-run -p mobarust
+run -p mcflyconnect
 
 leftover=$(pgrep -f 'sshd -D -e -f' || true)
 if [ -n "$leftover" ]; then

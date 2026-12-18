@@ -23,7 +23,7 @@ use ironrdp_pdu::input::MousePdu;
 use ironrdp_pdu::input::fast_path::{FastPathInputEvent, KeyboardFlags};
 use ironrdp_pdu::input::mouse::PointerFlags;
 use ironrdp_pdu::rdp::capability_sets::MajorPlatformType;
-use mobarust_remote_desktop::{
+use mcflyconnect_remote_desktop::{
     DEFAULT_REMOTE_DESKTOP_RECONNECT_ATTEMPTS, DEFAULT_REMOTE_DESKTOP_RECONNECT_ENABLED,
     DesktopProtocol, DisplaySize, HelperCapabilities, HelperCommand, HelperCredential,
     HelperCredentialKind, HelperEvent, HelperProtocolError, HelperState, MAX_DOMAIN_BYTES,
@@ -779,8 +779,8 @@ fn build_config(
         .with_username(arguments.username.clone())
         .with_password(credential.password().to_owned())
         .with_client_build(1)
-        .with_client_dir("MobaRust")
-        .with_client_name("MobaRust")
+        .with_client_dir("McFlyConnect")
+        .with_client_name("McFlyConnect")
         .with_platform(MajorPlatformType::UNSPECIFIED)
         .with_keyboard_type(KeyboardType::IbmEnhanced)
         .with_color_depth(u32::from(arguments.color_depth))
@@ -1009,7 +1009,7 @@ async fn send_error<W: AsyncWrite + Unpin>(
     write_event_frame(
         writer,
         &HelperEvent::Diagnostic {
-            level: mobarust_remote_desktop::DiagnosticLevel::Error,
+            level: mcflyconnect_remote_desktop::DiagnosticLevel::Error,
             message: message.to_owned(),
         },
     )
@@ -1037,8 +1037,8 @@ where
 
     while let Some(argument) = iterator.next() {
         match argument.as_str() {
-            "--mobarust-protocol" => {
-                if next_argument(&mut iterator, "--mobarust-protocol")? != "rdp" {
+            "--mcflyconnect-protocol" => {
+                if next_argument(&mut iterator, "--mcflyconnect-protocol")? != "rdp" {
                     return Err(ArgumentError(
                         "only the rdp helper protocol is supported".into(),
                     ));
@@ -1192,7 +1192,7 @@ fn validated_text(name: &str, value: &str, max_bytes: usize) -> Result<String, A
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mobarust_remote_desktop::read_frame;
+    use mcflyconnect_remote_desktop::read_frame;
 
     #[cfg(target_os = "macos")]
     struct TemporaryFixtureDirectory(std::path::PathBuf);
@@ -1208,7 +1208,7 @@ mod tests {
     fn parser_accepts_only_non_secret_metadata() {
         let arguments = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "rdp",
                 "--host",
                 "127.0.0.1",
@@ -1247,7 +1247,7 @@ mod tests {
     fn parser_accepts_explicit_bounded_reconnect_policy() {
         let arguments = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "rdp",
                 "--host",
                 "127.0.0.1",
@@ -1272,7 +1272,7 @@ mod tests {
     fn parser_rejects_unbounded_reconnect_policy_without_echoing_value() {
         let error = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "rdp",
                 "--host",
                 "127.0.0.1",
@@ -1302,7 +1302,7 @@ mod tests {
     fn parser_rejects_oversized_metadata_without_echoing_input() {
         let oversized_host = "h".repeat(MAX_HOST_BYTES + 1);
         let error = parse_arguments(vec![
-            "--mobarust-protocol".into(),
+            "--mcflyconnect-protocol".into(),
             "rdp".into(),
             "--host".into(),
             oversized_host.clone(),
@@ -1321,7 +1321,7 @@ mod tests {
         for host in ["example.invalid", "192.0.2.10", "::1"] {
             let arguments = parse_arguments(
                 [
-                    "--mobarust-protocol",
+                    "--mcflyconnect-protocol",
                     "rdp",
                     "--host",
                     host,
@@ -1342,7 +1342,7 @@ mod tests {
     fn parser_accepts_an_explicit_gateway_endpoint_without_credentials_in_argv() {
         let arguments = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "rdp",
                 "--host",
                 "example.invalid",
@@ -1370,7 +1370,7 @@ mod tests {
     fn parser_rejects_an_incomplete_gateway_endpoint_pair() {
         let error = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "rdp",
                 "--host",
                 "example.invalid",
@@ -1396,7 +1396,7 @@ mod tests {
         let invalid_host = "not a valid/server name";
         let error = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "rdp",
                 "--host",
                 invalid_host,
@@ -1417,7 +1417,7 @@ mod tests {
     fn parser_rejects_outer_whitespace_in_connection_metadata() {
         let error = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "rdp",
                 "--host",
                 "127.0.0.1",
@@ -1437,7 +1437,7 @@ mod tests {
     fn parser_rejects_unsupported_color_depth() {
         let error = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "rdp",
                 "--host",
                 "127.0.0.1",
@@ -1459,7 +1459,7 @@ mod tests {
     fn audio_option_is_reported_as_unsupported_instead_of_ignored() {
         let arguments = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "rdp",
                 "--host",
                 "127.0.0.1",
@@ -1607,7 +1607,7 @@ mod tests {
     fn invalid_pinned_certificate_fingerprint_is_refused() {
         let error = parse_arguments(
             [
-                "--mobarust-protocol",
+                "--mcflyconnect-protocol",
                 "rdp",
                 "--host",
                 "example.invalid",
@@ -1821,7 +1821,7 @@ mod tests {
         );
 
         let frame = read_frame(&mut reader).await.unwrap().unwrap();
-        let event = mobarust_remote_desktop::decode_event_frame(&frame).unwrap();
+        let event = mcflyconnect_remote_desktop::decode_event_frame(&frame).unwrap();
         assert!(matches!(
             event,
             HelperEvent::Diagnostic { message, .. }
@@ -1903,7 +1903,7 @@ mod tests {
     #[tokio::test]
     async fn platform_tls_rejects_a_self_signed_loopback_certificate() {
         let fixture_directory = std::env::temp_dir().join(format!(
-            "mobarust-rdp-tls-{}-{}",
+            "mcflyconnect-rdp-tls-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

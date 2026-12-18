@@ -4,7 +4,7 @@ use std::time::Duration;
 use base64::Engine as _;
 use des::Des;
 use des::cipher::{Block, BlockCipherEncrypt, KeyInit};
-use mobarust_remote_desktop::{
+use mcflyconnect_remote_desktop::{
     DesktopProtocol, DisplaySize, HelperCommand, HelperCredential, HelperEvent, HelperState,
     WIRE_VERSION, decode_event_frame, encode_command_frame, read_frame, write_credential_frame,
 };
@@ -25,7 +25,7 @@ const RESIZED_FIXTURE_SIZE: DisplaySize = DisplaySize {
     width: 1920,
     height: 1080,
 };
-const FIXTURE_PASSWORD: &str = "mobarust-vnc-fixture";
+const FIXTURE_PASSWORD: &str = "mcflyconnect-vnc-fixture";
 const REJECTED_PASSWORD: &str = "fixture-auth-rejection-secret";
 const FIXTURE_KEYSYM: u32 = 0x0100_20ac;
 const FIXTURE_CHALLENGE: [u8; 16] = [
@@ -1172,7 +1172,7 @@ async fn spawn_helper_with_quality_and_policy_and_clipboard(
     let reconnect_attempts = reconnect_attempts.to_string();
     let port = port.to_string();
     let mut helper_arguments = vec![
-        "--mobarust-protocol".to_owned(),
+        "--mcflyconnect-protocol".to_owned(),
         "vnc".to_owned(),
         "--host".to_owned(),
         "127.0.0.1".to_owned(),
@@ -1193,7 +1193,7 @@ async fn spawn_helper_with_quality_and_policy_and_clipboard(
         "--reconnect-attempts".to_owned(),
         reconnect_attempts,
     ]);
-    let mut child = Command::new(env!("CARGO_BIN_EXE_mobarust-vnc-helper"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mcflyconnect-vnc-helper"))
         .args(helper_arguments)
         .env_remove("SSH_AUTH_SOCK")
         .env_remove("SSH_AGENT_PID")

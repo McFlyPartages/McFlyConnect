@@ -36,7 +36,7 @@ execution copies passed checksum verification before any harness ran.
 These were the Cargo arguments used in the isolated cross-compiler environment:
 
 ```bash
-cargo test --locked -p mobarust-ssh --no-run \
+cargo test --locked -p mcflyconnect-ssh --no-run \
   --target aarch64-unknown-linux-musl \
   --config profile.dev.debug=0 --config profile.test.debug=0 \
   --message-format=json
@@ -52,7 +52,7 @@ Every harness had its own verified begin/end markers and exit status 0.
 | `authentication` | 16 | 0 | 4 | 40.69 s |
 | `forwarding` | 4 | 0 | 0 | 24.53 s |
 | `local_sshd` | 25 | 0 | 1 | 45.24 s |
-| `mobarust_ssh` unit tests | 43 | 0 | 0 | 0.02 s |
+| `mcflyconnect_ssh` unit tests | 43 | 0 | 0 | 0.02 s |
 | `remote_editor` | 15 | 0 | 0 | 24.05 s |
 | `sftp_bounds` | 22 | 0 | 0 | 0.01 s |
 | `sftp_metadata` | 3 | 0 | 0 | 0.00 s |
@@ -129,7 +129,7 @@ they are local debug artifacts, not release assets.
 | `authentication` | `6237eff3adb00156d6ba6bb122b7f7f02a2ca1358c845bd6f53d11dd4ddbd02d` |
 | `forwarding` | `4415b0dd3cf0a0decaaedd159fc204d8ba4da8fd7c4a0904db0bb71a0a3d3298` |
 | `local_sshd` | `cb7f93ab4654abbbc0727a40a75aa6071c18af15cd8a3f422c08b3ebc2f42813` |
-| `mobarust_ssh` | `457ad673800b7afd6834569ef5f1de19c20ad9fbe31d3ae42524a5562d673d70` |
+| `mcflyconnect_ssh` | `457ad673800b7afd6834569ef5f1de19c20ad9fbe31d3ae42524a5562d673d70` |
 | `remote_editor` | `1e8950ae38fb19583a3c5bc448c6ba2d5441d0928463cbdb5d2dca8497170ffe` |
 | `sftp_bounds` | `9ff1787d5408910817d8d790a0c802deb20a77f4ee03e8db747ed926bc58a66b` |
 | `sftp_metadata` | `99e376c367f7b376865ce7b85415ed61c60ab1e89d886bcb98e7288d9e721c5f` |
@@ -156,7 +156,7 @@ succeeded. The locked export contained 625 registry packages.
 The intended command was:
 
 ```bash
-cargo test --locked -p mobarust terminal::tests:: \
+cargo test --locked -p mcflyconnect terminal::tests:: \
   --config profile.dev.debug=0 --config profile.test.debug=0 \
   -- --test-threads=1 --nocapture
 ```

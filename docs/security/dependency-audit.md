@@ -12,7 +12,7 @@ no finding was suppressed, and RDP remains outside normal installers.
 Only 15 local package version entries changed from 0.1.29 to 0.1.30 across the
 four lockfiles. Comparing parsed lockfiles confirms third-party versions,
 sources, checksums and features are unchanged. The local SSH fork's packet-task
-retirement change is documented in its [patch record](../../vendor/russh/MOBARUST_PATCH.md)
+retirement change is documented in its [patch record](../../vendor/russh/MCFLYCONNECT_PATCH.md)
 and [forwarding checks](../testing/tunnel-lifecycle.md#uncertain-remote-forwarding-retires-its-transport--2026-10-03).
 The audit does not certify that source change. The version-aligned
 `cargo xtask check` passed in 536.78 seconds, including the SSH forwarding
@@ -176,7 +176,7 @@ explicitly rather than returning false EOF. The server's 64-bit packet limit is
 clamped before narrowing to the client's 32-bit configuration.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test sftp_bounds
+cargo test --locked -p mcflyconnect-ssh --test sftp_bounds
 cargo xtask check
 ```
 
@@ -234,7 +234,7 @@ write errors and acknowledged closure.
 
 ```sh
 cargo test --locked -p russh-sftp --lib
-cargo test --locked -p mobarust-ssh --test sftp_bounds
+cargo test --locked -p mcflyconnect-ssh --test sftp_bounds
 cargo xtask test-ssh
 cargo xtask check
 ```
@@ -279,7 +279,7 @@ advancing position; a closed handle returns `BrokenPipe`. Empty writes still
 return zero without issuing a request.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test sftp_bounds
+cargo test --locked -p mcflyconnect-ssh --test sftp_bounds
 cargo xtask check
 ```
 
@@ -307,7 +307,7 @@ GitHub CI remains disabled.
 
 ## SFTP inbound response bounds on main — 2026-10-03
 
-The workspace now uses a [repository-local russh-sftp 2.4.0 copy](../../vendor/russh-sftp/MOBARUST_PATCH.md).
+The workspace now uses a [repository-local russh-sftp 2.4.0 copy](../../vendor/russh-sftp/MCFLYCONNECT_PATCH.md).
 The original client reader passed `u32::MAX` to its allocation helper rather
 than the existing configured packet limit. It also continued after malformed
 frames and retained pending request senders after reader termination. The local
@@ -358,7 +358,7 @@ Nonempty I/O at the maximum position fails before another data request, while
 empty I/O remains a no-op. There is no new dependency or public signature.
 
 ```text
-cargo test --locked -p mobarust-ssh --test sftp_bounds
+cargo test --locked -p mcflyconnect-ssh --test sftp_bounds
 cargo xtask check
 ```
 
@@ -450,8 +450,8 @@ Metadata/FSETSTAT, fsync/flush, nonempty READ/WRITE and end-seek share the guard
 empty I/O and local position operations remain request-free.
 
 ```text
-cargo test --locked -p mobarust-ssh --test sftp_bounds shutdown_ -- --show-output
-cargo test --locked -p mobarust-ssh --test sftp_bounds --test remote_editor
+cargo test --locked -p mcflyconnect-ssh --test sftp_bounds shutdown_ -- --show-output
+cargo test --locked -p mcflyconnect-ssh --test sftp_bounds --test remote_editor
 cargo xtask check
 ```
 
@@ -555,7 +555,7 @@ package versions changed in the lockfiles; third-party dependencies are unchange
 
 ## Interactive SSH packet-reader patch — 2026-10-02
 
-The workspace uses a [repository-local russh 0.63.3 copy](../../vendor/russh/MOBARUST_PATCH.md)
+The workspace uses a [repository-local russh 0.63.3 copy](../../vendor/russh/MCFLYCONNECT_PATCH.md)
 so its packet reader can process peer disconnects while an interactive response
 is pending. The root dependency still disables RSA. Archive provenance,
 production-source omissions and the narrow indexed-parser marker allowance

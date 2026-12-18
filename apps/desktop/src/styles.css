@@ -508,7 +508,7 @@ button:not(:disabled) { cursor: pointer; }
 .shutdown-state h1 { margin: 16px 0 8px; font-size: 24px; }
 .shutdown-state p { color: var(--muted); }
 
-/* ---- MobaRust 2.0 terminal-first workspace ---- */
+/* ---- McFlyConnect 2.0 terminal-first workspace ---- */
 .app-shell { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
 .topbar { flex: 0 0 auto; height: 44px; padding: 0 12px; gap: 12px; }
 .topbar-center { display: none; }

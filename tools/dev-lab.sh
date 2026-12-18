@@ -20,11 +20,11 @@ esac
 [[ $(uname -s) == Darwin && $(id -u) != 0 ]] || fail "Run the lab as a non-root macOS user."
 lab_user=$(id -un)
 [[ $lab_user != *[!A-Za-z0-9_.-]* ]] || fail "Unsupported account name for the lab."
-lab_root=$(cd -P -- "${TMPDIR:-/tmp}" && pwd -P)/mobarust-dev-lab-$(id -u)
+lab_root=$(cd -P -- "${TMPDIR:-/tmp}" && pwd -P)/mcflyconnect-dev-lab-$(id -u)
 [[ $lab_root != *[\"\\[:cntrl:]]* ]] || fail "Use a temporary directory without quotes, backslashes or control characters."
 lab_home=$lab_root/home
 servers=(ordinary jump target strict)
-marker=mobarust-dev-lab-v1
+marker=mcflyconnect-dev-lab-v1
 fresh=
 
 port() {
@@ -158,7 +158,7 @@ start_http() {
         nc -4 -k -l 127.0.0.1 "$(port http)" <"$directory/responses" |
             while IFS= read -r -n 4096 line; do
                 if [[ $line == $'\r' ]]; then
-                    printf 'HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: 17\r\n\r\nMobaRust dev lab\n'
+                    printf 'HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: 21\r\n\r\nMcFlyConnect dev lab\n'
                 fi
             done >"$directory/responses"
     ) </dev/null >"$directory/server.log" 2>&1 9<&- &
@@ -217,10 +217,10 @@ make_bookmarks() {
             printf '\n[Bookmarks_%d]\nSubRep=Lab\\%s\\%s\nImgNum=41\n' "$section" "$site" "$group"
             for ((index=1; index<=10; index++)); do
                 endpoint=$group
-                key=mobarust-lab-ed25519
+                key=mcflyconnect-lab-ed25519
                 if [ "$group" = Mixed ]; then
                     case "$index" in
-                        8) endpoint=ordinary; key=mobarust-lab-ecdsa ;;
+                        8) endpoint=ordinary; key=mcflyconnect-lab-ecdsa ;;
                         9) endpoint=strict ;;
                         10) endpoint=jump ;;
                         *) endpoint=ordinary ;;
@@ -231,7 +231,7 @@ make_bookmarks() {
                     fields[8]=127.0.0.1
                     fields[9]=$(port jump)
                     fields[10]=$lab_user
-                    fields[15]='C:\Lab\.ssh\mobarust-lab-ed25519'
+                    fields[15]='C:\Lab\.ssh\mcflyconnect-lab-ed25519'
                 fi
                 printf '%s %02d=#109#%s#\n' "$group" "$index" "${fields[*]}"
             done
@@ -276,7 +276,7 @@ show_status() {
         printf '%-8s 127.0.0.1:%s (%s)\n' "$name" "$(port "$name")" "$state"
     done
     printf 'Import: %s/sessions.mxtsessions\nKnown hosts: %s/known_hosts\nFiles: %s/files\n' "$lab_root" "$lab_root" "$lab_home"
-    printf 'Client keys: %s/keys/mobarust-lab-{ed25519,ecdsa,rsa,encrypted}\nPassphrase file: %s/keys/passphrase\n' "$lab_root" "$lab_root"
+    printf 'Client keys: %s/keys/mcflyconnect-lab-{ed25519,ecdsa,rsa,encrypted}\nPassphrase file: %s/keys/passphrase\n' "$lab_root" "$lab_root"
 }
 
 if [[ $1 == start || $1 == reset ]]; then
@@ -309,9 +309,9 @@ case "$1" in
         trap 'exit 1' HUP INT TERM
         mkdir "$lab_home" "$lab_root/keys" "$lab_root/http"
         make_files
-        for key in ed25519 ecdsa rsa; do keygen "$key" "$lab_root/keys/mobarust-lab-$key"; done
+        for key in ed25519 ecdsa rsa; do keygen "$key" "$lab_root/keys/mcflyconnect-lab-$key"; done
         od -An -N16 -tx1 /dev/urandom | tr -d ' \n' >"$lab_root/keys/passphrase"
-        keygen ed25519 "$lab_root/keys/mobarust-lab-encrypted" "$(cat "$lab_root/keys/passphrase")"
+        keygen ed25519 "$lab_root/keys/mcflyconnect-lab-encrypted" "$(cat "$lab_root/keys/passphrase")"
         cat "$lab_root"/keys/*.pub >"$lab_root/authorized_keys"
         make_bookmarks >"$lab_root/sessions.mxtsessions"
         for name in "${servers[@]}"; do

@@ -90,10 +90,10 @@ more controlled repeated runs and an explicit comparison environment.
 After building the local desktop binary, run:
 
 ```text
-cargo xtask benchmark-app target/debug/mobarust
+cargo xtask benchmark-app target/debug/mcflyconnect
 ```
 
-The command accepts only an explicit regular `mobarust` executable inside the
+The command accepts only an explicit regular `mcflyconnect` executable inside the
 repository. It launches the binary five times with `--version`, which exits
 before Tauri initialization, and reports the first process launch, the mean of
 the four repeated launches, and the executable byte size. The child receives a
@@ -122,8 +122,8 @@ about GUI startup, memory, idle CPU, or performance on another platform.
 ## Native framebuffer codec probe
 
 ```text
-cargo run -p mobarust-remote-desktop --example framebuffer-ipc
-cargo run -p mobarust-remote-desktop --example framebuffer-ipc --release
+cargo run -p mcflyconnect-remote-desktop --example framebuffer-ipc
+cargo run -p mcflyconnect-remote-desktop --example framebuffer-ipc --release
 ```
 
 The probe generates fixed RGBA images in memory, checks exact round trips, and

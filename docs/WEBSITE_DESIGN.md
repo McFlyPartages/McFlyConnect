@@ -14,7 +14,7 @@ user switch? It uses the app's own Instrument Panel look (`DESIGN.md`).
 
 | File | Source |
 | --- | --- |
-| `media/mobarust-film.mp4` | 77 s, 1920×1080. Native captures and motion graphics rendered with HyperFrames, one ElevenLabs narration take. Connecting and typing are slowed for legibility, and the changed-key scene is an illustration. |
+| `media/mcflyconnect-film.mp4` | 77 s, 1920×1080. Native captures and motion graphics rendered with HyperFrames, one ElevenLabs narration take. Connecting and typing are slowed for legibility, and the changed-key scene is an illustration. |
 | `media/*.webp` | Native macOS window captures, cropped |
 | `media/og.png` | `og.html` captured at 1200×630 |
 

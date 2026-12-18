@@ -31,9 +31,9 @@ saturation. Per-tunnel connection limits (16), the one-remote-forward rule,
 64 command slots and the three-transfer execution limit remain separate.
 
 ```sh
-cargo test --locked -p mobarust saturated_session_refuses_tunnels_and_releases_loopback_listeners
-cargo test --locked -p mobarust retired_queue_reports_cancelled_jobs_and_releases_loopback_listeners
-cargo test --locked -p mobarust tunnel_workers_are_owned_and_joined_before_transport_cleanup
+cargo test --locked -p mcflyconnect saturated_session_refuses_tunnels_and_releases_loopback_listeners
+cargo test --locked -p mcflyconnect retired_queue_reports_cancelled_jobs_and_releases_loopback_listeners
+cargo test --locked -p mcflyconnect tunnel_workers_are_owned_and_joined_before_transport_cleanup
 cargo xtask check
 ```
 
@@ -98,7 +98,7 @@ were restored. This is a mutation check, not a reproduced defect in current
 production code.
 
 ```sh
-cargo test --locked -p mobarust tunnel_workers_are_owned_and_joined_before_transport_cleanup
+cargo test --locked -p mcflyconnect tunnel_workers_are_owned_and_joined_before_transport_cleanup
 cargo xtask check
 ```
 
@@ -151,8 +151,8 @@ until its connection task has completed, reducing its port handoff window;
 the targeted cleanup check and the corrected parallel full run passed.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test forwarding
-cargo test --locked -p mobarust-ssh --test local_sshd connects_to_a_reproducible_local_sshd_fixture_with_a_real_pty_shell -- --exact --nocapture
+cargo test --locked -p mcflyconnect-ssh --test forwarding
+cargo test --locked -p mcflyconnect-ssh --test local_sshd connects_to_a_reproducible_local_sshd_fixture_with_a_real_pty_shell -- --exact --nocapture
 cargo xtask check
 ```
 
@@ -211,8 +211,8 @@ late-allocation cases. Native UI acceptance remains pending. Published
 v0.1.29 installers do not include this later correction; workflows stay disabled.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test forwarding
-cargo test --locked -p mobarust tunnel_workers_are_owned_and_joined_before_transport_cleanup
+cargo test --locked -p mcflyconnect-ssh --test forwarding
+cargo test --locked -p mcflyconnect tunnel_workers_are_owned_and_joined_before_transport_cleanup
 cargo xtask check
 ```
 
@@ -268,7 +268,7 @@ protocol/helpers, release/lab tools, package contracts and fuzz compilation.
 The optional real Xvfb case retained its prerequisite skip.
 
 ```sh
-cargo test --locked -p mobarust ssh::backpressure_tests::tunnel_ -- --nocapture
+cargo test --locked -p mcflyconnect ssh::backpressure_tests::tunnel_ -- --nocapture
 cargo xtask check
 ```
 

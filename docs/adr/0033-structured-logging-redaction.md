@@ -7,7 +7,7 @@ Implemented for the desktop native runtime.
 ## Decision
 
 MobaRust uses `tracing` with a `tracing-subscriber` formatter initialized by
-the Rust entry point. The default filter is `mobarust=warn`; operators may
+the Rust entry point. The default filter is `mcflyconnect=warn`; operators may
 raise verbosity with the normal `RUST_LOG` filter when diagnosing a local
 build. Events use named fields such as `operation`, `target_kind`, and
 `platform` instead of interpolated log sentences.

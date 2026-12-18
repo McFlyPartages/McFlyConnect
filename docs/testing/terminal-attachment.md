@@ -29,7 +29,7 @@ that the backlog is empty, attachment is enabled, repeated attachment does not
 replay it and a missing session cannot emit.
 
 ```sh
-cargo test -p mobarust attach_replays_pending_output_before_live_output
+cargo test -p mcflyconnect attach_replays_pending_output_before_live_output
 ```
 
 On macOS ARM64 on 2026-10-02, all three regressions and the full local

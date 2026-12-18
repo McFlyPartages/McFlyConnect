@@ -1,14 +1,14 @@
-use mobarust_core::{
+use mcflyconnect_core::{
     MAX_SERVER_ALIVE_INTERVAL_SECONDS, MAX_SSH_JUMP_HOSTS, TerminalInputError, TransferEvent,
     TransferLifecycle, TransferState, Utf8OutputDecoder, validate_terminal_input,
 };
-use mobarust_ssh::{
+use mcflyconnect_ssh::{
     HostKeyPolicy, KeyboardInteractiveChallenge, MAX_KEYBOARD_INTERACTIVE_RESPONSE_BYTES,
     Secret as SshSecret, Socks5ReplyCode, SshConnectOptions, SshConnection, SshCredentials,
     SshError, SshOutput, X11ForwardingOptions, negotiate_socks5, send_socks5_reply,
     validate_forward_host,
 };
-use mobarust_vault::{CredentialId, CredentialLookup, VaultError};
+use mcflyconnect_vault::{CredentialId, CredentialLookup, VaultError};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -342,29 +342,29 @@ enum SshCommand {
     Write(Vec<u8>),
     ListDirectory {
         path: String,
-        reply: oneshot::Sender<Result<Vec<mobarust_ssh::RemoteEntry>, String>>,
+        reply: oneshot::Sender<Result<Vec<mcflyconnect_ssh::RemoteEntry>, String>>,
     },
     OpenTextFile {
         path: String,
-        encoding: mobarust_ssh::RemoteTextEncoding,
-        reply: oneshot::Sender<Result<mobarust_ssh::RemoteTextDocument, String>>,
+        encoding: mcflyconnect_ssh::RemoteTextEncoding,
+        reply: oneshot::Sender<Result<mcflyconnect_ssh::RemoteTextDocument, String>>,
     },
     CollectMonitor {
-        reply: oneshot::Sender<Result<mobarust_ssh::RemoteMonitorSnapshot, String>>,
+        reply: oneshot::Sender<Result<mcflyconnect_ssh::RemoteMonitorSnapshot, String>>,
     },
     SaveTextFile {
         path: String,
         expected_revision: String,
         content: String,
-        encoding: mobarust_ssh::RemoteTextEncoding,
-        reply: oneshot::Sender<Result<mobarust_ssh::RemoteTextDocument, String>>,
+        encoding: mcflyconnect_ssh::RemoteTextEncoding,
+        reply: oneshot::Sender<Result<mcflyconnect_ssh::RemoteTextDocument, String>>,
     },
     SaveTextFileAs {
         path: String,
         content: String,
-        encoding: mobarust_ssh::RemoteTextEncoding,
+        encoding: mcflyconnect_ssh::RemoteTextEncoding,
         overwrite: bool,
-        reply: oneshot::Sender<Result<mobarust_ssh::RemoteTextDocument, String>>,
+        reply: oneshot::Sender<Result<mcflyconnect_ssh::RemoteTextDocument, String>>,
     },
     FileOperation {
         operation: SshFileOperation,
@@ -814,7 +814,7 @@ impl SshManager {
         request: SshConnectRequest,
         auth_events: Channel<SshAuthEvent>,
         connection: Arc<SshConnection>,
-        shell: mobarust_ssh::SshShell,
+        shell: mcflyconnect_ssh::SshShell,
         size: watch::Sender<(u32, u32)>,
         size_receiver: watch::Receiver<(u32, u32)>,
         bridge_x11: bool,
@@ -1058,7 +1058,7 @@ impl SshManager {
         &self,
         terminal_id: &str,
         path: String,
-    ) -> Result<Vec<mobarust_ssh::RemoteEntry>, SshManagerError> {
+    ) -> Result<Vec<mcflyconnect_ssh::RemoteEntry>, SshManagerError> {
         let path = validate_remote_directory_path(&path)?;
         let (reply, response) = oneshot::channel();
         let sender = self.sender(terminal_id)?;
@@ -1073,8 +1073,8 @@ impl SshManager {
         &self,
         terminal_id: &str,
         path: String,
-        encoding: mobarust_ssh::RemoteTextEncoding,
-    ) -> Result<mobarust_ssh::RemoteTextDocument, SshManagerError> {
+        encoding: mcflyconnect_ssh::RemoteTextEncoding,
+    ) -> Result<mcflyconnect_ssh::RemoteTextDocument, SshManagerError> {
         let path = validate_remote_file_path(&path)?;
         let (reply, response) = oneshot::channel();
         let sender = self.sender(terminal_id)?;
@@ -1092,7 +1092,7 @@ impl SshManager {
     pub async fn collect_remote_monitor(
         &self,
         terminal_id: &str,
-    ) -> Result<mobarust_ssh::RemoteMonitorSnapshot, SshManagerError> {
+    ) -> Result<mcflyconnect_ssh::RemoteMonitorSnapshot, SshManagerError> {
         let (reply, response) = oneshot::channel();
         let sender = self.sender(terminal_id)?;
         Self::reserve_command(&sender)?.send(SshCommand::CollectMonitor { reply });
@@ -1108,10 +1108,10 @@ impl SshManager {
         path: String,
         expected_revision: String,
         content: String,
-        encoding: mobarust_ssh::RemoteTextEncoding,
-    ) -> Result<mobarust_ssh::RemoteTextDocument, SshManagerError> {
+        encoding: mcflyconnect_ssh::RemoteTextEncoding,
+    ) -> Result<mcflyconnect_ssh::RemoteTextDocument, SshManagerError> {
         let path = validate_remote_file_path(&path)?;
-        if content.len() > mobarust_ssh::MAX_REMOTE_EDITOR_BYTES {
+        if content.len() > mcflyconnect_ssh::MAX_REMOTE_EDITOR_BYTES {
             return Err(SshManagerError::InvalidRequest(
                 "remote editor content exceeds the 4 MiB limit".into(),
             ));
@@ -1141,11 +1141,11 @@ impl SshManager {
         terminal_id: &str,
         path: String,
         content: String,
-        encoding: mobarust_ssh::RemoteTextEncoding,
+        encoding: mcflyconnect_ssh::RemoteTextEncoding,
         overwrite: bool,
-    ) -> Result<mobarust_ssh::RemoteTextDocument, SshManagerError> {
+    ) -> Result<mcflyconnect_ssh::RemoteTextDocument, SshManagerError> {
         let path = validate_remote_file_path(&path)?;
-        if content.len() > mobarust_ssh::MAX_REMOTE_EDITOR_BYTES {
+        if content.len() > mcflyconnect_ssh::MAX_REMOTE_EDITOR_BYTES {
             return Err(SshManagerError::InvalidRequest(
                 "remote editor content exceeds the 4 MiB limit".into(),
             ));
@@ -1863,9 +1863,9 @@ async fn connect_transport(
     auth_events: &Channel<SshAuthEvent>,
     terminal_id: Option<&str>,
 ) -> Result<SshConnection, SshManagerError> {
-    mobarust_core::validate_session_environment(&request.environment)
+    mcflyconnect_core::validate_session_environment(&request.environment)
         .map_err(|error| SshManagerError::InvalidRequest(error.to_string()))?;
-    mobarust_core::validate_session_startup(
+    mcflyconnect_core::validate_session_startup(
         request.startup_directory.as_deref(),
         request.startup_command.as_deref(),
     )
@@ -2164,7 +2164,7 @@ mod session_activity {
         pub(super) fn begin() -> Self {
             // App Nap may delay replies to a server's keepalives while the app is hidden.
             autoreleasepool(|_| {
-                let reason = NSString::from_str("MobaRust SSH session");
+                let reason = NSString::from_str("McFlyConnect SSH session");
                 Self(
                     NSProcessInfo::processInfo()
                         .beginActivityWithOptions_reason(ACTIVITY_OPTIONS, &reason),
@@ -2194,8 +2194,8 @@ mod session_activity {
 async fn run_remote_session(
     context: RemoteSessionContext,
     mut connection: Arc<SshConnection>,
-    mut reader: mobarust_ssh::SshShellReader,
-    mut writer: mobarust_ssh::SshShellWriter,
+    mut reader: mcflyconnect_ssh::SshShellReader,
+    mut writer: mcflyconnect_ssh::SshShellWriter,
     mut commands: mpsc::Receiver<SshCommand>,
 ) {
     #[cfg(target_os = "macos")]
@@ -2245,7 +2245,7 @@ async fn run_remote_session(
             .await;
         manager.finish_output(&app, &terminal_id);
         if discarded > 0 {
-            manager.emit_output(&app, &terminal_id, b"\r\nMobaRust: queued SSH actions were cancelled because the session changed or closed. Retry explicitly.\r\n");
+            manager.emit_output(&app, &terminal_id, b"\r\nMcFlyConnect: queued SSH actions were cancelled because the session changed or closed. Retry explicitly.\r\n");
         }
         match shell_result {
             ShellRunResult::Closed => break 'session,
@@ -2339,7 +2339,7 @@ async fn run_remote_session(
                             .as_ref()
                             .is_some_and(|command| !command.trim().is_empty())
                         {
-                            manager.emit_output(&app, &terminal_id, b"\r\nMobaRust: Reconnected. Run the startup command manually if needed.\r\n");
+                            manager.emit_output(&app, &terminal_id, b"\r\nMcFlyConnect: Reconnected. Run the startup command manually if needed.\r\n");
                         }
                         manager.emit_session_state(
                             &app,
@@ -2486,14 +2486,14 @@ enum ShellRunResult {
 async fn open_shell_at_current_size(
     connection: &SshConnection,
     size: &watch::Receiver<(u32, u32)>,
-) -> Result<mobarust_ssh::SshShell, SshError> {
+) -> Result<mcflyconnect_ssh::SshShell, SshError> {
     let (cols, rows) = *size.borrow();
     connection.open_shell(cols, rows).await
 }
 
 async fn retire_shell_output(
-    reader: mobarust_ssh::SshShellReader,
-    writer: &mobarust_ssh::SshShellWriter,
+    reader: mcflyconnect_ssh::SshShellReader,
+    writer: &mcflyconnect_ssh::SshShellWriter,
 ) {
     // An unread bounded output queue can block the actor that must enqueue EOF
     // and service transfer cleanup on other channels of this transport.
@@ -2503,7 +2503,7 @@ async fn retire_shell_output(
 
 async fn run_shell_operation(
     operation: impl std::future::Future<Output = Result<(), SshError>>,
-    reader: &mut mobarust_ssh::SshShellReader,
+    reader: &mut mcflyconnect_ssh::SshShellReader,
     close: &mut watch::Receiver<bool>,
     mut emit_output: impl FnMut(&[u8]),
 ) -> Result<(), ShellRunResult> {
@@ -2643,8 +2643,8 @@ async fn run_shell_once(
     manager: &SshManager,
     terminal_id: &str,
     connection: &Arc<SshConnection>,
-    reader: &mut mobarust_ssh::SshShellReader,
-    writer: &mobarust_ssh::SshShellWriter,
+    reader: &mut mcflyconnect_ssh::SshShellReader,
+    writer: &mcflyconnect_ssh::SshShellWriter,
     commands: &mut mpsc::Receiver<SshCommand>,
     close: &mut watch::Receiver<bool>,
     size: &mut watch::Receiver<(u32, u32)>,
@@ -2739,7 +2739,7 @@ async fn run_shell_once(
 async fn list_remote_directory(
     connection: &SshConnection,
     path: String,
-) -> Result<Vec<mobarust_ssh::RemoteEntry>, String> {
+) -> Result<Vec<mcflyconnect_ssh::RemoteEntry>, String> {
     let sftp = connection
         .open_sftp()
         .await
@@ -2752,8 +2752,8 @@ async fn list_remote_directory(
 async fn read_remote_text_file(
     connection: &SshConnection,
     path: String,
-    encoding: mobarust_ssh::RemoteTextEncoding,
-) -> Result<mobarust_ssh::RemoteTextDocument, String> {
+    encoding: mcflyconnect_ssh::RemoteTextEncoding,
+) -> Result<mcflyconnect_ssh::RemoteTextDocument, String> {
     let sftp = connection
         .open_sftp()
         .await
@@ -2771,8 +2771,8 @@ async fn save_remote_text_file(
     path: String,
     expected_revision: String,
     content: String,
-    encoding: mobarust_ssh::RemoteTextEncoding,
-) -> Result<mobarust_ssh::RemoteTextDocument, String> {
+    encoding: mcflyconnect_ssh::RemoteTextEncoding,
+) -> Result<mcflyconnect_ssh::RemoteTextDocument, String> {
     let sftp = connection
         .open_sftp()
         .await
@@ -2789,9 +2789,9 @@ async fn save_remote_text_file_as(
     connection: &SshConnection,
     path: String,
     content: String,
-    encoding: mobarust_ssh::RemoteTextEncoding,
+    encoding: mcflyconnect_ssh::RemoteTextEncoding,
     overwrite: bool,
-) -> Result<mobarust_ssh::RemoteTextDocument, String> {
+) -> Result<mcflyconnect_ssh::RemoteTextDocument, String> {
     let sftp = connection
         .open_sftp()
         .await
@@ -3860,7 +3860,7 @@ struct FileTransferProgress<'a, F> {
 }
 
 async fn download_directory<F>(
-    sftp: &mobarust_ssh::SftpConnection,
+    sftp: &mcflyconnect_ssh::SftpConnection,
     remote_root: &str,
     local_root: &Path,
     overwrite: bool,
@@ -3954,7 +3954,7 @@ async fn ensure_local_download_directory(path: &Path) -> Result<(), SshError> {
 }
 
 async fn collect_remote_files(
-    sftp: &mobarust_ssh::SftpConnection,
+    sftp: &mcflyconnect_ssh::SftpConnection,
     remote_root: &str,
     local_root: &Path,
     cancel: &mut oneshot::Receiver<()>,
@@ -3998,7 +3998,7 @@ async fn collect_remote_files(
 }
 
 async fn download_file_atomically<F>(
-    sftp: &mobarust_ssh::SftpConnection,
+    sftp: &mcflyconnect_ssh::SftpConnection,
     remote_path: &str,
     destination: &Path,
     total_size: Option<u64>,
@@ -4074,7 +4074,7 @@ where
 }
 
 async fn upload_directory<F>(
-    sftp: &mobarust_ssh::SftpConnection,
+    sftp: &mcflyconnect_ssh::SftpConnection,
     local_root: &Path,
     remote_root: &str,
     overwrite: bool,
@@ -4183,7 +4183,7 @@ async fn collect_local_files(
 }
 
 async fn upload_file_atomically<F>(
-    sftp: &mobarust_ssh::SftpConnection,
+    sftp: &mcflyconnect_ssh::SftpConnection,
     source: &Path,
     remote_path: &str,
     total_size: u64,
@@ -4223,7 +4223,7 @@ where
 }
 
 async fn ensure_remote_directory(
-    sftp: &mobarust_ssh::SftpConnection,
+    sftp: &mcflyconnect_ssh::SftpConnection,
     path: &str,
 ) -> Result<(), SshError> {
     if path.trim().is_empty() || path == "." || path == "/" {
@@ -4333,7 +4333,7 @@ fn remote_child_path(parent: &str, name: &str) -> String {
 }
 
 async fn upload_destination_exists(
-    sftp: &mobarust_ssh::SftpConnection,
+    sftp: &mcflyconnect_ssh::SftpConnection,
     remote_path: &str,
     temporary: &str,
 ) -> Result<bool, SshError> {
@@ -4378,7 +4378,7 @@ fn validate_remote_directory_path(path: &str) -> Result<String, SshManagerError>
 }
 
 fn validate_remote_mutation_path(path: &str) -> Result<String, SshManagerError> {
-    mobarust_ssh::validate_remote_mutation_path(path)
+    mcflyconnect_ssh::validate_remote_mutation_path(path)
         .map_err(|error| SshManagerError::InvalidRequest(error.to_string()))
 }
 
@@ -4396,7 +4396,7 @@ fn local_part_path(destination: &Path) -> Result<PathBuf, SshError> {
         .file_name()
         .ok_or_else(|| SshError::Sftp("download destination must include a file name".into()))?
         .to_string_lossy();
-    Ok(destination.with_file_name(format!(".{name}.mobarust-{}.part", Uuid::new_v4())))
+    Ok(destination.with_file_name(format!(".{name}.mcflyconnect-{}.part", Uuid::new_v4())))
 }
 
 async fn create_local_download_file(temporary: &Path) -> Result<fs::File, SshError> {
@@ -4428,7 +4428,7 @@ fn remote_part_path(remote_path: &str, transfer_id: &str) -> Result<String, SshE
             "remote destination must include a file name".into(),
         ));
     }
-    Ok(format!("{parent}/.{name}.mobarust-{transfer_id}.part"))
+    Ok(format!("{parent}/.{name}.mcflyconnect-{transfer_id}.part"))
 }
 
 fn check_transfer_cancelled(cancel: &mut oneshot::Receiver<()>) -> Result<(), SshError> {
@@ -4772,14 +4772,14 @@ mod tests {
 
     #[tokio::test]
     async fn oversized_ssh_write_is_rejected_before_session_lookup() {
-        let data = "x".repeat(mobarust_core::MAX_TERMINAL_INPUT_BYTES + 1);
+        let data = "x".repeat(mcflyconnect_core::MAX_TERMINAL_INPUT_BYTES + 1);
         let error = SshManager::default()
             .write("missing", data)
             .await
             .expect_err("oversized SSH input must be rejected");
         assert!(matches!(
             error,
-            SshManagerError::Input(mobarust_core::TerminalInputError::TooLarge)
+            SshManagerError::Input(mcflyconnect_core::TerminalInputError::TooLarge)
         ));
     }
 
@@ -4809,7 +4809,7 @@ mod tests {
             symlink(target, &link).unwrap();
             assert!(matches!(
                 local_upload_metadata(&link).await,
-                Err(mobarust_ssh::SshError::LocalUploadSymlink)
+                Err(mcflyconnect_ssh::SshError::LocalUploadSymlink)
             ));
         }
         assert_eq!(fs::read(file).unwrap(), b"private contents");
@@ -4826,7 +4826,7 @@ mod tests {
         symlink(outside.path(), &redirected).unwrap();
         assert!(matches!(
             ensure_local_download_directory(&redirected).await,
-            Err(mobarust_ssh::SshError::Sftp(_))
+            Err(mcflyconnect_ssh::SshError::Sftp(_))
         ));
         assert!(fs::read_dir(outside.path()).unwrap().next().is_none());
 
@@ -4862,7 +4862,7 @@ mod tests {
 
         assert!(matches!(
             open_local_upload_file(&selected).await,
-            Err(mobarust_ssh::SshError::LocalUploadSymlink)
+            Err(mcflyconnect_ssh::SshError::LocalUploadSymlink)
         ));
         assert_eq!(fs::read(target).unwrap(), b"private");
     }
@@ -4914,7 +4914,7 @@ mod tests {
     #[tokio::test]
     async fn failed_download_closes_partial_file_before_removal() {
         let directory = tempdir().unwrap();
-        let temporary = directory.path().join(".download.txt.mobarust.part");
+        let temporary = directory.path().join(".download.txt.mcflyconnect.part");
         fs::write(&temporary, b"partial download").unwrap();
         let file = tokio::fs::OpenOptions::new()
             .write(true)
@@ -4945,9 +4945,9 @@ mod tests {
 
         assert!(matches!(
             error,
-            mobarust_ssh::SshError::LocalPartialDownloadCleanupFailed
+            mcflyconnect_ssh::SshError::LocalPartialDownloadCleanupFailed
         ));
-        assert!(error.to_string().contains("with .mobarust- in its name"));
+        assert!(error.to_string().contains("with .mcflyconnect- in its name"));
         assert!(temporary.is_dir());
     }
 
@@ -4977,7 +4977,7 @@ mod tests {
             };
             assert!(matches!(
                 super::remember_download_destination(&mut used, alias).await,
-                Err(mobarust_ssh::SshError::LocalDownloadNameCollision)
+                Err(mcflyconnect_ssh::SshError::LocalDownloadNameCollision)
             ));
         }
         super::remember_download_destination(&mut used, &independent)
@@ -5049,7 +5049,7 @@ mod tests {
 
         let error = local_transfer_name(std::ffi::OsString::from_vec(vec![0xff]))
             .expect_err("non-UTF-8 file names must be rejected");
-        assert!(matches!(error, mobarust_ssh::SshError::Sftp(_)));
+        assert!(matches!(error, mcflyconnect_ssh::SshError::Sftp(_)));
         assert_eq!(
             error.to_string(),
             "The SFTP operation failed. Check the remote path, permissions and available space."
@@ -5074,7 +5074,7 @@ mod tests {
         let (_cancel_sender, mut cancel) = oneshot::channel();
         let directory = tempdir().unwrap();
         let destination = directory.path().join("download.txt");
-        let temporary = directory.path().join(".download.txt.mobarust.part");
+        let temporary = directory.path().join(".download.txt.mcflyconnect.part");
         fs::write(&destination, b"old complete file").unwrap();
         fs::write(&temporary, b"new complete file").unwrap();
 
@@ -5089,7 +5089,7 @@ mod tests {
         let (_cancel_sender, mut cancel) = oneshot::channel();
         let directory = tempdir().unwrap();
         let destination = directory.path().join("download.txt");
-        let temporary = directory.path().join(".download.txt.mobarust.part");
+        let temporary = directory.path().join(".download.txt.mcflyconnect.part");
         fs::write(&destination, b"original").unwrap();
         fs::write(&temporary, b"replacement").unwrap();
 
@@ -5103,7 +5103,7 @@ mod tests {
         let (_cancel_sender, mut cancel) = oneshot::channel();
         let directory = tempdir().unwrap();
         let destination = directory.path().join("download.txt");
-        let temporary = directory.path().join(".download.txt.mobarust.part");
+        let temporary = directory.path().join(".download.txt.mcflyconnect.part");
         fs::write(&temporary, b"complete file").unwrap();
 
         commit_local_file(&temporary, &destination, false, &mut cancel).unwrap();
@@ -5121,7 +5121,7 @@ mod tests {
         let directory = tempdir().unwrap();
         let target = directory.path().join("target.txt");
         let destination = directory.path().join("download.txt");
-        let temporary = directory.path().join(".download.txt.mobarust.part");
+        let temporary = directory.path().join(".download.txt.mcflyconnect.part");
         fs::write(&target, b"target remains unchanged").unwrap();
         symlink(&target, &destination).unwrap();
         fs::write(&temporary, b"replacement").unwrap();
@@ -5145,7 +5145,7 @@ mod tests {
                 finished: watch::channel(false).1,
                 attached: false,
                 pending_output: Vec::new(),
-                output_decoder: mobarust_core::Utf8OutputDecoder::default(),
+                output_decoder: mcflyconnect_core::Utf8OutputDecoder::default(),
                 connection: std::sync::Weak::new(),
             },
         );
@@ -5155,7 +5155,7 @@ mod tests {
     #[tokio::test]
     async fn remote_text_open_preserves_explicit_encoding_and_path_validation() {
         use super::SshCommand;
-        use mobarust_ssh::RemoteTextEncoding;
+        use mcflyconnect_ssh::RemoteTextEncoding;
 
         let manager = SshManager::default();
         let mut commands = queue_test_session(&manager, "editor");
@@ -5205,8 +5205,8 @@ mod tests {
         (context, receiver)
     }
 
-    fn authentication_test_challenge() -> mobarust_ssh::KeyboardInteractiveChallenge {
-        mobarust_ssh::KeyboardInteractiveChallenge {
+    fn authentication_test_challenge() -> mcflyconnect_ssh::KeyboardInteractiveChallenge {
+        mcflyconnect_ssh::KeyboardInteractiveChallenge {
             name: "Fixture".into(),
             instructions: String::new(),
             prompts: vec!["Password".into(), "OTP".into()],
@@ -5233,7 +5233,7 @@ mod tests {
                 .answer_authentication(
                     id,
                     Some(vec![
-                        "s".repeat(mobarust_ssh::MAX_KEYBOARD_INTERACTIVE_RESPONSE_BYTES + 1),
+                        "s".repeat(mcflyconnect_ssh::MAX_KEYBOARD_INTERACTIVE_RESPONSE_BYTES + 1),
                         "otp".into()
                     ])
                 )
@@ -5246,7 +5246,7 @@ mod tests {
         assert_eq!(
             answers
                 .iter()
-                .map(mobarust_ssh::Secret::len)
+                .map(mcflyconnect_ssh::Secret::len)
                 .collect::<Vec<_>>(),
             vec![8, 3]
         );
@@ -5299,7 +5299,7 @@ mod tests {
             let (overflow, mut events) = authentication_test_context(&manager);
             assert!(matches!(
                 overflow.ask(authentication_test_challenge()).await,
-                Err(mobarust_ssh::SshError::AuthenticationCancelled)
+                Err(mcflyconnect_ssh::SshError::AuthenticationCancelled)
             ));
             assert!(
                 matches!(
@@ -5379,7 +5379,7 @@ mod tests {
                 manager.answer_authentication(id, None).unwrap();
                 assert!(matches!(
                     attempt.await.unwrap(),
-                    Err(mobarust_ssh::SshError::AuthenticationCancelled)
+                    Err(mcflyconnect_ssh::SshError::AuthenticationCancelled)
                 ));
                 assert!(*close.borrow(), "Cancel prevents further reconnect prompts");
             } else {
@@ -5396,7 +5396,7 @@ mod tests {
                     manager.shutdown().await;
                     assert!(matches!(
                         attempt.await.unwrap(),
-                        Err(mobarust_ssh::SshError::AuthenticationCancelled)
+                        Err(mcflyconnect_ssh::SshError::AuthenticationCancelled)
                     ));
                 }
             }
@@ -5427,7 +5427,7 @@ mod tests {
     #[tokio::test]
     async fn full_command_queue_refuses_actions_without_waiting_or_registering_controls() {
         use super::{COMMAND_CAPACITY, SshCommand, SshRemoteForwardRequest};
-        use mobarust_ssh::RemoteTextEncoding;
+        use mcflyconnect_ssh::RemoteTextEncoding;
         use std::future::{Future, poll_fn};
         use std::task::Poll;
 
@@ -5687,8 +5687,8 @@ mod tests {
             SESSION_OPERATION_BUSY, SESSION_OPERATION_LIMIT, SshCommand, SshFileOperation,
             TransferControl, TransferDirection, TransferJob,
         };
-        use mobarust_core::TransferState;
-        use mobarust_ssh::RemoteTextEncoding;
+        use mcflyconnect_core::TransferState;
+        use mcflyconnect_ssh::RemoteTextEncoding;
 
         async fn busy<T>(response: oneshot::Receiver<Result<T, String>>) {
             let result = tokio::time::timeout(Duration::from_secs(1), response)
@@ -5880,7 +5880,7 @@ mod tests {
             SshCommand, TransferControl, TransferDirection, TransferJob, TunnelControl,
             TunnelState, bind_tunnel_listener,
         };
-        use mobarust_core::TransferState;
+        use mcflyconnect_core::TransferState;
         use std::sync::Arc;
 
         let manager = SshManager::default();
@@ -5991,7 +5991,7 @@ mod tests {
                 .try_send(SshCommand::SaveTextFileAs {
                     path: "never-saved".into(),
                     content: "never-sent-content".into(),
-                    encoding: mobarust_ssh::RemoteTextEncoding::Utf8,
+                    encoding: mcflyconnect_ssh::RemoteTextEncoding::Utf8,
                     overwrite: true,
                     reply,
                 })
@@ -6078,7 +6078,7 @@ mod tests {
     #[tokio::test]
     async fn app_shutdown_signals_all_sessions_and_waits_for_each_cleanup() {
         use super::{SessionState, TransferControl};
-        use mobarust_core::Utf8OutputDecoder;
+        use mcflyconnect_core::Utf8OutputDecoder;
         use std::future::{Future, poll_fn};
         use std::task::Poll;
         use tokio::sync::mpsc;
@@ -6243,7 +6243,7 @@ mod tests {
             }
             assert!(matches!(
                 collect_local_files(directory.path(), "/fixture", &mut cancel).await,
-                Err(mobarust_ssh::SshError::Cancelled)
+                Err(mcflyconnect_ssh::SshError::Cancelled)
             ));
         }
     }
@@ -6254,7 +6254,7 @@ mod tests {
             for send_cancel in [false, true] {
                 let directory = tempdir().unwrap();
                 let destination = directory.path().join("download.txt");
-                let temporary = directory.path().join(".download.txt.mobarust.part");
+                let temporary = directory.path().join(".download.txt.mcflyconnect.part");
                 if overwrite {
                     fs::write(&destination, b"original").unwrap();
                 }
@@ -6267,7 +6267,7 @@ mod tests {
                 }
                 assert!(matches!(
                     commit_local_file(&temporary, &destination, overwrite, &mut cancel),
-                    Err(mobarust_ssh::SshError::Cancelled)
+                    Err(mcflyconnect_ssh::SshError::Cancelled)
                 ));
                 if overwrite {
                     assert_eq!(fs::read(&destination).unwrap(), b"original");
@@ -6351,7 +6351,7 @@ mod tests {
 
     #[tokio::test]
     async fn reconnect_policy_stops_after_uncertain_startup_delivery() {
-        use mobarust_ssh::SshError;
+        use mcflyconnect_ssh::SshError;
         for kind in ["timeout", "closed", "overflow", "transport"] {
             for failure_at in [1, 2] {
                 let (_close_sender, mut close) = watch::channel(false);

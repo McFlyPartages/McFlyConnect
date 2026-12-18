@@ -65,8 +65,8 @@ No system SSH service, Remote Login, router or firewall change was made.
 ## Runnable regressions and validation
 
 ```sh
-cargo test --locked -p mobarust session_transfer_drain
-cargo test --locked -p mobarust recursive_empty_upload_scan
+cargo test --locked -p mcflyconnect session_transfer_drain
+cargo test --locked -p mcflyconnect recursive_empty_upload_scan
 cargo xtask check
 ```
 
@@ -113,7 +113,7 @@ obtained its sender earlier from inserting a job after the cancellation sweep.
 An already-closed session checks its close flag before another shell-loop turn.
 
 ```sh
-cargo test --locked -p mobarust app_shutdown
+cargo test --locked -p mcflyconnect app_shutdown
 ```
 
 The deterministic manager regression holds two synthetic session workers pending,
@@ -198,8 +198,8 @@ after reconnect. This change adds no whole-directory transaction or force-kill
 cleanup guarantee.
 
 ```sh
-cargo test --locked -p mobarust finite_session_operations_settle_before_transport_cleanup
-cargo test --locked -p mobarust session_transfer_drain
+cargo test --locked -p mcflyconnect finite_session_operations_settle_before_transport_cleanup
+cargo test --locked -p mcflyconnect session_transfer_drain
 cargo xtask check
 ```
 
@@ -242,8 +242,8 @@ operations retain their deadlines and cooperative session drain. Queue
 retirement still reports cancellation with its original reason.
 
 ```sh
-cargo test --locked -p mobarust saturated_session_rejects_work_settles_replies_and_keeps_input_available
-cargo test --locked -p mobarust finite_session_operations_settle_before_transport_cleanup
+cargo test --locked -p mcflyconnect saturated_session_rejects_work_settles_replies_and_keeps_input_available
+cargo test --locked -p mcflyconnect finite_session_operations_settle_before_transport_cleanup
 cargo xtask check
 ```
 
@@ -290,9 +290,9 @@ The 32-worker session cap and three-transfer global execution limit are
 unchanged. There is no automatic replay of refused file mutations or saves.
 
 ```sh
-cargo test --locked -p mobarust full_command_queue_refuses_actions_without_waiting_or_registering_controls
-cargo test --locked -p mobarust retired_queue_settles_old_permits_and_does_not_replay_input
-cargo test --locked -p mobarust finite_session_operations_settle_before_transport_cleanup
+cargo test --locked -p mcflyconnect full_command_queue_refuses_actions_without_waiting_or_registering_controls
+cargo test --locked -p mcflyconnect retired_queue_settles_old_permits_and_does_not_replay_input
+cargo test --locked -p mcflyconnect finite_session_operations_settle_before_transport_cleanup
 cargo xtask check
 ```
 

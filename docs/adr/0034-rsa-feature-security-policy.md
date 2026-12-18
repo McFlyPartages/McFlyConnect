@@ -23,7 +23,7 @@ The main workspace uses `russh` with default features disabled and enables only
 `aws-lc-rs` and `flate2`, so the `rsa` crate is not in the dependency tree.
 
 Dropping RSA entirely turned out to be too much: cloud providers still hand out
-RSA `.pem` files and many PuTTY users have RSA keys. `mobarust-ssh` therefore
+RSA `.pem` files and many PuTTY users have RSA keys. `mcflyconnect-ssh` therefore
 signs with RSA user keys through AWS-LC (already linked for SSH), whose private
 key operations are constant time. Only `rsa-sha2-256` and `rsa-sha2-512` are
 used, never SHA-1. Agent RSA keys request the same hashes.

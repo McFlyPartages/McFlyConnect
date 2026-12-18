@@ -2,7 +2,7 @@
 
 - Machine: Apple M2, 8 logical threads, 16 GiB RAM; macOS 26.6 (25G72), aarch64.
 - Compiler: `rustc 1.95.0 (59807616e 2026-04-14)`.
-- Probe: `crates/mobarust-remote-desktop/examples/framebuffer-ipc.rs`, five
+- Probe: `crates/mcflyconnect-remote-desktop/examples/framebuffer-ipc.rs`, five
   samples, fixed repeating RGBA `[35, 103, 171, 255]`, no network or GUI.
 - Baseline: `b5ec90d`, wire version 1, with the same probe added locally.
 - Candidate: wire version 2 in the commit containing this receipt; contract
@@ -11,8 +11,8 @@
 - Commands, from the repository root:
 
 ```text
-cargo run -p mobarust-remote-desktop --example framebuffer-ipc
-cargo run -p mobarust-remote-desktop --example framebuffer-ipc --release
+cargo run -p mcflyconnect-remote-desktop --example framebuffer-ipc
+cargo run -p mcflyconnect-remote-desktop --example framebuffer-ipc --release
 ```
 
 The probe times encoding and decoding separately and checks exact round trips

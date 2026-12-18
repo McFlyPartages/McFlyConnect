@@ -6,7 +6,7 @@ Accepted for the SSH foundation; the UI adapter and jump-host layer remain follo
 
 ## Decision
 
-Use the actively maintained `russh` transport and `russh-sftp` subsystem from a dedicated `mobarust-ssh` crate. Rust owns TCP connection setup, host-key verification, authentication, PTY channel setup, SFTP I/O, lifecycle state, and timeout handling.
+Use the actively maintained `russh` transport and `russh-sftp` subsystem from a dedicated `mcflyconnect-ssh` crate. Rust owns TCP connection setup, host-key verification, authentication, PTY channel setup, SFTP I/O, lifecycle state, and timeout handling.
 
 SSH session environment is an explicit, bounded list of `NAME=value` entries.
 The native layer validates names, rejects control characters and duplicates,
@@ -44,4 +44,4 @@ The opt-in X11 bridge applies the same boundary to local-display I/O. It accepts
 
 ## Evidence
 
-`crates/mobarust-ssh/tests/local_sshd.rs` starts a temporary OpenSSH server, proves an unknown host key is rejected, authenticates using a generated Ed25519 key, opens an interactive PTY, and streams an SFTP upload/download without using a whole-file buffer.
+`crates/mcflyconnect-ssh/tests/local_sshd.rs` starts a temporary OpenSSH server, proves an unknown host key is rejected, authenticates using a generated Ed25519 key, opens an interactive PTY, and streams an SFTP upload/download without using a whole-file buffer.

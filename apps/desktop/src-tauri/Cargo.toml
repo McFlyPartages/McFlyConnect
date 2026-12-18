@@ -11,14 +11,14 @@ tauri-build = { version = "2.4", features = [] }
 
 [dependencies]
 anyhow.workspace = true
-mobarust-core = { path = "../../../crates/mobarust-core" }
-mobarust-telnet = { path = "../../../crates/mobarust-telnet" }
-mobarust-ssh = { path = "../../../crates/mobarust-ssh" }
-mobarust-serial = { path = "../../../crates/mobarust-serial" }
-mobarust-network = { path = "../../../crates/mobarust-network" }
-mobarust-remote-desktop = { path = "../../../crates/mobarust-remote-desktop" }
-mobarust-store = { path = "../../../crates/mobarust-store" }
-mobarust-vault = { path = "../../../crates/mobarust-vault" }
+mcflyconnect-core = { path = "../../../crates/mcflyconnect-core" }
+mcflyconnect-telnet = { path = "../../../crates/mcflyconnect-telnet" }
+mcflyconnect-ssh = { path = "../../../crates/mcflyconnect-ssh" }
+mcflyconnect-serial = { path = "../../../crates/mcflyconnect-serial" }
+mcflyconnect-network = { path = "../../../crates/mcflyconnect-network" }
+mcflyconnect-remote-desktop = { path = "../../../crates/mcflyconnect-remote-desktop" }
+mcflyconnect-store = { path = "../../../crates/mcflyconnect-store" }
+mcflyconnect-vault = { path = "../../../crates/mcflyconnect-vault" }
 portable-pty = "0.9"
 rfd = "0.15.4"
 serde.workspace = true

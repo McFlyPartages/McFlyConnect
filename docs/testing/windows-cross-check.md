@@ -47,11 +47,11 @@ The documentation-only child commit
 in 719.27 seconds, with the same application source and lockfiles:
 
 ```bash
-cargo build --locked -p mobarust --target x86_64-pc-windows-gnu \
+cargo build --locked -p mcflyconnect --target x86_64-pc-windows-gnu \
   --config profile.dev.debug=0
 ```
 
-The local artifact was `target/x86_64-pc-windows-gnu/debug/mobarust.exe`,
+The local artifact was `target/x86_64-pc-windows-gnu/debug/mcflyconnect.exe`,
 82,025,687 bytes, SHA-256
 `c7c73f7f73471108f27a1c28d5f6e6e036fcf4df5e6fabe2cb21015cd8252b54`.
 `file` and MinGW `objdump -p` identified a PE32+ x86-64 executable with a
@@ -74,14 +74,14 @@ passed with unchanged application code and lockfiles:
 ```bash
 cargo build --locked --manifest-path tools/vnc-helper/Cargo.toml \
   --target x86_64-pc-windows-gnu --target-dir target --config profile.dev.debug=0
-cargo test --locked -p mobarust --no-run --target x86_64-pc-windows-gnu \
+cargo test --locked -p mcflyconnect --no-run --target x86_64-pc-windows-gnu \
   --config profile.dev.debug=0 --config profile.test.debug=0
 ```
 
 | Artifact | Result | Elapsed time | Bytes |
 | --- | --- | --- | --- |
-| `mobarust-vnc-helper.exe` | Exit 0; PE32+ x86-64 | 76.86 seconds | 8,786,351 |
-| `mobarust-09dd85009d4598ca.exe` desktop test harness | Exit 0; PE32+ x86-64 | 34.74 seconds | 75,764,016 |
+| `mcflyconnect-vnc-helper.exe` | Exit 0; PE32+ x86-64 | 76.86 seconds | 8,786,351 |
+| `mcflyconnect-09dd85009d4598ca.exe` desktop test harness | Exit 0; PE32+ x86-64 | 34.74 seconds | 75,764,016 |
 
 The helper SHA-256 was
 `f14bef69e96394e0bfe6f419f13ceac14685c78314bf0dbc63b5b0a4791f83e5`;

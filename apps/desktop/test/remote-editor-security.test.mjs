@@ -96,7 +96,7 @@ assert.equal(remoteEditorSaveNotice("/config.ini"), "Saved /config.ini.");
 const cleanupNotice = remoteEditorSaveNotice("/config.ini", true);
 assert.equal(cleanupNotice.startsWith("Saved /config.ini."), true, "cleanup trouble must not report the acknowledged save as failed");
 assert.equal(cleanupNotice.includes("Backup cleanup could not be confirmed"), true);
-assert.equal(cleanupNotice.includes("Inspect nearby .mobarust-edit-backup files"), true);
+assert.equal(cleanupNotice.includes("Inspect nearby .mcflyconnect-edit-backup files"), true);
 for (const language of ["plain", "shell", "json", "yaml", "ini"]) {
   const rendered = highlightRemoteCode(hostile, language);
   assert.equal(rendered.includes("<img"), false, `${language} must not emit an image element`);

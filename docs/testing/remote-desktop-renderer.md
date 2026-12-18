@@ -20,7 +20,7 @@ it does not eliminate native decoding, IPC transport or canvas copies.
 
 ```sh
 pnpm --dir apps/desktop test:unit
-cargo test -p mobarust --locked pending_framebuffer_keeps_only_latest
+cargo test -p mcflyconnect --locked pending_framebuffer_keeps_only_latest
 cargo xtask check
 ```
 

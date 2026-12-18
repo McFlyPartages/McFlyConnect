@@ -231,7 +231,7 @@ connecting:
 
 ```text
 cargo run --manifest-path tools/rdp-helper/Cargo.toml -- \
-  --mobarust-protocol rdp --host 127.0.0.1 --port 3389 \
+  --mcflyconnect-protocol rdp --host 127.0.0.1 --port 3389 \
   --username fixture-user < /dev/null
 ```
 

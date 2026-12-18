@@ -30,6 +30,6 @@ for (const [name, title, duration] of scenes) {
   console.log(`Rendered ${name}`);
 }
 writeFileSync(`${root}/concat.txt`, ['intro', ...scenes.map(([name]) => name), 'outro'].map(name => `file '${name}.mp4'`).join('\n'));
-run('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', `${root}/concat.txt`, '-c', 'copy', '-movflags', '+faststart', 'site/media/mobarust-desktop-demo.mp4']);
-run('ffmpeg', ['-y', '-v', 'error', '-ss', '18', '-i', 'site/media/mobarust-desktop-demo.mp4', '-frames:v', '1', '-q:v', '2', 'site/media/mobarust-demo-poster.jpg']);
-console.log(run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height,pix_fmt:format=duration,size', '-of', 'json', 'site/media/mobarust-desktop-demo.mp4']));
+run('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', `${root}/concat.txt`, '-c', 'copy', '-movflags', '+faststart', 'site/media/mcflyconnect-desktop-demo.mp4']);
+run('ffmpeg', ['-y', '-v', 'error', '-ss', '18', '-i', 'site/media/mcflyconnect-desktop-demo.mp4', '-frames:v', '1', '-q:v', '2', 'site/media/mcflyconnect-demo-poster.jpg']);
+console.log(run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height,pix_fmt:format=duration,size', '-of', 'json', 'site/media/mcflyconnect-desktop-demo.mp4']));

@@ -25,7 +25,7 @@ pub(crate) const REDACTED: Redacted = Redacted;
 /// installed here.
 pub(crate) fn init() {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("mobarust=warn"));
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("mcflyconnect=warn"));
     let _ = tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_ansi(false)

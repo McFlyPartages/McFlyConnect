@@ -66,7 +66,7 @@ startup environment were disposable; PAM, user RC and user environment files
 were disabled. No personal SSH configuration, keys or agent were used.
 
 ```sh
-cargo test --locked -p mobarust-ssh --test local_sshd native_file_editor_lab -- --ignored --exact --nocapture
+cargo test --locked -p mcflyconnect-ssh --test local_sshd native_file_editor_lab -- --ignored --exact --nocapture
 ```
 
 The harness completed successfully in 478.17 seconds, after the native app

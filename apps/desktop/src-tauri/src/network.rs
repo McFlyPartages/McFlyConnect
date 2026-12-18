@@ -1,4 +1,4 @@
-use mobarust_network::{
+use mcflyconnect_network::{
     NetworkDiagnosticError, PingOptions, PingResult, PortScanOptions, TcpCheckResult,
     TracerouteOptions, TracerouteResult, ping, scan_tcp_with_progress, traceroute,
 };
