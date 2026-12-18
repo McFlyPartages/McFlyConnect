@@ -859,7 +859,21 @@ fn rdp_failure_text(error: &ironrdp_connector::ConnectorError) -> String {
             )
         };
     }
-    rdp_failure_message(error).to_owned()
+    use ironrdp_connector::ConnectorErrorKind;
+    // Non-secret detail to tell apart bad credentials from an account that may
+    // not use Remote Desktop: only the CredSSP error category, never its text.
+    match error.kind() {
+        ConnectorErrorKind::Credssp(inner) => format!(
+            "{} (CredSSP: {:?})",
+            rdp_failure_message(error),
+            inner.error_type
+        ),
+        ConnectorErrorKind::AccessDenied => format!(
+            "{} (access denied by the server)",
+            rdp_failure_message(error)
+        ),
+        _ => rdp_failure_message(error).to_owned(),
+    }
 }
 
 fn rdp_failure_message(error: &ironrdp_connector::ConnectorError) -> &'static str {

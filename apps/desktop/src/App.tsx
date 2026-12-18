@@ -1067,12 +1067,13 @@ function TerminalViewport({ label, theme, workspaceId, instanceKey, remoteSessio
   return <div className="terminal-host" ref={hostRef} role="group" aria-label={`${label} · ${remoteProtocol ? remoteProtocol.toUpperCase() : "local"} terminal`} />;
 }
 
-function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChange, onNativeTerminalId }: {
+function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChange, onNativeTerminalId, onTrustCertificate }: {
   workspaceId: string;
   instanceKey: number;
   request: RemoteDesktopConnectRequest;
   onStatusChange: (workspaceId: string, status: TerminalStatus) => void;
   onNativeTerminalId: (workspaceId: string, terminalId: string | null) => void;
+  onTrustCertificate: (workspaceId: string, fingerprint: string, changed: boolean) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -1084,6 +1085,7 @@ function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChan
   const [remoteClipboard, setRemoteClipboard] = useState<string | null>(null);
   const [clipboardCopied, setClipboardCopied] = useState(false);
   const [connectAttempt, setConnectAttempt] = useState(0);
+  const [fingerprintCopied, setFingerprintCopied] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
   const lastRemotePointerRef = useRef<RemoteDesktopPoint | null>(null);
@@ -1392,7 +1394,25 @@ function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChan
   return <div className="remote-desktop-viewport" ref={hostRef} aria-label={`${request.protocol.toUpperCase()} remote desktop`}>
     <canvas ref={canvasRef} className="remote-desktop-canvas" tabIndex={0} onKeyDown={(event) => sendKey(event, true)} onKeyUp={(event) => sendKey(event, false)} onPointerDown={capturePointer} onPointerUp={releasePointer} onPointerCancel={releasePointer} onPointerMove={(event) => event.buttons > 0 && sendPointer(event, true)} onWheel={sendWheel} onPaste={paste} onContextMenu={(event) => event.preventDefault()} />
     {remoteClipboard !== null && <div className="remote-desktop-clipboard" role="status" aria-live="polite"><div><strong>Remote clipboard received</strong><small>Review it before copying to this computer.</small></div><button type="button" className="outline-button" onClick={() => void copyRemoteClipboard()}><Copy size={13} />{clipboardCopied ? "Copied" : "Copy text"}</button><button type="button" className="outline-button" onClick={dismissRemoteClipboard}>Dismiss</button></div>}
-    {error && <div className="remote-desktop-reconnect" role="alert"><div><strong>Remote desktop unavailable</strong><small>{error}</small></div><button type="button" className="outline-button" onClick={() => setConnectAttempt((attempt) => attempt + 1)}><RefreshCw size={13} />Reconnect</button></div>}
+    {error && (() => {
+      // The RDP helper reports the refused server certificate as an uppercase,
+      // colon-separated SHA-256 fingerprint (64 hex digits).
+      const certificateFingerprint = request.protocol === "rdp" ? error.match(/((?:[0-9A-F]{2}:){31}[0-9A-F]{2})/)?.[1] : undefined;
+      const certificateChanged = error.includes("certificate changed");
+      return <div className="remote-desktop-reconnect" role="alert">
+        <div><strong>Remote desktop unavailable</strong><small>{error}</small></div>
+        {certificateFingerprint && <>
+          <button type="button" className="outline-button" onClick={() => {
+            void navigator.clipboard.writeText(certificateFingerprint).then(() => {
+              setFingerprintCopied(true);
+              window.setTimeout(() => setFingerprintCopied(false), 2000);
+            });
+          }}><Copy size={13} />{fingerprintCopied ? "Copied" : "Copy fingerprint"}</button>
+          <button type="button" className="outline-button" onClick={() => onTrustCertificate(workspaceId, certificateFingerprint, certificateChanged)}><ShieldCheck size={13} />{certificateChanged ? "Trust the new certificate" : "Trust and connect"}</button>
+        </>}
+        <button type="button" className="outline-button" onClick={() => setConnectAttempt((attempt) => attempt + 1)}><RefreshCw size={13} />Reconnect</button>
+      </div>;
+    })()}
     {fullscreenError && <div className="remote-desktop-notice" role="status" aria-live="polite">{fullscreenError}</div>}
     <button type="button" className="remote-desktop-fullscreen" aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"} title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"} onClick={() => void toggleFullscreen()}>{isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button>
     <div className="remote-desktop-overlay"><span className="eyebrow">{request.protocol.toUpperCase()} / NATIVE HELPER</span><strong>{dimensions.width} × {dimensions.height}</strong><small>Click the canvas to focus · input stays inside the native protocol boundary</small>{capabilities && <small>{capabilities.clipboard ? "Clipboard available" : "Clipboard unavailable"} · {capabilities.serverResize ? "server resize" : "local scaling"}{capabilities.gateway ? " · Gateway" : ""} · {remoteDesktopTransportLabel(capabilities)}</small>}{request.protocol === "vnc" && <small>Server resolution is unchanged · viewport scaling is local</small>}</div>
@@ -2882,6 +2902,32 @@ function App() {
       }
     }
   }, [recordAudit, refreshSavedSessions, showTerminalTab]);
+
+  const trustRemoteDesktopCertificate = useCallback(async (workspaceId: string, fingerprint: string, changed: boolean) => {
+    const tab = terminalTabs.find((terminal) => terminal.id === workspaceId);
+    const request = tab?.remoteDesktopRequest;
+    if (!tab || !request) return;
+    const question = changed
+      ? `The certificate of ${request.host} is DIFFERENT from the one you pinned.\n\nThis can be a reinstalled server, or someone intercepting the connection. Trust the new certificate?\n\nSHA-256: ${fingerprint}`
+      : `Trust the certificate presented by ${request.host}?\n\nOnly accept it if you expect this server: MobaRust will then accept exactly this certificate and refuse any other.\n\nSHA-256: ${fingerprint}`;
+    if (!await confirmAction(question)) return;
+    // Updating the tab's request re-runs the connection with the pinned certificate.
+    setTerminalTabs((current) => current.map((terminal) => terminal.id === workspaceId && terminal.remoteDesktopRequest
+      ? { ...terminal, remoteDesktopRequest: { ...terminal.remoteDesktopRequest, pinnedCertSha256: fingerprint } }
+      : terminal));
+    const profile = tab.profileId ? savedSessions.find((session) => session.id === tab.profileId) : undefined;
+    if (!profile || !IS_TAURI) {
+      setSessionNotice("Certificate trusted for this connection only (the session is not saved).");
+      return;
+    }
+    try {
+      await invoke<SavedSession>("session_save", { session: { ...profile, pinned_fingerprint: fingerprint }, original: profile });
+      refreshSavedSessions();
+      setSessionNotice(`Certificate pinned for ${profile.name}.`);
+    } catch (error) {
+      setConnectionError(`Connecting, but the certificate could not be saved: ${String(error)}`);
+    }
+  }, [refreshSavedSessions, savedSessions, terminalTabs]);
 
   const importOpenSshConfig = useCallback(async () => {
     if (!IS_TAURI) return;
@@ -4668,7 +4714,7 @@ function App() {
 
   const renderTerminalPane = useCallback((terminal: WorkspaceTerminal) => {
     const isDesktop = (terminal.remoteProtocol === "rdp" || terminal.remoteProtocol === "vnc") && terminal.remoteDesktopRequest;
-    return isDesktop ? <RemoteDesktopViewport workspaceId={terminal.id} instanceKey={terminal.instanceKey} request={terminal.remoteDesktopRequest!} onStatusChange={handleTerminalStatus} onNativeTerminalId={handleNativeTerminalId} /> : <TerminalViewport label={terminal.label} theme={terminalTheme} fontFamily={terminalFont} workspaceId={terminal.id} instanceKey={terminal.instanceKey} remoteSessionId={terminal.remoteSessionId} remoteProtocol={terminal.remoteProtocol} localTarget={terminal.localTarget} fontSize={settings.appearance.fontSize} scrollbackLines={settings.terminal.scrollbackLines} cursorBlink={settings.terminal.cursorBlink} copyOnSelect={settings.terminal.copyOnSelect} confirmMultilinePaste={settings.general.confirmMultilinePaste} rightClickPaste={terminalAppearance.rightClickPaste} onStatusChange={handleTerminalStatus} onNativeTerminalId={handleNativeTerminalId} onInput={handleTerminalInput} onTerminalPaste={handleTerminalPaste} onTerminalReady={handleTerminalReady} onTerminalDisposed={handleTerminalDisposed} onSearchResults={handleSearchResults} onTitleChange={handleTerminalTitle} onBell={handleTerminalBell} />;
+    return isDesktop ? <RemoteDesktopViewport workspaceId={terminal.id} instanceKey={terminal.instanceKey} request={terminal.remoteDesktopRequest!} onStatusChange={handleTerminalStatus} onNativeTerminalId={handleNativeTerminalId} onTrustCertificate={(id, fingerprint, changed) => void trustRemoteDesktopCertificate(id, fingerprint, changed)} /> : <TerminalViewport label={terminal.label} theme={terminalTheme} fontFamily={terminalFont} workspaceId={terminal.id} instanceKey={terminal.instanceKey} remoteSessionId={terminal.remoteSessionId} remoteProtocol={terminal.remoteProtocol} localTarget={terminal.localTarget} fontSize={settings.appearance.fontSize} scrollbackLines={settings.terminal.scrollbackLines} cursorBlink={settings.terminal.cursorBlink} copyOnSelect={settings.terminal.copyOnSelect} confirmMultilinePaste={settings.general.confirmMultilinePaste} rightClickPaste={terminalAppearance.rightClickPaste} onStatusChange={handleTerminalStatus} onNativeTerminalId={handleNativeTerminalId} onInput={handleTerminalInput} onTerminalPaste={handleTerminalPaste} onTerminalReady={handleTerminalReady} onTerminalDisposed={handleTerminalDisposed} onSearchResults={handleSearchResults} onTitleChange={handleTerminalTitle} onBell={handleTerminalBell} />;
   }, [terminalTheme, terminalFont, handleTerminalPaste, handleNativeTerminalId, handleSearchResults, handleTerminalBell, handleTerminalDisposed, handleTerminalInput, handleTerminalReady, handleTerminalStatus, handleTerminalTitle, settings.appearance.fontSize, settings.general.confirmMultilinePaste, settings.terminal.copyOnSelect, settings.terminal.cursorBlink, settings.terminal.scrollbackLines, terminalAppearance.rightClickPaste]);
 
   if (closing) return <main className={`app-shell shutdown-state theme-${colorTheme}`}><section role="status" aria-live="polite"><LoaderCircle className="spin" size={24} aria-hidden="true" /><h1>Closing MobaRust</h1><p>Closing local terminals and finishing SSH file cleanup before exiting.</p></section></main>;
