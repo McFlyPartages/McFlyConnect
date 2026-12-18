@@ -219,6 +219,20 @@ struct VaultCredentialRequest {
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct VaultPresenceRequest {
+    credential_ids: Vec<String>,
+}
+
+/// Only whether a secret exists for a reference; never the secret itself.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct VaultPresence {
+    credential_id: String,
+    present: bool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct PortableVaultPassphraseRequest {
     passphrase: Zeroizing<String>,
 }
@@ -1021,6 +1035,32 @@ fn vault_put(vault: State<'_, PlatformVault>, payload: VaultPutRequest) -> Resul
         .put(&credential_id, &secret)
         .map_err(|error| error.to_string())?;
     Ok(credential_id.to_string())
+}
+
+/// Tells which references have a stored secret in the platform vault. The
+/// secret is read inside Rust only to prove it exists, then zeroized: only a
+/// boolean per reference reaches the renderer.
+#[tauri::command]
+fn vault_presence(
+    vault: State<'_, PlatformVault>,
+    payload: VaultPresenceRequest,
+) -> Result<Vec<VaultPresence>, String> {
+    if payload.credential_ids.len() > 500 {
+        return Err("too many credential references".into());
+    }
+    Ok(payload
+        .credential_ids
+        .into_iter()
+        .map(|credential_id| {
+            let present = CredentialId::new(credential_id.clone())
+                .ok()
+                .is_some_and(|id| vault.get(&id).is_ok());
+            VaultPresence {
+                credential_id,
+                present,
+            }
+        })
+        .collect())
 }
 
 /// Delete is idempotent in the native vault and returns only the validated
@@ -2637,6 +2677,7 @@ fn main() {
             audit_clear,
             vault_put,
             vault_delete,
+            vault_presence,
             portable_vault_status,
             portable_vault_create,
             portable_vault_unlock,

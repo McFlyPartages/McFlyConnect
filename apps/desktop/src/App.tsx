@@ -219,6 +219,8 @@ type RemoteDesktopConnectRequest = {
   gatewayUsername?: string;
   gatewayCredentialId?: string;
   credentialId?: string;
+  /** Typed for this connection only; never saved, never sent when saving a profile. */
+  password?: string;
   pinnedCertSha256?: string;
   width: number;
   height: number;
@@ -2893,7 +2895,7 @@ function App() {
       const suggestedName = `${request.username ? `${request.username}@` : ""}${request.host}`;
       const name = await promptText(`Save this ${request.protocol.toUpperCase()} session as`, suggestedName);
       if (name?.trim()) {
-        void invoke("session_save_remote_desktop", { payload: { name: name.trim(), request } })
+        void invoke("session_save_remote_desktop", { payload: { name: name.trim(), request: { ...request, password: undefined } } })
           .then(() => {
             refreshSavedSessions();
             setSessionNotice(`Queued ${request.protocol.toUpperCase()} session and saved ${name.trim()}.`);
@@ -3145,9 +3147,15 @@ function App() {
       }
       const protocol = session.protocol.toLowerCase() as DesktopProtocol;
       const credentialId = session.auth.kind === "password" ? session.auth.credentialRef : undefined;
-      if (protocol === "rdp" && (!session.username?.trim() || !credentialId?.trim())) {
-        setConnectionError("Edit this RDP profile to set its username and select a vault credential, then reconnect.");
+      if (protocol === "rdp" && !session.username?.trim()) {
+        setConnectionError("Edit this RDP profile to set its username, then reconnect.");
         return;
+      }
+      let typedPassword: string | undefined;
+      if (protocol === "rdp" && !credentialId?.trim()) {
+        const typed = await promptText(`Password for ${session.username}@${session.hostname} (used for this connection only, not saved)`, "", { secret: true });
+        if (!typed) return;
+        typedPassword = typed;
       }
       return connectRemoteDesktop({
         protocol,
@@ -3159,6 +3167,7 @@ function App() {
         gatewayUsername: profile.gateway?.username ?? undefined,
         gatewayCredentialId: profile.gateway?.credential_ref ?? undefined,
         credentialId,
+        password: typedPassword,
         pinnedCertSha256: protocol === "rdp" ? session.pinned_fingerprint ?? undefined : undefined,
         width: profile.width,
         height: profile.height,
@@ -4970,7 +4979,7 @@ function App() {
       {editingSession && <SessionEditor session={editingSession} savedAccent={sessionAccents.get(editingSession.id) ?? "default"} savedRunWithoutAsking={startupPreapproved(editingSession.id, editingSession.startup_command)} onClose={() => setEditingSession(null)} onSave={saveEditedSession} onDuplicate={duplicateSavedSession} />}
       {batchEditorOpen && <SessionBatchEditor sessions={savedSessions} onClose={closeBatchEditor} onSave={applyBatchSessionEdit} />}
       {settingsOpen && <SettingsModal settings={settings} terminalAppearance={terminalAppearance} error={settingsError} portableVaultStatus={portableVaultStatus} onClose={() => setSettingsOpen(false)} onSave={saveSettings} onReset={resetSettings} onExport={exportSettings} onImport={importSettings} onExportDiagnostics={exportDiagnostics} onPortableCreate={createPortableVault} onPortableUnlock={unlockPortableVault} onPortableLock={lockPortableVault} />}
-      {credentialsOpen && <CredentialVaultModal portableVaultStatus={portableVaultStatus} onClose={() => setCredentialsOpen(false)} onSave={saveCredential} onDelete={deleteCredential} onPortableSave={savePortableCredential} onPortableDelete={deletePortableCredential} />}
+      {credentialsOpen && <CredentialVaultModal sessions={savedSessions} portableVaultStatus={portableVaultStatus} onClose={() => setCredentialsOpen(false)} onSave={saveCredential} onDelete={deleteCredential} onPortableSave={savePortableCredential} onPortableDelete={deletePortableCredential} />}
       {editingRemoteFile && <RemoteEditorModal key={`${editingRemoteFile.sessionId}:${editingRemoteFile.document.path}:${editingRemoteFile.document.revision}`} document={editingRemoteFile.document} quitBlocked={remoteEditorQuitBlocked} onClose={closeRemoteEditor} onReload={reloadRemoteTextFile} onSave={saveRemoteTextFile} onSaveAs={saveRemoteTextFileAs} />}
       {snippetsOpen && <SnippetsModal snippets={snippets} onClose={() => setSnippetsOpen(false)} onSave={saveSnippet} onDelete={deleteSnippet} onCopy={copySnippet} />}
       {macrosOpen && <MacrosModal key={recordedMacroDraft?.id ?? "macros"} initialDraft={recordedMacroDraft ?? undefined} macros={macros} terminals={terminalTabs} savedSessions={savedSessions} onClose={() => { setMacrosOpen(false); setRecordedMacroDraft(null); }} onSave={saveMacro} onDelete={deleteMacro} onRun={runMacro} />}
@@ -5930,12 +5939,59 @@ function WslTerminalDialog({ onClose, onSelect }: { onClose: () => void; onSelec
   </Modal>;
 }
 
-function CredentialVaultModal({ portableVaultStatus, onClose, onSave, onDelete, onPortableSave, onPortableDelete }: { portableVaultStatus: PortableVaultStatus | null; onClose: () => void; onSave: (credentialId: string, secret: string) => Promise<void>; onDelete: (credentialId: string) => Promise<void>; onPortableSave: (credentialId: string, secret: string) => Promise<void>; onPortableDelete: (credentialId: string) => Promise<void> }) {
+function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, onDelete, onPortableSave, onPortableDelete }: { sessions: SavedSession[]; portableVaultStatus: PortableVaultStatus | null; onClose: () => void; onSave: (credentialId: string, secret: string) => Promise<void>; onDelete: (credentialId: string) => Promise<void>; onPortableSave: (credentialId: string, secret: string) => Promise<void>; onPortableDelete: (credentialId: string) => Promise<void> }) {
   const [credentialId, setCredentialId] = useState("");
   const [secret, setSecret] = useState("");
+  const [showSecret, setShowSecret] = useState(false);
   const [backend, setBackend] = useState<VaultBackend>("platform");
   const [busy, setBusy] = useState(false);
   const portableReady = portableVaultStatus?.enabled && portableVaultStatus.unlocked;
+  const secretRef = useRef<HTMLInputElement>(null);
+  const [presence, setPresence] = useState<Record<string, boolean>>({});
+  const [portableIds, setPortableIds] = useState<string[]>([]);
+
+  // References known from the saved sessions (names only, never values).
+  const usedBy = useMemo(() => {
+    const found = new Map<string, string[]>();
+    const add = (reference: string | null | undefined, name: string) => {
+      const id = reference?.trim();
+      if (id) found.set(id, [...(found.get(id) ?? []), name]);
+    };
+    for (const session of sessions) {
+      const auth = session.auth;
+      if (auth.kind === "password" || auth.kind === "keyboardInteractive" || auth.kind === "privateKey") add(auth.credentialRef, session.name);
+      add(session.remote_desktop_profile?.gateway?.credential_ref, session.name);
+    }
+    return found;
+  }, [sessions]);
+
+  const refreshPresence = useCallback(async () => {
+    if (!IS_TAURI) return;
+    const ids = [...usedBy.keys()];
+    try {
+      const result = ids.length > 0 ? await invoke<Array<{ credentialId: string; present: boolean }>>("vault_presence", { payload: { credentialIds: ids } }) : [];
+      setPresence(Object.fromEntries(result.map((entry) => [entry.credentialId, entry.present])));
+    } catch {
+      setPresence({});
+    }
+    try {
+      setPortableIds(portableReady ? await invoke<string[]>("portable_vault_list") : []);
+    } catch {
+      setPortableIds([]);
+    }
+  }, [usedBy, portableReady]);
+  useEffect(() => { void refreshPresence(); }, [refreshPresence]);
+
+  const entries = useMemo(() => [...new Set([...usedBy.keys(), ...portableIds])].sort().map((id) => {
+    const inPlatform = presence[id] === true;
+    const inPortable = portableIds.includes(id);
+    return {
+      id,
+      users: usedBy.get(id) ?? [],
+      stored: inPlatform ? "Stored · platform" : inPortable ? "Stored · portable" : null,
+      backend: (inPortable && !inPlatform ? "portable" : "platform") as VaultBackend,
+    };
+  }), [usedBy, portableIds, presence]);
 
   const close = () => {
     setSecret("");
@@ -5945,6 +6001,8 @@ function CredentialVaultModal({ portableVaultStatus, onClose, onSave, onDelete, 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!credentialId.trim() || !secret) return;
+    const existing = entries.find((entry) => entry.id === credentialId.trim() && entry.stored);
+    if (existing && !await confirmAction(`Replace the stored secret for “${existing.id}”? The current value is overwritten and cannot be recovered.`)) return;
     setBusy(true);
     try {
       if (backend === "portable") await onPortableSave(credentialId, secret);
@@ -5952,6 +6010,7 @@ function CredentialVaultModal({ portableVaultStatus, onClose, onSave, onDelete, 
     } finally {
       setSecret("");
       setBusy(false);
+      void refreshPresence();
     }
   };
 
@@ -5965,18 +6024,28 @@ function CredentialVaultModal({ portableVaultStatus, onClose, onSave, onDelete, 
     } finally {
       setSecret("");
       setBusy(false);
+      void refreshPresence();
     }
   };
 
   return <Modal label="Credential vault" onClose={close}><form className="credential-modal" onSubmit={save}>
-    <div className="session-editor-heading"><div><span className="eyebrow">NATIVE SECURITY</span><h2>Credential vault</h2><p>Save an opaque reference. Stored secrets remain in native storage and are never listed or returned to React.</p></div><button type="button" className="icon-button" aria-label="Close credential vault" onClick={close}><X size={17} /></button></div>
+    <div className="session-editor-heading"><div><span className="eyebrow">NATIVE SECURITY</span><h2>Credential vault</h2><p>Pick a reference to replace its secret, or save a new one. Secrets are write-only: stored values are never shown or returned to React.</p></div><button type="button" className="icon-button" aria-label="Close credential vault" onClick={close}><X size={17} /></button></div>
+    <div className="credential-list" role="list" aria-label="Registered credential references">
+      {entries.length === 0
+        ? <p className="credential-list-empty">No reference is used by a saved session yet. Type one below to create it.</p>
+        : entries.map((entry) => <div key={entry.id} className={`credential-row${credentialId.trim() === entry.id ? " selected" : ""}`} role="listitem">
+          <div><strong>{entry.id}</strong><small>{entry.users.length > 0 ? `Used by ${entry.users.join(", ")}` : "Not used by any saved session"}</small></div>
+          <span className={`credential-status ${entry.stored ? "ok" : "missing"}`}>{entry.stored ?? "No stored secret"}</span>
+          <button type="button" className="outline-button" onClick={() => { setCredentialId(entry.id); setBackend(entry.backend); setSecret(""); window.setTimeout(() => secretRef.current?.focus(), 0); }}>{entry.stored ? "Replace…" : "Set…"}</button>
+        </div>)}
+    </div>
     <div className="credential-modal-body">
       <label>Credential reference<input required data-initial-focus value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder="prod-bastion-password" autoComplete="off" /><small>Letters, numbers, dots, dashes, and underscores only.</small></label>
-      <label>Secret<input required type="password" value={secret} onChange={(event) => setSecret(event.target.value)} placeholder="Enter only for this explicit save" autoComplete="new-password" /><small>The field is cleared after the native operation. It is not persisted in app state.</small></label>
+      <label>Secret<input ref={secretRef} required type={showSecret ? "text" : "password"} value={secret} onChange={(event) => setSecret(event.target.value)} placeholder="Enter only for this explicit save" autoComplete="new-password" /><button type="button" className="outline-button" onClick={() => setShowSecret((visible) => !visible)}>{showSecret ? "Hide while typing" : "Show while typing"}</button><small>The field is cleared after the native operation. It is not persisted in app state.</small></label>
       <label>Storage backend<select value={backend} onChange={(event) => setBackend(event.target.value as VaultBackend)}><option value="platform">Platform secure store</option><option value="portable" disabled={!portableReady}>Encrypted portable vault{portableReady ? "" : " (unlock in Settings)"}</option></select></label>
     </div>
     <div className="credential-modal-note"><KeyRound size={14} /><span>{backend === "portable" ? "Encrypted portable storage uses the explicit unlock passphrase and is kept separate from the platform keyring." : "Uses macOS Keychain, Windows Credential Manager, or Linux Secret Service through Rust."} No vault operation runs until you confirm.</span></div>
-    <div className="session-editor-footer"><button type="button" className="outline-button danger-button" onClick={() => void remove()} disabled={busy || !credentialId.trim() || (backend === "portable" && !portableReady)}><Trash2 size={14} /> Delete reference</button><div><button type="button" className="outline-button" onClick={close} disabled={busy}>Cancel</button><button type="submit" className="primary-button" disabled={busy || !credentialId.trim() || !secret || (backend === "portable" && !portableReady)}>{busy ? "Saving…" : "Save secret"}</button></div></div>
+    <div className="session-editor-footer"><button type="button" className="outline-button danger-button" onClick={() => void remove()} disabled={busy || !credentialId.trim() || (backend === "portable" && !portableReady)}><Trash2 size={14} /> Delete reference</button><div><button type="button" className="outline-button" onClick={close} disabled={busy}>Cancel</button><button type="submit" className="primary-button" disabled={busy || !credentialId.trim() || !secret || (backend === "portable" && !portableReady)}>{busy ? "Saving…" : entries.some((entry) => entry.id === credentialId.trim() && entry.stored) ? "Replace secret" : "Save secret"}</button></div></div>
   </form></Modal>;
 }
 
@@ -6207,6 +6276,27 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
   const supportsStartup = isSsh || isLocal;
   const [desktopDomain, setDesktopDomain] = useState(session.remote_desktop_profile?.domain ?? "");
   const [rdpPinnedCert, setRdpPinnedCert] = useState(session.protocol === "RDP" ? session.pinned_fingerprint ?? "" : "");
+  const [secretNotice, setSecretNotice] = useState("");
+  const replaceVaultSecret = async () => {
+    const reference = credentialRef.trim();
+    if (!reference || !IS_TAURI) return;
+    const typed = await promptText(`New secret for “${reference}” (platform vault; replaces the stored one)`, "", { secret: true });
+    if (!typed) return;
+    const again = await promptText("Type it again to confirm", "", { secret: true });
+    if (again !== typed) {
+      setSecretNotice("");
+      setAuthError("The two entries differ: the secret was not changed.");
+      return;
+    }
+    try {
+      await invoke("vault_put", { payload: { credentialId: reference, secret: typed } });
+      setAuthError(null);
+      setSecretNotice(`Secret for “${reference}” replaced in the platform vault.`);
+    } catch (error) {
+      setSecretNotice("");
+      setAuthError(`Could not store the secret: ${String(error)}`);
+    }
+  };
   const [gatewayEndpoint, setGatewayEndpoint] = useState(session.remote_desktop_profile?.gateway?.endpoint ?? "");
   const [gatewayUsername, setGatewayUsername] = useState(session.remote_desktop_profile?.gateway?.username ?? "");
   const [gatewayCredentialRef, setGatewayCredentialRef] = useState(session.remote_desktop_profile?.gateway?.credential_ref ?? "");
@@ -6505,6 +6595,8 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
               {authKind === "privateKey" ? "Passphrase credential reference" : authKind === "keyboardInteractive" ? "Response credential reference" : "Credential reference"}
               <input value={credentialRef} onChange={(event) => setCredentialRef(event.target.value)} placeholder="ops-password" />
               <small>Opaque identifier only; the secret is retrieved inside Rust when connecting.</small>
+              {credentialRef.trim() && IS_TAURI && <button type="button" className="outline-button" onClick={() => void replaceVaultSecret()}><KeyRound size={13} /> Set or replace this secret…</button>}
+              {secretNotice && <small role="status">{secretNotice}</small>}
             </label>}
           </div>
           {authError && <div className="connect-error-inline" role="alert">{authError}</div>}
@@ -6674,6 +6766,7 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
   const [credentialId, setCredentialId] = useState("");
   const [domain, setDomain] = useState("");
   const [gatewayEndpoint, setGatewayEndpoint] = useState("");
+  const [desktopPassword, setDesktopPassword] = useState("");
   const [gatewayUsername, setGatewayUsername] = useState("");
   const [gatewayCredentialId, setGatewayCredentialId] = useState("");
   const [desktopWidth, setDesktopWidth] = useState("1280");
@@ -6798,6 +6891,7 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
         gatewayUsername: protocol === "rdp" ? gatewayUsername.trim() || undefined : undefined,
         gatewayCredentialId: protocol === "rdp" ? gatewayCredentialId.trim() || undefined : undefined,
         credentialId: credentialId.trim() || undefined,
+        password: protocol === "rdp" ? desktopPassword || undefined : undefined,
         pinnedCertSha256: protocol === "rdp" ? pinnedFingerprint.trim() || undefined : undefined,
         width: Number(desktopWidth),
         height: Number(desktopHeight),
@@ -7097,10 +7191,15 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
                       </label>
                     </>}
                     <label className="quick-connect-wide">
-                      Credential reference <span className="optional">{protocol === "vnc" ? "optional for no-auth" : "required"}</span>
-                      <input required={protocol === "rdp"} value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder={protocol === "rdp" ? "windows-admin-password" : "vnc-password"} />
+                      Credential reference <span className="optional">{protocol === "vnc" ? "optional for no-auth" : "vault reference, or type a password below"}</span>
+                      <input required={protocol === "rdp" && !desktopPassword} value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder={protocol === "rdp" ? "windows-admin-password" : "vnc-password"} />
                       <small>Only an opaque vault reference crosses IPC. The secret is handed to the isolated native helper.</small>
                     </label>
+                    {protocol === "rdp" && <label className="quick-connect-wide">
+                      Password <span className="optional">this connection only · not saved</span>
+                      <input type="password" value={desktopPassword} onChange={(event) => setDesktopPassword(event.target.value)} autoComplete="off" placeholder="Used instead of a vault reference" />
+                      <small>Kept in memory only for this connection; saving the session never stores it.</small>
+                    </label>}
                     <label>
                       Width
                       <input required inputMode="numeric" pattern="[0-9]+" value={desktopWidth} onChange={(event) => setDesktopWidth(event.target.value)} />

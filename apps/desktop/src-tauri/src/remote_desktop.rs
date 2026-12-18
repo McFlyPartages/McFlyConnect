@@ -1,8 +1,8 @@
 use mobarust_remote_desktop::{
     DEFAULT_REMOTE_DESKTOP_RECONNECT_ATTEMPTS, DEFAULT_REMOTE_DESKTOP_RECONNECT_ENABLED,
     DesktopProtocol, DisplaySize, HelperCapabilities, HelperCommand, HelperCredential, HelperEvent,
-    HelperLaunchConfig, HelperProtocolError, HelperSupervisor, MAX_CREDENTIAL_REFERENCE_BYTES,
-    MAX_DOMAIN_BYTES, MAX_GATEWAY_ENDPOINT_BYTES, MAX_HOST_BYTES,
+    HelperLaunchConfig, HelperProtocolError, HelperSupervisor, MAX_CREDENTIAL_BYTES,
+    MAX_CREDENTIAL_REFERENCE_BYTES, MAX_DOMAIN_BYTES, MAX_GATEWAY_ENDPOINT_BYTES, MAX_HOST_BYTES,
     MAX_REMOTE_DESKTOP_RECONNECT_ATTEMPTS, MAX_USERNAME_BYTES, ReconnectPolicy,
     VNC_TRANSPORT_INSECURE_TCP, VNC_TRANSPORT_LOOPBACK_ONLY, decode_event_frame,
     encode_command_frame, read_frame, validate_gateway_endpoint, validate_rdp_color_depth,
@@ -26,6 +26,18 @@ const HELPER_GRACE_PERIOD: Duration = Duration::from_secs(2);
 const HELPER_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 const COMMAND_CAPACITY: usize = 32;
 
+/// A password typed for this connection only: it is never stored, never saved
+/// into a profile, wiped from memory on drop and never printed.
+#[derive(Deserialize)]
+#[serde(transparent)]
+pub struct EphemeralPassword(Zeroizing<String>);
+
+impl std::fmt::Debug for EphemeralPassword {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("EphemeralPassword(<redacted>)")
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RemoteDesktopConnectRequest {
@@ -43,6 +55,9 @@ pub struct RemoteDesktopConnectRequest {
     pub gateway_credential_id: Option<String>,
     #[serde(default)]
     pub credential_id: Option<String>,
+    /// Password typed for this connection only (instead of a vault reference).
+    #[serde(default)]
+    pub password: Option<EphemeralPassword>,
     /// RDP only: SHA-256 of the server certificate to trust (hex, colons allowed).
     #[serde(default)]
     pub pinned_cert_sha256: Option<String>,
@@ -213,9 +228,15 @@ impl RemoteDesktopManager {
             .unwrap_or_default()
             .trim()
             .to_owned();
-        let credential = if credential_id.is_empty() {
+        let typed_password = request
+            .password
+            .as_ref()
+            .filter(|password| !password.0.is_empty());
+        let credential = if let Some(password) = typed_password {
+            HelperCredential::from_zeroizing(Zeroizing::new(password.0.as_str().to_owned()))
+        } else if credential_id.is_empty() {
             if request.protocol == DesktopProtocol::Rdp {
-                return Err("RDP requires a saved credential reference".into());
+                return Err("RDP requires a vault credential reference or a typed password".into());
             }
             HelperCredential::new("")
         } else {
@@ -260,7 +281,11 @@ impl RemoteDesktopManager {
             clipboard_enabled: request.clipboard_enabled,
             vnc_quality: request.vnc_quality,
             allow_insecure_vnc: request.allow_insecure_vnc,
-            credential_ref: credential_id,
+            credential_ref: if typed_password.is_some() && credential_id.is_empty() {
+                "typed-password".to_owned()
+            } else {
+                credential_id
+            },
             reconnect_enabled: request.reconnect_enabled,
             reconnect_attempts: request.reconnect_attempts,
         };
@@ -533,6 +558,11 @@ pub(crate) fn validate_request(request: &RemoteDesktopConnectRequest) -> Result<
             MAX_CREDENTIAL_REFERENCE_BYTES,
             "remote desktop credential reference is invalid",
         )?;
+    }
+    if let Some(password) = request.password.as_ref()
+        && password.0.len() > MAX_CREDENTIAL_BYTES
+    {
+        return Err("remote desktop password is too large".into());
     }
     if request.audio_enabled {
         return Err("remote desktop audio redirection is not enabled in this helper".into());
@@ -1627,6 +1657,19 @@ mod tests {
         .unwrap();
     }
 
+    #[test]
+    fn typed_password_is_never_printed_and_is_bounded() {
+        let mut typed = request(DesktopProtocol::Rdp, "operator");
+        typed.password = serde_json::from_str("\"Sup3r-secret-typed\"").unwrap();
+        let printed = format!("{typed:?}");
+        assert!(!printed.contains("Sup3r-secret-typed"), "{printed}");
+        assert!(printed.contains("redacted"));
+        assert!(validate_request(&typed).is_ok());
+
+        typed.password = serde_json::from_str(&format!("\"{}\"", "x".repeat(mobarust_remote_desktop::MAX_CREDENTIAL_BYTES + 1))).unwrap();
+        assert!(validate_request(&typed).is_err());
+    }
+
     fn request(protocol: DesktopProtocol, username: &str) -> RemoteDesktopConnectRequest {
         RemoteDesktopConnectRequest {
             protocol,
@@ -1642,6 +1685,7 @@ mod tests {
             gateway_username: None,
             gateway_credential_id: None,
             credential_id: None,
+            password: None,
             pinned_cert_sha256: None,
             width: 1024,
             height: 768,
