@@ -64,7 +64,7 @@ jobs:
       - name: Check binary startup
         shell: bash
         run: |
-          binary=target/release/mobarust
+          binary=target/release/mcflyconnect
           if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
           "$binary" --version
       - name: Collect installers and checksums

@@ -2592,6 +2592,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcflyconnect"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "libc",
+ "mobarust-core",
+ "mobarust-network",
+ "mobarust-remote-desktop",
+ "mobarust-serial",
+ "mobarust-ssh",
+ "mobarust-store",
+ "mobarust-telnet",
+ "mobarust-vault",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "portable-pty",
+ "rfd",
+ "russh",
+ "russh-sftp",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "windows-sys 0.61.2",
+ "zeroize",
+]
+
+[[package]]
 name = "md5"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2664,41 +2699,6 @@ dependencies = [
  "rand_core 0.10.1",
  "sha3",
  "shake",
-]
-
-[[package]]
-name = "mobarust"
-version = "0.3.0"
-dependencies = [
- "anyhow",
- "libc",
- "mobarust-core",
- "mobarust-network",
- "mobarust-remote-desktop",
- "mobarust-serial",
- "mobarust-ssh",
- "mobarust-store",
- "mobarust-telnet",
- "mobarust-vault",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "portable-pty",
- "rfd",
- "russh",
- "russh-sftp",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "uuid",
- "windows-sys 0.61.2",
- "zeroize",
 ]
 
 [[package]]

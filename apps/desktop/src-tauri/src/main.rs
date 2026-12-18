@@ -409,7 +409,7 @@ async fn remote_desktop_stop(
 #[tauri::command]
 fn app_snapshot() -> AppSnapshot {
     AppSnapshot {
-        product: "MobaRust",
+        product: "McFlyConnect",
         version: env!("CARGO_PKG_VERSION"),
         platform: std::env::consts::OS,
         local_terminal_available: true,
@@ -423,7 +423,7 @@ fn app_snapshot() -> AppSnapshot {
 fn diagnostic_export() -> Result<String, String> {
     serde_json::to_string_pretty(&DiagnosticExport {
         schema_version: 1,
-        product: "MobaRust",
+        product: "McFlyConnect",
         version: env!("CARGO_PKG_VERSION"),
         platform: std::env::consts::OS,
         architecture: std::env::consts::ARCH,
@@ -447,12 +447,12 @@ fn session_list(store: State<'_, Mutex<SessionStore>>) -> Result<SessionListResp
     let problem = store.load_error().map(|error| SessionListProblem {
         message: match error {
             StoreError::UnsupportedSchema { version, .. } => format!(
-                "Saved sessions use catalog version {version}. Open them in a compatible version of MobaRust."
+                "Saved sessions use catalog version {version}. Open them in a compatible version of McFlyConnect."
             ),
             error if error.allows_session_restore() => {
-                "Saved sessions are damaged. Restore a MobaRust export to recover them. The original file will be kept as a backup.".to_owned()
+                "Saved sessions are damaged. Restore a McFlyConnect export to recover them. The original file will be kept as a backup.".to_owned()
             }
-            _ => "MobaRust could not read saved sessions. Check the session data file and its permissions, then retry.".to_owned(),
+            _ => "McFlyConnect could not read saved sessions. Check the session data file and its permissions, then retry.".to_owned(),
         },
         can_restore: error.allows_session_restore(),
     });
@@ -791,7 +791,7 @@ fn session_import_openssh(
         .filter(|path| !path.trim().is_empty())
         .map(|path| expand_user_path(&path))
         .ok_or_else(|| {
-            "an explicit OpenSSH config path is required; MobaRust never reads ~/.ssh/config automatically".to_owned()
+            "an explicit OpenSSH config path is required; McFlyConnect never reads ~/.ssh/config automatically".to_owned()
         })?;
     store
         .lock()
@@ -2446,6 +2446,50 @@ fn terminal_close(manager: State<'_, TerminalManager>, terminal_id: String) -> R
         .map_err(|error| error.to_string())
 }
 
+/// Previous application identifier, before the project was renamed.
+const LEGACY_IDENTIFIER: &str = "com.othmane.mobarust";
+
+/// The identifier changed with the rename, which moves the per-user data
+/// directory. Copy the previous one once, so saved sessions, settings and the
+/// encrypted vault follow. Non-destructive: the old directory is left in place,
+/// existing files are never overwritten, and links are not followed.
+fn migrate_legacy_data_dir(new_dir: &Path) {
+    let Some(parent) = new_dir.parent() else {
+        return;
+    };
+    let legacy = parent.join(LEGACY_IDENTIFIER);
+    if new_dir.join("sessions.json").exists() {
+        return;
+    }
+    match copy_missing_files(&legacy, new_dir, 0) {
+        Ok(0) => {}
+        Ok(copied) => tracing::info!(event = "legacy_data_migrated", copied),
+        Err(error) => tracing::warn!(event = "legacy_data_migration_failed", %error),
+    }
+}
+
+fn copy_missing_files(from: &Path, to: &Path, depth: u8) -> std::io::Result<usize> {
+    if depth > 6 || !from.is_dir() {
+        return Ok(0);
+    }
+    std::fs::create_dir_all(to)?;
+    let mut copied = 0;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let target = to.join(entry.file_name());
+        if kind.is_symlink() {
+            continue;
+        } else if kind.is_dir() {
+            copied += copy_missing_files(&entry.path(), &target, depth + 1)?;
+        } else if kind.is_file() && !target.exists() {
+            std::fs::copy(entry.path(), &target)?;
+            copied += 1;
+        }
+    }
+    Ok(copied)
+}
+
 fn detect_portable_data_dir() -> Option<PathBuf> {
     let executable = std::env::current_exe().ok()?;
     portable_data_dir_for(&executable)
@@ -2493,9 +2537,9 @@ fn check_ui_lab_environment(executable: &Path) -> std::io::Result<()> {
 
 fn cli_message(argument: Option<&str>) -> Option<String> {
     match argument {
-        Some("--version") => Some(format!("MobaRust {}", env!("CARGO_PKG_VERSION"))),
+        Some("--version") => Some(format!("McFlyConnect {}", env!("CARGO_PKG_VERSION"))),
         Some("--help") => {
-            Some("MobaRust desktop application\n  --version  Print the version and exit".to_owned())
+            Some("McFlyConnect desktop application\n  --version  Print the version and exit".to_owned())
         }
         _ => None,
     }
@@ -2527,7 +2571,7 @@ impl RemoteEditorExitGate {
             (Self::Editing, true) => {
                 return Err("Close the current remote file before opening another.".into());
             }
-            (Self::Exiting, _) => return Err("MobaRust is closing.".into()),
+            (Self::Exiting, _) => return Err("McFlyConnect is closing.".into()),
         };
         Ok(())
     }
@@ -2662,6 +2706,7 @@ fn main() {
                     false,
                 ),
             };
+            migrate_legacy_data_dir(&data_dir);
             let platform_vault = PlatformVault::default();
             let portable_vault = Arc::new(Mutex::new(None));
             app.manage(platform_vault.clone());
@@ -2811,7 +2856,7 @@ fn main() {
             terminal_close
         ])
         .build(tauri::generate_context!())
-        .expect("error while building MobaRust");
+        .expect("error while building McFlyConnect");
     desktop.run(move |app, event| match event {
         RunEvent::WindowEvent {
             event: WindowEvent::CloseRequested { api, .. },
@@ -2861,6 +2906,30 @@ fn open_remote_editor_blocks_exit_until_released() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn legacy_data_is_copied_once_and_never_overwrites() {
+        let root = tempfile::tempdir().expect("temp dir");
+        let legacy = root.path().join(super::LEGACY_IDENTIFIER);
+        let current = root.path().join("fr.mcflypartages.mcflyconnect");
+        std::fs::create_dir_all(legacy.join("sub")).unwrap();
+        std::fs::write(legacy.join("sessions.json"), "old-sessions").unwrap();
+        std::fs::write(legacy.join("vault.bin"), "old-vault").unwrap();
+        std::fs::write(legacy.join("sub").join("nested"), "n").unwrap();
+
+        super::migrate_legacy_data_dir(&current);
+        assert_eq!(std::fs::read_to_string(current.join("sessions.json")).unwrap(), "old-sessions");
+        assert_eq!(std::fs::read_to_string(current.join("vault.bin")).unwrap(), "old-vault");
+        assert!(current.join("sub").join("nested").exists());
+        assert!(legacy.join("sessions.json").exists(), "the old directory is left untouched");
+
+        // Once the new directory holds sessions, a later start changes nothing.
+        std::fs::write(current.join("sessions.json"), "new-sessions").unwrap();
+        std::fs::write(legacy.join("vault.bin"), "changed-after").unwrap();
+        super::migrate_legacy_data_dir(&current);
+        assert_eq!(std::fs::read_to_string(current.join("sessions.json")).unwrap(), "new-sessions");
+        assert_eq!(std::fs::read_to_string(current.join("vault.bin")).unwrap(), "old-vault");
+    }
+
     #[test]
     fn only_ssh_private_key_text_is_importable_into_a_vault() {
         use super::looks_like_private_key;
@@ -2984,7 +3053,7 @@ mod tests {
             serde_json::from_str(&report).expect("diagnostic export should be valid JSON");
 
         assert_eq!(value["schemaVersion"], 1);
-        assert_eq!(value["product"], "MobaRust");
+        assert_eq!(value["product"], "McFlyConnect");
         assert_eq!(value["platform"], std::env::consts::OS);
         assert_eq!(value["architecture"], std::env::consts::ARCH);
         for forbidden in [
@@ -3006,7 +3075,7 @@ mod tests {
     fn cli_version_exits_before_initializing_the_desktop_runtime() {
         assert_eq!(
             cli_message(Some("--version")).as_deref(),
-            Some(concat!("MobaRust ", env!("CARGO_PKG_VERSION")))
+            Some(concat!("McFlyConnect ", env!("CARGO_PKG_VERSION")))
         );
         assert!(cli_message(Some("--help")).is_some());
         assert_eq!(cli_message(Some("--unexpected")), None);

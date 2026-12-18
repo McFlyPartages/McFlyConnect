@@ -252,9 +252,9 @@ fn package_check() -> Result<(), String> {
     )?;
     verify_current_platform_bundle()?;
     let executable = if cfg!(windows) {
-        "target/debug/mobarust.exe"
+        "target/debug/mcflyconnect.exe"
     } else {
-        "target/debug/mobarust"
+        "target/debug/mcflyconnect"
     };
     benchmark_app(vec![executable.to_owned()])
 }
@@ -288,9 +288,9 @@ impl PackagePlatform {
 
     fn executable(self) -> &'static str {
         match self {
-            Self::Macos => "Contents/MacOS/mobarust",
-            Self::Windows => "mobarust.exe",
-            Self::Linux => "mobarust",
+            Self::Macos => "Contents/MacOS/mcflyconnect",
+            Self::Windows => "mcflyconnect.exe",
+            Self::Linux => "mcflyconnect",
         }
     }
 
@@ -483,7 +483,7 @@ fn portable_check() -> Result<(), String> {
     package_check()?;
 
     let repository_root = repository_root()?;
-    let bundle = repository_root.join("target/debug/bundle/macos/MobaRust.app");
+    let bundle = repository_root.join("target/debug/bundle/macos/McFlyConnect.app");
     let portable_root = repository_root.join("target/debug/portable");
     let package_name = current_platform_package_name();
     let package_directory = portable_root.join(&package_name);
@@ -497,7 +497,7 @@ fn portable_check() -> Result<(), String> {
     fs::create_dir_all(&package_directory)
         .map_err(|error| format!("could not create portable package directory: {error}"))?;
 
-    copy_regular_tree(&bundle, &package_directory.join("MobaRust.app"))?;
+    copy_regular_tree(&bundle, &package_directory.join("McFlyConnect.app"))?;
     copy_regular_tree(
         &repository_root.join("LICENSE"),
         &package_directory.join("LICENSE"),
@@ -507,20 +507,20 @@ fn portable_check() -> Result<(), String> {
         &package_directory.join("NOTICE"),
     )?;
     fs::write(
-        package_directory.join("MobaRust.app/Contents/MacOS/portable.flag"),
+        package_directory.join("McFlyConnect.app/Contents/MacOS/portable.flag"),
         b"",
     )
     .map_err(|error| format!("could not write portable mode marker: {error}"))?;
     fs::write(
         package_directory.join("PORTABLE-UNSIGNED.txt"),
         format!(
-            "MobaRust {version} portable package\n\nThis local package is unsigned and intended for repository-scoped smoke testing only.\nIt is not notarized and does not establish cross-platform or interoperability evidence.\nThe package includes a portable.flag marker beside the macOS executable.\nPortable credentials remain in the separate encrypted vault and require an explicit unlock.\n",
+            "McFlyConnect {version} portable package\n\nThis local package is unsigned and intended for repository-scoped smoke testing only.\nIt is not notarized and does not establish cross-platform or interoperability evidence.\nThe package includes a portable.flag marker beside the macOS executable.\nPortable credentials remain in the separate encrypted vault and require an explicit unlock.\n",
             version = env!("CARGO_PKG_VERSION")
         ),
     )
     .map_err(|error| format!("could not write portable package notice: {error}"))?;
 
-    let package_manifest = package_directory.join("MobaRust.sha256");
+    let package_manifest = package_directory.join("McFlyConnect.sha256");
     write_checksum_manifest(&package_directory, &package_directory, &package_manifest)?;
     verify_checksum_manifest(&package_directory, &package_directory, &package_manifest)?;
     create_portable_archive(&portable_root, &package_name, &archive)?;
@@ -552,7 +552,7 @@ fn current_platform_package_name() -> String {
         "x86_64" => "x64",
         other => other,
     };
-    format!("MobaRust-{}-{architecture}", std::env::consts::OS)
+    format!("McFlyConnect-{}-{architecture}", std::env::consts::OS)
 }
 
 fn remove_generated_path(path: &Path) -> Result<(), String> {
@@ -720,7 +720,7 @@ fn verify_portable_archive(
     }
 
     let extracted_package = extraction_root.join(package_name);
-    let extracted_manifest = extracted_package.join("MobaRust.sha256");
+    let extracted_manifest = extracted_package.join("McFlyConnect.sha256");
     let verification = verify_checksum_command(vec![
         extracted_package.display().to_string(),
         extracted_manifest.display().to_string(),
@@ -754,10 +754,10 @@ fn validate_portable_archive_listing(listing: &str, package_name: &str) -> Resul
         format!("{package_name}/LICENSE"),
         format!("{package_name}/NOTICE"),
         format!("{package_name}/PORTABLE-UNSIGNED.txt"),
-        format!("{package_name}/MobaRust.sha256"),
-        format!("{package_name}/MobaRust.app/Contents/MacOS/mobarust"),
-        format!("{package_name}/MobaRust.app/Contents/MacOS/portable.flag"),
-        format!("{package_name}/MobaRust.app/Contents/Resources/helpers/mobarust-vnc-helper"),
+        format!("{package_name}/McFlyConnect.sha256"),
+        format!("{package_name}/McFlyConnect.app/Contents/MacOS/mcflyconnect"),
+        format!("{package_name}/McFlyConnect.app/Contents/MacOS/portable.flag"),
+        format!("{package_name}/McFlyConnect.app/Contents/Resources/helpers/mobarust-vnc-helper"),
     ] {
         if !entries.iter().any(|entry| *entry == required) {
             return Err(format!(
@@ -1032,7 +1032,7 @@ fn verify_current_platform_bundle() -> Result<(), String> {
     }
 
     if cfg!(target_os = "macos") {
-        let bundle = bundle_root.join("macos/MobaRust.app");
+        let bundle = bundle_root.join("macos/McFlyConnect.app");
         verify_platform_package_layout(&bundle, PackagePlatform::Macos)?;
         println!("verified macOS app bundle and the shippable VNC helper resource");
     } else {
@@ -1043,11 +1043,11 @@ fn verify_current_platform_bundle() -> Result<(), String> {
     }
 
     let artifact_root = if cfg!(target_os = "macos") {
-        bundle_root.join("macos/MobaRust.app")
+        bundle_root.join("macos/McFlyConnect.app")
     } else {
         bundle_root.clone()
     };
-    let manifest_path = bundle_root.join("MobaRust.sha256");
+    let manifest_path = bundle_root.join("McFlyConnect.sha256");
     write_checksum_manifest(&bundle_root, &artifact_root, &manifest_path)?;
     verify_checksum_manifest(&bundle_root, &artifact_root, &manifest_path)?;
     println!(
@@ -1292,7 +1292,7 @@ fn benchmark() -> Result<(), String> {
 const APP_BENCHMARK_SAMPLES: usize = 5;
 const APP_BENCHMARK_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Measure the lightweight version path of an already-built MobaRust binary.
+/// Measure the lightweight version path of an already-built McFlyConnect binary.
 /// The path is explicit and repository-bounded; the app exits before Tauri
 /// initialization, so this command never opens a window or application data.
 fn benchmark_app(arguments: Vec<String>) -> Result<(), String> {
@@ -1309,8 +1309,8 @@ fn benchmark_app(arguments: Vec<String>) -> Result<(), String> {
     for _ in 0..APP_BENCHMARK_SAMPLES {
         let (elapsed, output) = run_app_version_probe(&executable, &root)?;
         let output = output.trim();
-        if !output.starts_with("MobaRust ") {
-            return Err("benchmark app did not return the MobaRust version contract".to_owned());
+        if !output.starts_with("McFlyConnect ") {
+            return Err("benchmark app did not return the McFlyConnect version contract".to_owned());
         }
         version.get_or_insert_with(|| output.to_owned());
         samples.push(elapsed);
@@ -1357,8 +1357,8 @@ fn resolve_benchmark_binary(root: &Path, supplied: &str) -> Result<PathBuf, Stri
         .file_name()
         .and_then(|value| value.to_str())
         .ok_or_else(|| "benchmark app filename is invalid".to_owned())?;
-    if !matches!(name, "mobarust" | "mobarust.exe") {
-        return Err("benchmark-app accepts only a mobarust executable".to_owned());
+    if !matches!(name, "mcflyconnect" | "mcflyconnect.exe") {
+        return Err("benchmark-app accepts only a mcflyconnect executable".to_owned());
     }
     Ok(canonical)
 }
@@ -1903,7 +1903,7 @@ mod tests {
         fs::create_dir_all(root.join("artifact/nested")).expect("create test artifact");
         fs::write(root.join("artifact/z.txt"), b"z").expect("write z");
         fs::write(root.join("artifact/nested/a.txt"), b"a").expect("write a");
-        let manifest = root.join("MobaRust.sha256");
+        let manifest = root.join("McFlyConnect.sha256");
 
         write_checksum_manifest(&root, &root.join("artifact"), &manifest).expect("write manifest");
         verify_checksum_manifest(&root, &root.join("artifact"), &manifest)
@@ -1928,7 +1928,7 @@ mod tests {
                 .as_nanos()
         ));
         let artifact = root.join("artifact");
-        let manifest = root.join("MobaRust.sha256");
+        let manifest = root.join("McFlyConnect.sha256");
         fs::create_dir_all(&artifact).expect("create test artifact");
         fs::write(artifact.join("app.bin"), b"fixture").expect("write artifact");
         write_checksum_manifest(&root, &artifact, &manifest).expect("write manifest");
@@ -1969,11 +1969,11 @@ mod tests {
                 .as_nanos()
         ));
         let artifact = root.join("package");
-        let manifest = artifact.join("MobaRust.sha256");
-        fs::create_dir_all(artifact.join("MobaRust.app/Contents/MacOS"))
+        let manifest = artifact.join("McFlyConnect.sha256");
+        fs::create_dir_all(artifact.join("McFlyConnect.app/Contents/MacOS"))
             .expect("create packaged artifact");
         fs::write(
-            artifact.join("MobaRust.app/Contents/MacOS/mobarust"),
+            artifact.join("McFlyConnect.app/Contents/MacOS/mcflyconnect"),
             b"fixture executable",
         )
         .expect("write packaged executable");
@@ -2020,7 +2020,7 @@ mod tests {
         verify_license_contents(contents).expect("repository license should be canonical");
 
         let error = verify_license_contents(&format!(
-            "Copyright 2026 MobaRust contributors\n\n{contents}"
+            "Copyright 2026 McFlyConnect contributors\n\n{contents}"
         ))
         .expect_err("metadata before the canonical heading must be rejected");
         assert!(error.contains("canonical Apache-2.0 heading"));
@@ -2042,12 +2042,12 @@ mod tests {
                 .expect("system clock")
                 .as_nanos()
         ));
-        let app = root.join("target/debug/mobarust");
+        let app = root.join("target/debug/mcflyconnect");
         fs::create_dir_all(app.parent().expect("app parent")).expect("create app directory");
         fs::write(&app, b"fixture").expect("write app fixture");
 
         assert_eq!(
-            resolve_benchmark_binary(&root, "target/debug/mobarust")
+            resolve_benchmark_binary(&root, "target/debug/mcflyconnect")
                 .expect("app fixture should be accepted"),
             app.canonicalize().expect("canonical app")
         );
@@ -2057,9 +2057,9 @@ mod tests {
 
         #[cfg(unix)]
         {
-            std::os::unix::fs::symlink(&app, root.join("target/debug/mobarust.exe"))
+            std::os::unix::fs::symlink(&app, root.join("target/debug/mcflyconnect.exe"))
                 .expect("create app symlink");
-            let error = resolve_benchmark_binary(&root, "target/debug/mobarust.exe")
+            let error = resolve_benchmark_binary(&root, "target/debug/mcflyconnect.exe")
                 .expect_err("symlinked app must be rejected");
             assert!(error.contains("symlink"));
         }
@@ -2209,11 +2209,11 @@ mod tests {
                 .expect("system clock")
                 .as_nanos()
         ));
-        let app = root.join("MobaRust.app");
+        let app = root.join("McFlyConnect.app");
         fs::create_dir_all(&app).expect("create app bundle fixture");
         validate_macos_signature_target(&app).expect("explicit app directory should pass");
 
-        let file = root.join("MobaRust");
+        let file = root.join("McFlyConnect");
         fs::write(&file, b"not an app bundle").expect("write file fixture");
         let error = validate_macos_signature_target(&file)
             .expect_err("regular file must not be accepted as an app bundle");
@@ -2272,9 +2272,9 @@ mod tests {
 
     #[test]
     fn portable_archive_listing_rejects_escape_and_requires_runtime_entries() {
-        let package_name = "MobaRust-macos-arm64";
+        let package_name = "McFlyConnect-macos-arm64";
         let valid = format!(
-            "{package_name}/\n{package_name}/LICENSE\n{package_name}/NOTICE\n{package_name}/PORTABLE-UNSIGNED.txt\n{package_name}/MobaRust.sha256\n{package_name}/MobaRust.app/Contents/MacOS/mobarust\n{package_name}/MobaRust.app/Contents/MacOS/portable.flag\n{package_name}/MobaRust.app/Contents/Resources/helpers/mobarust-vnc-helper\n"
+            "{package_name}/\n{package_name}/LICENSE\n{package_name}/NOTICE\n{package_name}/PORTABLE-UNSIGNED.txt\n{package_name}/McFlyConnect.sha256\n{package_name}/McFlyConnect.app/Contents/MacOS/mcflyconnect\n{package_name}/McFlyConnect.app/Contents/MacOS/portable.flag\n{package_name}/McFlyConnect.app/Contents/Resources/helpers/mobarust-vnc-helper\n"
         );
         validate_portable_archive_listing(&valid, package_name)
             .expect("complete portable listing should pass");
@@ -2305,8 +2305,8 @@ mod tests {
                 .as_nanos()
         ));
         fs::create_dir_all(&root).expect("create archive checksum fixture");
-        let archive = root.join("MobaRust-macos-arm64.tar.gz");
-        let manifest = root.join("MobaRust-macos-arm64.tar.gz.sha256");
+        let archive = root.join("McFlyConnect-macos-arm64.tar.gz");
+        let manifest = root.join("McFlyConnect-macos-arm64.tar.gz.sha256");
         fs::write(&archive, b"fixture archive").expect("write archive fixture");
         write_archive_checksum_manifest(&root, &archive, &manifest)
             .expect("write archive manifest");

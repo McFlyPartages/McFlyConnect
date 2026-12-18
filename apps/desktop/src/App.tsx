@@ -918,7 +918,7 @@ function TerminalViewport({ label, theme, workspaceId, instanceKey, remoteSessio
     const boot = async () => {
       onStatusChange(workspaceId, "starting");
       if (!IS_TAURI) {
-        terminal.writeln("MobaRust browser preview");
+        terminal.writeln("McFlyConnect browser preview");
         terminal.writeln("The real PTY is enabled in the desktop runtime.");
         terminal.writeln("\x1b[38;5;179m$\x1b[0m preview --ready");
         onStatusChange(workspaceId, "connected");
@@ -2457,7 +2457,7 @@ function App() {
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(command);
-        setSessionNotice("Rendered snippet copied. Review it, then paste manually; MobaRust does not auto-send it.");
+        setSessionNotice("Rendered snippet copied. Review it, then paste manually; McFlyConnect does not auto-send it.");
       } else {
         setSessionNotice(null);
         await promptText("Copy this rendered snippet and paste it manually", command, { multiline: true, readOnly: true });
@@ -2549,7 +2549,7 @@ function App() {
   }, []);
 
   const resetSettings = useCallback(async () => {
-    if (!await confirmAction("Reset MobaRust settings to their safe defaults?")) return;
+    if (!await confirmAction("Reset McFlyConnect settings to their safe defaults?")) return;
     setSettingsError(null);
     try {
       const reset = IS_TAURI ? await invoke<AppSettings>("settings_reset") : defaultSettings;
@@ -2573,7 +2573,7 @@ function App() {
         setSessionNotice("Secret-free settings copied. Credentials and session definitions are not included.");
       } else {
         setSessionNotice(null);
-        await promptText("Copy this secret-free MobaRust settings export", json, { multiline: true, readOnly: true });
+        await promptText("Copy this secret-free McFlyConnect settings export", json, { multiline: true, readOnly: true });
       }
       setConnectionError(null);
     } catch (error) {
@@ -2596,7 +2596,7 @@ function App() {
 
   const importSettings = useCallback(async () => {
     if (!IS_TAURI) return;
-    const json = await promptText("Paste a secret-free MobaRust settings export JSON", "", { multiline: true });
+    const json = await promptText("Paste a secret-free McFlyConnect settings export JSON", "", { multiline: true });
     if (!json?.trim()) return;
     setSettingsError(null);
     try {
@@ -2854,7 +2854,7 @@ function App() {
       setTerminalTabs((current) => [...current, terminal]);
       showTerminalTab(terminal.id);
       setQuickConnectOpen(false);
-      setSessionNotice(`Connected to ${response.device}. Serial traffic is not encrypted by MobaRust.`);
+      setSessionNotice(`Connected to ${response.device}. Serial traffic is not encrypted by McFlyConnect.`);
       if (offerSave) {
         const suggestedName = `${response.device} · ${request.baudRate}`;
         const name = await promptText("Save this serial profile as", suggestedName);
@@ -2911,7 +2911,7 @@ function App() {
     if (!tab || !request) return;
     const question = changed
       ? `The certificate of ${request.host} is DIFFERENT from the one you pinned.\n\nThis can be a reinstalled server, or someone intercepting the connection. Trust the new certificate?\n\nSHA-256: ${fingerprint}`
-      : `Trust the certificate presented by ${request.host}?\n\nOnly accept it if you expect this server: MobaRust will then accept exactly this certificate and refuse any other.\n\nSHA-256: ${fingerprint}`;
+      : `Trust the certificate presented by ${request.host}?\n\nOnly accept it if you expect this server: McFlyConnect will then accept exactly this certificate and refuse any other.\n\nSHA-256: ${fingerprint}`;
     if (!await confirmAction(question)) return;
     // Updating the tab's request re-runs the connection with the pinned certificate.
     setTerminalTabs((current) => current.map((terminal) => terminal.id === workspaceId && terminal.remoteDesktopRequest
@@ -2967,7 +2967,7 @@ function App() {
         await navigator.clipboard.writeText(json);
         setSessionNotice("Secret-free session definitions copied to the clipboard; credential material is not included.");
       } else {
-        await promptText("Copy this secret-free MobaRust session export", json, { multiline: true, readOnly: true });
+        await promptText("Copy this secret-free McFlyConnect session export", json, { multiline: true, readOnly: true });
       }
     } catch (error) {
       setConnectionError(`Session export failed: ${String(error)}`);
@@ -2976,7 +2976,7 @@ function App() {
 
   const importSessions = useCallback(async () => {
     if (!IS_TAURI) return;
-    const json = await promptText("Paste a secret-free MobaRust session export JSON. Existing session IDs stay unchanged.", "", { multiline: true });
+    const json = await promptText("Paste a secret-free McFlyConnect session export JSON. Existing session IDs stay unchanged.", "", { multiline: true });
     if (!json?.trim()) return;
     try {
       const report = await invoke<SessionImportReport>("session_import", { payload: { json } });
@@ -2990,7 +2990,7 @@ function App() {
   }, [refreshSavedSessions]);
 
   const restoreSessions = useCallback(async () => {
-    const json = await promptText("Paste a saved MobaRust session export. Restoring it will keep a copy of the damaged session file.", "", { multiline: true });
+    const json = await promptText("Paste a saved McFlyConnect session export. Restoring it will keep a copy of the damaged session file.", "", { multiline: true });
     if (!json?.trim()) return;
     try {
       const backup = await invoke<string>("session_restore", { payload: { json } });
@@ -4726,7 +4726,7 @@ function App() {
     return isDesktop ? <RemoteDesktopViewport workspaceId={terminal.id} instanceKey={terminal.instanceKey} request={terminal.remoteDesktopRequest!} onStatusChange={handleTerminalStatus} onNativeTerminalId={handleNativeTerminalId} onTrustCertificate={(id, fingerprint, changed) => void trustRemoteDesktopCertificate(id, fingerprint, changed)} /> : <TerminalViewport label={terminal.label} theme={terminalTheme} fontFamily={terminalFont} workspaceId={terminal.id} instanceKey={terminal.instanceKey} remoteSessionId={terminal.remoteSessionId} remoteProtocol={terminal.remoteProtocol} localTarget={terminal.localTarget} fontSize={settings.appearance.fontSize} scrollbackLines={settings.terminal.scrollbackLines} cursorBlink={settings.terminal.cursorBlink} copyOnSelect={settings.terminal.copyOnSelect} confirmMultilinePaste={settings.general.confirmMultilinePaste} rightClickPaste={terminalAppearance.rightClickPaste} onStatusChange={handleTerminalStatus} onNativeTerminalId={handleNativeTerminalId} onInput={handleTerminalInput} onTerminalPaste={handleTerminalPaste} onTerminalReady={handleTerminalReady} onTerminalDisposed={handleTerminalDisposed} onSearchResults={handleSearchResults} onTitleChange={handleTerminalTitle} onBell={handleTerminalBell} />;
   }, [terminalTheme, terminalFont, trustRemoteDesktopCertificate, handleTerminalPaste, handleNativeTerminalId, handleSearchResults, handleTerminalBell, handleTerminalDisposed, handleTerminalInput, handleTerminalReady, handleTerminalStatus, handleTerminalTitle, settings.appearance.fontSize, settings.general.confirmMultilinePaste, settings.terminal.copyOnSelect, settings.terminal.cursorBlink, settings.terminal.scrollbackLines, terminalAppearance.rightClickPaste]);
 
-  if (closing) return <main className={`app-shell shutdown-state theme-${colorTheme}`}><section role="status" aria-live="polite"><LoaderCircle className="spin" size={24} aria-hidden="true" /><h1>Closing MobaRust</h1><p>Closing local terminals and finishing SSH file cleanup before exiting.</p></section></main>;
+  if (closing) return <main className={`app-shell shutdown-state theme-${colorTheme}`}><section role="status" aria-live="polite"><LoaderCircle className="spin" size={24} aria-hidden="true" /><h1>Closing McFlyConnect</h1><p>Closing local terminals and finishing SSH file cleanup before exiting.</p></section></main>;
 
   return (
     <main className={`app-shell ${sidebarOpen ? "" : "sidebar-collapsed"} ${focusMode ? "focus-mode" : ""} ${railOpen ? "rail-open" : ""} theme-${colorTheme}`} style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties} onClick={() => tabMenu && setTabMenu(null)}>
@@ -4740,7 +4740,7 @@ function App() {
             </svg>
           </div>
           <div>
-            <div className="brand-name">MobaRust</div>
+            <div className="brand-name">McFlyConnect</div>
             
           </div>
         </div>
@@ -4801,7 +4801,7 @@ function App() {
             <div className="list-heading"><span>{recentOnly ? "Recent sessions" : favoritesOnly ? "Favorite sessions" : "Sessions"}</span><MenuButton buttonRef={batchEditorButtonRef} className="session-menu-button" label="Import and manage sessions" items={[
               { label: "Import from MobaXterm…", disabled: !!sessionListError, onSelect: () => setMobaXtermImportOpen(true) },
               { label: "Import OpenSSH config…", disabled: !!sessionListError, onSelect: importOpenSshConfig },
-              { label: "Import MobaRust export…", disabled: !!sessionListError, onSelect: importSessions },
+              { label: "Import McFlyConnect export…", disabled: !!sessionListError, onSelect: importSessions },
               { label: "Export sessions…", disabled: !!sessionListError, onSelect: exportSessions },
               { label: "Edit several sessions…", disabled: !IS_TAURI || !!sessionListError || savedSessions.length === 0, onSelect: () => setBatchEditorOpen(true) },
             ]}>Import <ChevronDown size={12} /></MenuButton></div>
@@ -4957,7 +4957,7 @@ function App() {
               </div>
               <div className="rail-group"><div className="rail-label">Runtime</div><Metric label="Surface" value={remoteProtocol === "rdp" || remoteProtocol === "vnc" ? "remote desktop" : remoteHost ? "remote shell" : localShellLabel(activeTerminal?.localTarget) ?? "Local shell"} /><Metric label="Renderer" value={remoteProtocol === "rdp" || remoteProtocol === "vnc" ? "RGBA framebuffer" : "xterm-256color"} /><Metric label="Process" value={terminalStatus === "connected" ? "running" : "idle"} /></div>
 
-              <div className="rail-callout"><div className="callout-icon"><Network size={15} /></div><div><strong>{remoteHost && terminalStatus !== "connected" ? `${remoteProtocol?.toUpperCase()} ${terminalStatus}` : remoteProtocol === "telnet" ? "Telnet transport active" : remoteProtocol === "serial" ? "Serial transport active" : remoteProtocol === "rdp" ? "RDP helper active" : remoteProtocol === "vnc" ? "VNC helper active" : remoteHost ? "SSH transport active" : "Connect securely"}</strong><p>{remoteHost && terminalStatus !== "connected" ? "Transport is not connected. Reopen the saved session or use Quick connect to try again." : remoteProtocol === "telnet" ? "This legacy terminal is unencrypted; use SSH for protected administration." : remoteProtocol === "serial" ? "Serial traffic depends on the connected hardware; MobaRust does not add encryption." : remoteProtocol === "rdp" ? "The remote desktop is isolated behind the native helper boundary; certificate and gateway options remain explicit." : remoteProtocol === "vnc" ? "The VNC framebuffer and input stay in the native helper boundary; legacy VNC transport is not SSH-level encryption." : remoteHost ? "Host-key verification and native PTY negotiation are active for this shell." : "Known-host verification and PTY negotiation are ready for a real SSH connection."}</p><button onClick={() => setQuickConnectOpen(true)}>{remoteHost ? "Open another session" : "Quick connect"} <ExternalLink size={12} /></button></div></div>
+              <div className="rail-callout"><div className="callout-icon"><Network size={15} /></div><div><strong>{remoteHost && terminalStatus !== "connected" ? `${remoteProtocol?.toUpperCase()} ${terminalStatus}` : remoteProtocol === "telnet" ? "Telnet transport active" : remoteProtocol === "serial" ? "Serial transport active" : remoteProtocol === "rdp" ? "RDP helper active" : remoteProtocol === "vnc" ? "VNC helper active" : remoteHost ? "SSH transport active" : "Connect securely"}</strong><p>{remoteHost && terminalStatus !== "connected" ? "Transport is not connected. Reopen the saved session or use Quick connect to try again." : remoteProtocol === "telnet" ? "This legacy terminal is unencrypted; use SSH for protected administration." : remoteProtocol === "serial" ? "Serial traffic depends on the connected hardware; McFlyConnect does not add encryption." : remoteProtocol === "rdp" ? "The remote desktop is isolated behind the native helper boundary; certificate and gateway options remain explicit." : remoteProtocol === "vnc" ? "The VNC framebuffer and input stay in the native helper boundary; legacy VNC transport is not SSH-level encryption." : remoteHost ? "Host-key verification and native PTY negotiation are active for this shell." : "Known-host verification and PTY negotiation are ready for a real SSH connection."}</p><button onClick={() => setQuickConnectOpen(true)}>{remoteHost ? "Open another session" : "Quick connect"} <ExternalLink size={12} /></button></div></div>
             </aside>}
           </div>
 
@@ -5812,7 +5812,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 }
 
 function HelpModal({ keyboard, onClose }: { keyboard: AppSettings["keyboard"]; onClose: () => void }) {
-  return <Modal label="MobaRust help" onClose={onClose}>
+  return <Modal label="McFlyConnect help" onClose={onClose}>
     <section className="help-modal">
       <div className="session-editor-heading">
         <div><span className="eyebrow">MOBA / HELP</span><h2>Operate safely</h2><p>Shortcuts, protocol boundaries, and the local-only testing posture.</p></div>
@@ -5921,7 +5921,7 @@ function WslTerminalDialog({ onClose, onSelect }: { onClose: () => void; onSelec
         <div>
           <span className="eyebrow">LOCAL / WINDOWS</span>
           <h2>New WSL terminal</h2>
-          <p>Choose an installed distribution. MobaRust does not execute a shell to discover or launch it.</p>
+          <p>Choose an installed distribution. McFlyConnect does not execute a shell to discover or launch it.</p>
         </div>
         <button type="button" className="icon-button" aria-label="Close WSL terminal picker" onClick={onClose}><X size={17} /></button>
       </div>
@@ -6200,7 +6200,7 @@ function MacroEditor({ record, isNew, savedSessions, terminals, targets, readyTe
     <div className="macro-actions-list">{actions.length === 0 && <div className="macro-empty">Add a typed action below. Saving or running an empty macro is blocked.</div>}{actions.map((action, index) => <MacroActionRow key={`${index}-${action.kind}`} index={index} action={action} savedSessions={savedSessions} terminals={terminals} onChange={updateAction} onRemove={removeAction} />)}</div>
     <div className="macro-add-actions"><button type="button" className="outline-button" onClick={() => addAction("sendText")} disabled={actionLimitReached}><Plus size={13} /> Text</button><button type="button" className="outline-button" onClick={() => addAction("executeCommand")} disabled={actionLimitReached}><Plus size={13} /> Command</button><button type="button" className="outline-button" onClick={() => addAction("sendKey")} disabled={actionLimitReached}><Plus size={13} /> Key</button><button type="button" className="outline-button" onClick={() => addAction("wait")} disabled={actionLimitReached}><Plus size={13} /> Wait</button><button type="button" className="outline-button" onClick={() => addAction("openSession")} disabled={actionLimitReached}><Plus size={13} /> Open</button><button type="button" className="outline-button" onClick={() => addAction("switchWorkspace")} disabled={actionLimitReached}><Plus size={13} /> Switch</button></div>
     <div className="macro-targets"><div className="macro-targets-heading"><span>Explicit targets</span><small>{readyTerminals.length} ready · {targets.length} selected</small></div>{readyTerminals.length === 0 ? <p>No connected terminal is ready for a macro run.</p> : readyTerminals.map((terminal) => <label key={terminal.id} className="macro-target"><input type="checkbox" checked={targets.includes(terminal.id)} onChange={() => onTargetsChange(targets.includes(terminal.id) ? targets.filter((id) => id !== terminal.id) : [...targets, terminal.id])} /><span>{terminal.label}</span><small>{terminal.remoteHost ?? "local"}</small></label>)}</div>
-    <div className="macro-safety"><ShieldAlert size={14} /><span>{hasSessionActions ? "This macro can change session focus or open a saved session; confirmation is required at run time." : "Do not put passwords, tokens, or private keys in macro text. MobaRust never logs macro contents."}</span></div>
+    <div className="macro-safety"><ShieldAlert size={14} /><span>{hasSessionActions ? "This macro can change session focus or open a saved session; confirmation is required at run time." : "Do not put passwords, tokens, or private keys in macro text. McFlyConnect never logs macro contents."}</span></div>
     <div className="snippet-form-footer"><span><ShieldCheck size={13} /> Review + confirm before run</span><div><button type="button" className="outline-button" onClick={() => onRun(current)} disabled={actions.length === 0 || targets.length === 0}><Play size={13} /> Run on selected</button><button type="submit" className="primary-button" disabled={actions.length === 0}><CheckCircle2 size={14} /> Save macro</button></div></div>
   </form>;
 }
@@ -6397,7 +6397,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
         auth = { kind: authKind, credentialRef: credentialRef.trim() };
       } else if (authKind === "privateKey") {
         if (!keyRef.trim()) {
-          setAuthError("Enter the private-key path or reference. MobaRust will not read it while editing.");
+          setAuthError("Enter the private-key path or reference. McFlyConnect will not read it while editing.");
           return;
         }
         auth = { kind: "privateKey", keyRef, credentialRef: credentialRef.trim() || null };
@@ -7119,7 +7119,7 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
                         <label className="quick-connect-wide">
                           Vault name of the passphrase <span className="optional">optional</span>
                           <input value={passphraseCredentialId} onChange={(event) => setPassphraseCredentialId(event.target.value)} placeholder="Leave empty to be asked" />
-                          <small>If the key has a passphrase, MobaRust asks for it when you connect.</small>
+                          <small>If the key has a passphrase, McFlyConnect asks for it when you connect.</small>
                         </label>
                       </>
                     ) : method === "password" || method === "keyboardInteractive" ? (
@@ -7131,7 +7131,7 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
                     ) : (
                       <div className="quick-connect-wide quick-connect-hint">
                         <ShieldCheck size={14} />
-                        <span>{method === "keyboardInteractivePrompt" ? "You type it when the server asks. MobaRust does not save it." : "Uses the keys already loaded in your SSH agent."}</span>
+                        <span>{method === "keyboardInteractivePrompt" ? "You type it when the server asks. McFlyConnect does not save it." : "Uses the keys already loaded in your SSH agent."}</span>
                       </div>
                     )}
                     <details className="quick-connect-wide quick-connect-advanced"><summary>Advanced options</summary><div className="quick-connect-grid">
@@ -7265,7 +7265,7 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
                       <small>0–10 retries after an active connection is lost.</small>
                     </label>
                     {protocol === "rdp" && <div className="quick-connect-wide quick-connect-hint"><ShieldCheck size={14} /><span>Audio redirection is not enabled in the current helper yet; the connection will use video and input only.</span></div>}
-                    <div className="quick-connect-wide quick-connect-hint"><ShieldCheck size={14} /><span>{protocol === "rdp" ? "RDP accepts a hostname or IP and uses native platform certificate validation; untrusted certificates fail closed. Real-server and Windows interoperability remain experimental." : allowInsecureVnc ? "VNC plaintext TCP is enabled only by this explicit opt-in. Prefer an SSH tunnel or TLS-capable VNC server; MobaRust does not add encryption." : "VNC defaults to IP-literal loopback targets and legacy transport; use a protected tunnel for a remote server, or explicitly opt in to unencrypted TCP."}</span></div>
+                    <div className="quick-connect-wide quick-connect-hint"><ShieldCheck size={14} /><span>{protocol === "rdp" ? "RDP accepts a hostname or IP and uses native platform certificate validation; untrusted certificates fail closed. Real-server and Windows interoperability remain experimental." : allowInsecureVnc ? "VNC plaintext TCP is enabled only by this explicit opt-in. Prefer an SSH tunnel or TLS-capable VNC server; McFlyConnect does not add encryption." : "VNC defaults to IP-literal loopback targets and legacy transport; use a protected tunnel for a remote server, or explicitly opt in to unencrypted TCP."}</span></div>
                   </>
                 ) : (
                   <>
@@ -7305,7 +7305,7 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
                   ? "RDP uses the isolated helper; credentials stay in the native vault boundary."
                   : protocol === "vnc"
                     ? "VNC capability is isolated; legacy VNC password transport is not SSH-level encryption."
-                : "Serial device traffic is not encrypted by MobaRust."}
+                : "Serial device traffic is not encrypted by McFlyConnect."}
           </span>
           <div>
             <button type="button" className="outline-button" onClick={onClose}>Cancel</button>
