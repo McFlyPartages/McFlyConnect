@@ -1126,6 +1126,7 @@ impl SessionStore {
                 .and_then(|interval| interval.parse::<u64>().ok())
                 .filter(|seconds| *seconds <= MAX_SERVER_ALIVE_INTERVAL_SECONDS);
             let session = SessionRecord {
+                icon: None,
                 id: SessionId::new(),
                 name: alias.clone(),
                 protocol: Protocol::Ssh,
@@ -1894,6 +1895,7 @@ mod tests {
 
     fn remote_session() -> SessionRecord {
         SessionRecord {
+            icon: None,
             id: SessionId::new(),
             name: "Production bastion".into(),
             protocol: Protocol::Ssh,

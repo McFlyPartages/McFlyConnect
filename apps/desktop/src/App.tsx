@@ -43,6 +43,8 @@ import { remoteChildPath, remoteParentPath } from "./remote-path";
 import { quoteRemotePromptPath } from "./remote-prompt";
 import { dropHitsPanel, MAX_DROPPED_UPLOADS, normalizeDroppedUploadPaths } from "./transfer-input";
 import desktopPackage from "../package.json";
+import brandIconUrl from "./assets/brand/mcflyconnect-app-icon.svg";
+import { ServiceIcon, ServiceIconPicker } from "./ServiceIcon";
 import { broadcastTargetLabels, clampSidebarWidth, clampSftpDockWidth, folderTree, inFolder, normalizeFolder, pushClosed, readUiPref, resolveGroupName, runBounded, sshSessionIdsByFolder, writeUiPref, groupHue, parsePinnedGroups, parseRestoredTabs, SFTP_DOCK_DEFAULT, SFTP_DOCK_MAX, SFTP_DOCK_MIN, parseSessionAccents, sessionAccentOptions, type SessionAccent, preapproveStartup, startupPreapproved } from "./workspace-layout";
 import { MobaXtermImportDialog } from "./MobaXtermImportDialog";
 import { Modal } from "./Modal";
@@ -388,6 +390,7 @@ function downloadDiagnosticReport(report: string) {
 
 type SessionListItem = {
   id?: string;
+  icon?: string | null;
   name: string;
   detail: string;
   type: string;
@@ -408,6 +411,7 @@ type SavedSession = {
   last_used_at?: number | null;
   known_hosts_path?: string | null;
   pinned_fingerprint?: string | null;
+  icon?: string | null;
   x11_display?: string | null;
   x11_single_connection?: boolean;
   server_alive_interval?: number | null;
@@ -1514,6 +1518,8 @@ function App() {
   const [search, setSearch] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [quickConnectOpen, setQuickConnectOpen] = useState(false);
+  // Icon chosen in the quick-connect dialog, handed to the next "save this session" step (then cleared).
+  const pendingServiceIcon = useRef<string | null>(null);
   const [wslTerminalOpen, setWslTerminalOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -2720,6 +2726,8 @@ function App() {
   // Resolves to null on success, or a failure used by direct and group opening.
   // shareFrom: native terminal id of an open SSH tab whose authenticated connection carries the new shell.
   const connectSsh = useCallback(async (request: SshConnectRequest, offerSave = true, label?: string, origin?: TerminalOrigin, shareFrom?: string): Promise<SshConnectFailure | null> => {
+    const newServiceIcon = offerSave ? pendingServiceIcon.current : null;
+    if (offerSave) pendingServiceIcon.current = null;
     setConnectionError(null);
     setSessionNotice(null);
     if (!IS_TAURI) {
@@ -2766,7 +2774,7 @@ function App() {
         requestTerminalFocus(terminal.id);
         if (name?.trim()) {
           try {
-            await invoke("session_save_ssh", { payload: { name: name.trim(), request } });
+            await invoke("session_save_ssh", { payload: { name: name.trim(), request, icon: newServiceIcon ?? undefined } });
             refreshSavedSessions();
           } catch (error) {
             setConnectionError(`Connected, but the session could not be saved: ${String(error)}`);
@@ -2796,6 +2804,8 @@ function App() {
   }, [connectSsh]);
 
   const connectTelnet = useCallback(async (request: TelnetConnectRequest, offerSave = true, profileId?: string) => {
+    const newServiceIcon = offerSave ? pendingServiceIcon.current : null;
+    if (offerSave) pendingServiceIcon.current = null;
     setConnectionError(null);
     setSessionNotice(null);
     if (!IS_TAURI) {
@@ -2821,7 +2831,7 @@ function App() {
         const name = await promptText("Save this Telnet session as", suggestedName);
         if (name?.trim()) {
           try {
-            await invoke("session_save_telnet", { payload: { name: name.trim(), request } });
+            await invoke("session_save_telnet", { payload: { name: name.trim(), request, icon: newServiceIcon ?? undefined } });
             refreshSavedSessions();
           } catch (error) {
             setConnectionError(`Connected, but the Telnet session could not be saved: ${String(error)}`);
@@ -2835,6 +2845,8 @@ function App() {
   }, [recordAudit, refreshSavedSessions, showTerminalTab]);
 
   const connectSerial = useCallback(async (request: SerialConnectRequest, offerSave = true, profileId?: string) => {
+    const newServiceIcon = offerSave ? pendingServiceIcon.current : null;
+    if (offerSave) pendingServiceIcon.current = null;
     setConnectionError(null);
     setSessionNotice(null);
     if (!IS_TAURI) {
@@ -2860,7 +2872,7 @@ function App() {
         const name = await promptText("Save this serial profile as", suggestedName);
         if (name?.trim()) {
           try {
-            await invoke("session_save_serial", { payload: { name: name.trim(), request } });
+            await invoke("session_save_serial", { payload: { name: name.trim(), request, icon: newServiceIcon ?? undefined } });
             refreshSavedSessions();
           } catch (error) {
             setConnectionError(`Connected, but the serial profile could not be saved: ${String(error)}`);
@@ -2874,6 +2886,8 @@ function App() {
   }, [recordAudit, refreshSavedSessions, showTerminalTab]);
 
   const connectRemoteDesktop = useCallback(async (request: RemoteDesktopConnectRequest, offerSave = true, profileId?: string) => {
+    const newServiceIcon = offerSave ? pendingServiceIcon.current : null;
+    if (offerSave) pendingServiceIcon.current = null;
     if (request.protocol === "vnc" && request.allowInsecureVnc && !await confirmAction("VNC over TCP is unencrypted. Continue only if this target is trusted or protected by an external tunnel?")) {
       return;
     }
@@ -2895,7 +2909,7 @@ function App() {
       const suggestedName = `${request.username ? `${request.username}@` : ""}${request.host}`;
       const name = await promptText(`Save this ${request.protocol.toUpperCase()} session as`, suggestedName);
       if (name?.trim()) {
-        void invoke("session_save_remote_desktop", { payload: { name: name.trim(), request: { ...request, password: undefined } } })
+        void invoke("session_save_remote_desktop", { payload: { name: name.trim(), request: { ...request, password: undefined }, icon: newServiceIcon ?? undefined } })
           .then(() => {
             refreshSavedSessions();
             setSessionNotice(`Queued ${request.protocol.toUpperCase()} session and saved ${name.trim()}.`);
@@ -4732,15 +4746,9 @@ function App() {
     <main className={`app-shell ${sidebarOpen ? "" : "sidebar-collapsed"} ${focusMode ? "focus-mode" : ""} ${railOpen ? "rail-open" : ""} theme-${colorTheme}`} style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties} onClick={() => tabMenu && setTabMenu(null)}>
       <header className="topbar">
         <div className="brand-lockup">
-          <div className="brand-mark" aria-hidden="true">
-            <svg className="brand-symbol" viewBox="0 0 32 32">
-              <path className="brand-glyph" d="M8 8.5L15 14L8 19.5" />
-              <rect className="brand-cursor" x="17" y="17.5" width="8" height="3.4" rx=".8" />
-              <circle className="brand-lamp" cx="9" cy="25.5" r="1.6" /><circle className="brand-lamp" cx="13.5" cy="25.5" r="1.6" />
-            </svg>
-          </div>
+          <div className="brand-mark" aria-hidden="true"><img className="brand-logo" src={brandIconUrl} alt="" draggable={false} /></div>
           <div>
-            <div className="brand-name">McFlyConnect</div>
+            <div className="brand-name">McFly<span>Connect</span></div>
             
           </div>
         </div>
@@ -4973,7 +4981,7 @@ function App() {
         { label: "Broadcast input", hint: formatShortcut("Mod+Shift+D"), icon: Radio, run: () => { stopBroadcast(); setBroadcastOpen(true); } },
       ]} sessions={savedSessions.map((session) => ({ label: session.name, hint: session.protocol, icon: session.protocol === "LOCAL" ? TerminalIcon : Server, run: () => void connectSavedSession(session, true) }))} onClose={() => setPaletteOpen(false)} onNewTerminal={() => startNewTerminal()} onNewShell={startExplicitShell} onNewWslTerminal={openWslTerminalPicker} onQuickConnect={() => { setQuickConnectOpen(true); setPaletteOpen(false); }} onOpenFiles={openSftpView} onOpenSettings={() => { openSettings(); setPaletteOpen(false); }} onOpenCredentials={() => { setCredentialsOpen(true); setPaletteOpen(false); }} onOpenSnippets={() => { setSnippetsOpen(true); setPaletteOpen(false); }} onOpenMacros={() => { setMacrosOpen(true); setPaletteOpen(false); }} onOpenAudit={() => { setActiveView("audit"); setPaletteOpen(false); }} onToggleSidebar={() => { setSidebarOpen((open) => !open); setPaletteOpen(false); }} onFocusPane={focusPane} onSaveTerminalOutput={() => void saveTerminalOutput()} />}
       {helpOpen && <HelpModal keyboard={settings.keyboard} onClose={() => setHelpOpen(false)} />}
-      {quickConnectOpen && <QuickConnectDialog error={connectionError} onClose={() => { setQuickConnectOpen(false); setConnectionError(null); }} onConnectSsh={connectNewSsh} onConnectTelnet={connectTelnet} onConnectSerial={connectSerial} onConnectRemoteDesktop={connectRemoteDesktop} />}
+      {quickConnectOpen && <QuickConnectDialog error={connectionError} onServiceIconChange={(icon) => { pendingServiceIcon.current = icon; }} onClose={() => { setQuickConnectOpen(false); setConnectionError(null); }} onConnectSsh={connectNewSsh} onConnectTelnet={connectTelnet} onConnectSerial={connectSerial} onConnectRemoteDesktop={connectRemoteDesktop} />}
       {tunnelDraft && <TunnelDialog kind={tunnelDraft.kind} onClose={() => setTunnelDraft(null)} onStart={startTunnel} />}
       {wslTerminalOpen && <WslTerminalDialog onClose={() => setWslTerminalOpen(false)} onSelect={startWslTerminal} />}
       {editingSession && <SessionEditor session={editingSession} savedAccent={sessionAccents.get(editingSession.id) ?? "default"} savedRunWithoutAsking={startupPreapproved(editingSession.id, editingSession.startup_command)} onClose={() => setEditingSession(null)} onSave={saveEditedSession} onDuplicate={duplicateSavedSession} />}
@@ -5112,18 +5120,18 @@ function requestFromSavedSession(session: SavedSession, catalog: SavedSession[],
 
 function toSessionListItem(session: SavedSession): SessionListItem {
   if (session.protocol === "LOCAL") {
-    return { id: session.id, name: session.name, detail: "Local shell · localhost", type: "LOCAL", folder: session.folder ?? "Local terminals", active: true, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
+    return { id: session.id, icon: session.icon ?? null, name: session.name, detail: "Local shell · localhost", type: "LOCAL", folder: session.folder ?? "Local terminals", active: true, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
   }
   if (session.protocol === "SERIAL" && session.serial_profile) {
-    return { id: session.id, name: session.name, detail: `${session.serial_profile.device} · ${session.serial_profile.baud_rate}`, type: session.protocol, folder: session.folder ?? "Serial devices", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
+    return { id: session.id, icon: session.icon ?? null, name: session.name, detail: `${session.serial_profile.device} · ${session.serial_profile.baud_rate}`, type: session.protocol, folder: session.folder ?? "Serial devices", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
   }
   if (session.protocol === "TELNET") {
     const port = session.port && session.port !== 23 ? `:${session.port}` : "";
-    return { id: session.id, name: session.name, detail: `${session.hostname}${port} · unencrypted`, type: session.protocol, folder: session.folder ?? "Telnet sessions", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
+    return { id: session.id, icon: session.icon ?? null, name: session.name, detail: `${session.hostname}${port} · unencrypted`, type: session.protocol, folder: session.folder ?? "Telnet sessions", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
   }
   const user = session.username ? `${session.username}@` : "";
   const port = session.port && session.port !== 22 ? `:${session.port}` : "";
-  return { id: session.id, name: session.name, detail: `${user}${session.hostname}${port}`, type: session.protocol, folder: session.folder ?? "Unfiled", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
+  return { id: session.id, icon: session.icon ?? null, name: session.name, detail: `${user}${session.hostname}${port}`, type: session.protocol, folder: session.folder ?? "Unfiled", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
 }
 
 function groupSessionsByFolder(sessions: SessionListItem[]): Array<[string, SessionListItem[]]> {
@@ -5277,9 +5285,9 @@ function SessionBatchEditor({ sessions, onClose, onSave }: {
   </Modal>;
 }
 
-function SessionRow({ name, detail, type, active, favorite, accent = "default", onSelect, onEdit, onDelete, onToggleFavorite }: SessionListItem & { accent?: SessionAccent; onSelect: () => void; onEdit?: () => void; onDelete?: () => void; onToggleFavorite: () => void }) {
+function SessionRow({ name, detail, type, icon, active, favorite, accent = "default", onSelect, onEdit, onDelete, onToggleFavorite }: SessionListItem & { accent?: SessionAccent; onSelect: () => void; onEdit?: () => void; onDelete?: () => void; onToggleFavorite: () => void }) {
   const { hue, label } = sessionAccentOptions[accent];
-  return <div className={`session-row ${active ? "active" : ""}`} style={hue ? { "--session-accent": hue } as CSSProperties : undefined} title={hue ? `${name} · ${detail} · ${label}` : `${name} · ${detail}`}><button className="session-row-main" onClick={onSelect}><span className={`session-icon ${type === "LOCAL" ? "local" : "remote"}`}>{type === "LOCAL" ? <TerminalIcon size={14} /> : <Server size={14} />}</span><span className="session-copy"><strong>{name}</strong><small>{detail}</small></span>{type !== "SSH" && type !== "LOCAL" && <span className="session-type">{type}</span>}</button><div className="session-row-actions">{onEdit && <button className="session-action" onClick={onEdit} aria-label={`Edit ${name}`} title="Edit session"><Pencil size={12} /></button>}{onDelete && <button className="session-action danger" onClick={onDelete} aria-label={`Delete ${name}`} title="Delete session"><Trash2 size={12} /></button>}<button className={`session-favorite ${favorite ? "selected" : ""}`} onClick={onToggleFavorite} aria-label={`${favorite ? "Remove" : "Add"} ${name} ${favorite ? "from" : "to"} favorites`} title={favorite ? "Remove from favorites" : "Add to favorites"}><Star size={13} fill={favorite ? "currentColor" : "none"} /></button></div></div>;
+  return <div className={`session-row ${active ? "active" : ""}`} style={hue ? { "--session-accent": hue } as CSSProperties : undefined} title={hue ? `${name} · ${detail} · ${label}` : `${name} · ${detail}`}><button className="session-row-main" onClick={onSelect}><span className={`session-icon ${type === "LOCAL" ? "local" : "remote"}`}><ServiceIcon id={icon} protocol={type} size={18} fallback={type === "LOCAL" ? <TerminalIcon size={14} /> : <Server size={14} />} /></span><span className="session-copy"><strong>{name}</strong><small>{detail}</small></span>{type !== "SSH" && type !== "LOCAL" && <span className="session-type">{type}</span>}</button><div className="session-row-actions">{onEdit && <button className="session-action" onClick={onEdit} aria-label={`Edit ${name}`} title="Edit session"><Pencil size={12} /></button>}{onDelete && <button className="session-action danger" onClick={onDelete} aria-label={`Delete ${name}`} title="Delete session"><Trash2 size={12} /></button>}<button className={`session-favorite ${favorite ? "selected" : ""}`} onClick={onToggleFavorite} aria-label={`${favorite ? "Remove" : "Add"} ${name} ${favorite ? "from" : "to"} favorites`} title={favorite ? "Remove from favorites" : "Add to favorites"}><Star size={13} fill={favorite ? "currentColor" : "none"} /></button></div></div>;
 }
 
 function SftpDock({ panelRef, children }: { panelRef: RefObject<HTMLDivElement | null>; children: ReactNode }) {
@@ -6307,6 +6315,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
   const [desktopDomain, setDesktopDomain] = useState(session.remote_desktop_profile?.domain ?? "");
   const [rdpPinnedCert, setRdpPinnedCert] = useState(session.protocol === "RDP" ? session.pinned_fingerprint ?? "" : "");
   const [secretNotice, setSecretNotice] = useState("");
+  const [serviceIcon, setServiceIcon] = useState<string | null>(session.icon ?? null);
   const replaceVaultSecret = async () => {
     const reference = credentialRef.trim();
     if (!reference || !IS_TAURI) return;
@@ -6444,6 +6453,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
       auth,
       remote_desktop_profile: remoteDesktopProfile,
       pinned_fingerprint: session.protocol === "RDP" ? rdpPinnedCert.trim() || null : session.pinned_fingerprint ?? null,
+      icon: serviceIcon,
       server_alive_interval: isSsh ? parsedServerAliveInterval : session.server_alive_interval ?? null,
     };
     setSaving(true);
@@ -6488,6 +6498,10 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             Session name
             <input data-initial-focus required value={name} onChange={(event) => setName(event.target.value)} />
           </label>
+          <div className="quick-connect-wide icon-field">
+            <span>Icon</span>
+            <ServiceIconPicker value={serviceIcon} protocol={session.protocol} onChange={setServiceIcon} />
+          </div>
           <label>
             Folder
             <input value={folder} onChange={(event) => setFolder(event.target.value)} placeholder="Production" />
@@ -6781,9 +6795,10 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
   );
 }
 
-function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onConnectSerial, onConnectRemoteDesktop }: { error: string | null; onClose: () => void; onConnectSsh: (request: SshConnectRequest) => void; onConnectTelnet: (request: TelnetConnectRequest) => void; onConnectSerial: (request: SerialConnectRequest) => void; onConnectRemoteDesktop: (request: RemoteDesktopConnectRequest) => void }) {
+function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh, onConnectTelnet, onConnectSerial, onConnectRemoteDesktop }: { error: string | null; onClose: () => void; onServiceIconChange: (icon: string | null) => void; onConnectSsh: (request: SshConnectRequest) => void; onConnectTelnet: (request: TelnetConnectRequest) => void; onConnectSerial: (request: SerialConnectRequest) => void; onConnectRemoteDesktop: (request: RemoteDesktopConnectRequest) => void }) {
   const hostInput = useRef<HTMLInputElement>(null);
   const [uri, setUri] = useState("");
+  const [serviceIcon, setServiceIcon] = useState<string | null>(null);
   const [uriError, setUriError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [host, setHost] = useState("");
@@ -6882,6 +6897,7 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
       return;
     }
     setValidationError(null);
+    onServiceIconChange(serviceIcon);
     if (protocol === "telnet") {
       onConnectTelnet({
         host: host.trim(),
@@ -7284,6 +7300,10 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
                 )}
               </>
             )}
+          </div>
+          <div className="quick-connect-icon">
+            <span>Icon <span className="optional">optional · applied if you save the session</span></span>
+            <ServiceIconPicker value={serviceIcon} protocol={protocol.toUpperCase()} onChange={setServiceIcon} />
           </div>
         </div>
 
