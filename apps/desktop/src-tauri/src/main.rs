@@ -219,6 +219,14 @@ struct VaultCredentialRequest {
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct VaultImportKeyRequest {
+    credential_id: String,
+    path: String,
+    portable: bool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct VaultPresenceRequest {
     credential_ids: Vec<String>,
 }
@@ -1034,6 +1042,47 @@ fn vault_put(vault: State<'_, PlatformVault>, payload: VaultPutRequest) -> Resul
     vault
         .put(&credential_id, &secret)
         .map_err(|error| error.to_string())?;
+    Ok(credential_id.to_string())
+}
+
+/// True when the text looks like an SSH private key (OpenSSH, PEM or PuTTY).
+fn looks_like_private_key(text: &str) -> bool {
+    text.contains("PRIVATE KEY-----") || text.starts_with("PuTTY-User-Key-File-")
+}
+
+/// Reads an SSH private-key file natively and stores its text in a vault, so
+/// the key can later be used as `vault:<reference>`. The key never reaches the
+/// renderer. A portable vault is preferred for keys: platform keyrings limit
+/// the size of an entry.
+#[tauri::command]
+fn vault_import_key_file(
+    vault: State<'_, PlatformVault>,
+    portable: State<'_, PortableVaultState>,
+    payload: VaultImportKeyRequest,
+) -> Result<String, String> {
+    let credential_id =
+        CredentialId::new(payload.credential_id).map_err(|error| error.to_string())?;
+    let path = expand_user_path(payload.path.trim());
+    let text = mobarust_ssh::read_private_key_text(&path).map_err(|error| error.to_string())?;
+    if !looks_like_private_key(&text) {
+        return Err("this file does not look like an SSH private key".into());
+    }
+    if payload.portable {
+        let mut current = portable
+            .vault
+            .lock()
+            .map_err(|_| "portable vault state lock poisoned".to_owned())?;
+        let unlocked = current
+            .as_mut()
+            .ok_or_else(|| "portable vault is locked".to_owned())?;
+        unlocked
+            .put(&credential_id, SecretMaterial::from_zeroizing(text))
+            .map_err(|error| error.to_string())?;
+    } else {
+        vault
+            .put(&credential_id, &SecretMaterial::from_zeroizing(text))
+            .map_err(|error| error.to_string())?;
+    }
     Ok(credential_id.to_string())
 }
 
@@ -2604,7 +2653,7 @@ fn main() {
                 }
             }
             let portable_dir = detect_portable_data_dir();
-            let (data_dir, portable_enabled) = match portable_dir {
+            let (data_dir, _portable_mode) = match portable_dir {
                 Some(path) => (path, true),
                 None => (
                     app.path()
@@ -2620,8 +2669,10 @@ fn main() {
                 platform: platform_vault,
                 portable: Arc::clone(&portable_vault),
             });
+            // The encrypted vault file is always available (created only on an
+            // explicit action); portable mode merely relocates the data directory.
             app.manage(PortableVaultState {
-                enabled: portable_enabled,
+                enabled: true,
                 path: data_dir.join("vault.bin"),
                 vault: portable_vault,
             });
@@ -2678,6 +2729,7 @@ fn main() {
             vault_put,
             vault_delete,
             vault_presence,
+            vault_import_key_file,
             portable_vault_status,
             portable_vault_create,
             portable_vault_unlock,
@@ -2809,6 +2861,17 @@ fn open_remote_editor_blocks_exit_until_released() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_ssh_private_key_text_is_importable_into_a_vault() {
+        use super::looks_like_private_key;
+        assert!(looks_like_private_key(
+            "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n"
+        ));
+        assert!(looks_like_private_key("PuTTY-User-Key-File-3: ssh-ed25519\n"));
+        assert!(!looks_like_private_key("ssh-ed25519 AAAAC3Nza public key"));
+        assert!(!looks_like_private_key("just some text file"));
+    }
+
     use super::{
         MAX_NATIVE_PICKER_PATHS, Protocol, SessionRecord, SessionStore, SshConnectFailure,
         SshError, cli_message, diagnostic_export, native_picker_file_name, native_picker_paths,

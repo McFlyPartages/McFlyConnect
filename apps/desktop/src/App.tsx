@@ -5947,6 +5947,8 @@ function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, 
   const [busy, setBusy] = useState(false);
   const portableReady = portableVaultStatus?.enabled && portableVaultStatus.unlocked;
   const secretRef = useRef<HTMLInputElement>(null);
+  const [keyFilePath, setKeyFilePath] = useState("");
+  const [importNotice, setImportNotice] = useState("");
   const [presence, setPresence] = useState<Record<string, boolean>>({});
   const [portableIds, setPortableIds] = useState<string[]>([]);
 
@@ -5960,6 +5962,7 @@ function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, 
     for (const session of sessions) {
       const auth = session.auth;
       if (auth.kind === "password" || auth.kind === "keyboardInteractive" || auth.kind === "privateKey") add(auth.credentialRef, session.name);
+      if (auth.kind === "privateKey" && auth.keyRef.trim().startsWith("vault:")) add(auth.keyRef.trim().slice("vault:".length), session.name);
       add(session.remote_desktop_profile?.gateway?.credential_ref, session.name);
     }
     return found;
@@ -5992,6 +5995,25 @@ function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, 
       backend: (inPortable && !inPlatform ? "portable" : "platform") as VaultBackend,
     };
   }), [usedBy, portableIds, presence]);
+
+  const importKeyFile = async () => {
+    const reference = credentialId.trim();
+    if (!reference || !keyFilePath.trim() || !IS_TAURI) return;
+    const existing = entries.find((entry) => entry.id === reference && entry.stored);
+    if (existing && !await confirmAction(`Replace what is stored under “${reference}” with this key file?`)) return;
+    setBusy(true);
+    setImportNotice("");
+    try {
+      await invoke("vault_import_key_file", { payload: { credentialId: reference, path: keyFilePath.trim(), portable: backend === "portable" } });
+      setKeyFilePath("");
+      setImportNotice(`Key stored under “${reference}”. In a session, use the private key path vault:${reference}`);
+      await refreshPresence();
+    } catch (error) {
+      setImportNotice(`Import failed: ${String(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const close = () => {
     setSecret("");
@@ -6043,6 +6065,14 @@ function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, 
       <label>Credential reference<input required data-initial-focus value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder="prod-bastion-password" autoComplete="off" /><small>Letters, numbers, dots, dashes, and underscores only.</small></label>
       <label>Secret<input ref={secretRef} required type={showSecret ? "text" : "password"} value={secret} onChange={(event) => setSecret(event.target.value)} placeholder="Enter only for this explicit save" autoComplete="new-password" /><button type="button" className="outline-button" onClick={() => setShowSecret((visible) => !visible)}>{showSecret ? "Hide while typing" : "Show while typing"}</button><small>The field is cleared after the native operation. It is not persisted in app state.</small></label>
       <label>Storage backend<select value={backend} onChange={(event) => setBackend(event.target.value as VaultBackend)}><option value="platform">Platform secure store</option><option value="portable" disabled={!portableReady}>Encrypted portable vault{portableReady ? "" : " (unlock in Settings)"}</option></select></label>
+    </div>
+    <div className="credential-modal-body">
+      <label>SSH private key file <span className="optional">optional · import into the reference above</span>
+        <input value={keyFilePath} onChange={(event) => setKeyFilePath(event.target.value)} placeholder="~/.ssh/id_ed25519" autoComplete="off" />
+        <small>The file is read natively and stored in the selected backend (prefer the encrypted portable vault: system keyrings limit entry size). Then set the session's key path to vault:&lt;reference&gt;.</small>
+      </label>
+      <div><button type="button" className="outline-button" onClick={() => void importKeyFile()} disabled={busy || !credentialId.trim() || !keyFilePath.trim() || (backend === "portable" && !portableReady)}><KeyRound size={13} /> Import key file into vault</button></div>
+      {importNotice && <small role="status">{importNotice}</small>}
     </div>
     <div className="credential-modal-note"><KeyRound size={14} /><span>{backend === "portable" ? "Encrypted portable storage uses the explicit unlock passphrase and is kept separate from the platform keyring." : "Uses macOS Keychain, Windows Credential Manager, or Linux Secret Service through Rust."} No vault operation runs until you confirm.</span></div>
     <div className="session-editor-footer"><button type="button" className="outline-button danger-button" onClick={() => void remove()} disabled={busy || !credentialId.trim() || (backend === "portable" && !portableReady)}><Trash2 size={14} /> Delete reference</button><div><button type="button" className="outline-button" onClick={close} disabled={busy}>Cancel</button><button type="submit" className="primary-button" disabled={busy || !credentialId.trim() || !secret || (backend === "portable" && !portableReady)}>{busy ? "Saving…" : entries.some((entry) => entry.id === credentialId.trim() && entry.stored) ? "Replace secret" : "Save secret"}</button></div></div>
@@ -6589,7 +6619,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             {authKind === "privateKey" && <label className="quick-connect-wide">
               Private key path or reference
               <input value={keyRef} onChange={(event) => setKeyRef(event.target.value)} placeholder="path or approved key reference" />
-              <small>Only this non-secret path crosses IPC. The key file is never opened by the editor.</small>
+              <small>Only this non-secret path crosses IPC. The key file is never opened by the editor. Use <code>vault:reference</code> for a key stored in a credential vault.</small>
             </label>}
             {(authKind === "password" || authKind === "keyboardInteractive" || authKind === "privateKey") && <label className="quick-connect-wide">
               {authKind === "privateKey" ? "Passphrase credential reference" : authKind === "keyboardInteractive" ? "Response credential reference" : "Credential reference"}
@@ -6728,7 +6758,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
         <div className="settings-section">
           <span className="settings-section-label">Portable encrypted vault</span>
           <div className="settings-grid settings-vault-grid">
-            <div className="settings-vault-status"><strong>{portableVaultStatus?.enabled ? portableVaultStatus.unlocked ? "Unlocked" : portableVaultStatus.exists ? "Locked" : "Not created" : "Unavailable"}</strong><small>{portableVaultStatus?.enabled ? `File: ${portableVaultStatus.path}` : "Portable mode activates only when portable.flag is beside the executable."}</small></div>
+            <div className="settings-vault-status"><strong>{portableVaultStatus?.enabled ? portableVaultStatus.unlocked ? "Unlocked" : portableVaultStatus.exists ? "Locked" : "Not created" : "Unavailable"}</strong><small>{portableVaultStatus?.enabled ? `File: ${portableVaultStatus.path} · copy this file to another computer to move your vault (same passphrase)` : "Portable mode activates only when portable.flag is beside the executable."}</small></div>
             <label>Unlock passphrase<input type="password" value={portablePassphrase} onChange={(event) => setPortablePassphrase(event.target.value)} autoComplete="new-password" placeholder="Required for explicit vault action" /><small>Cleared after the native operation; never returned to React.</small></label>
             <div className="settings-vault-actions">{portableVaultStatus?.enabled && !portableVaultStatus.unlocked && portableVaultStatus.exists ? <button type="button" className="outline-button" onClick={() => void runPortableAction(onPortableUnlock)} disabled={portableBusy || !portablePassphrase}>Unlock</button> : null}{portableVaultStatus?.enabled && !portableVaultStatus.unlocked && !portableVaultStatus.exists ? <button type="button" className="outline-button" onClick={() => void runPortableAction(onPortableCreate)} disabled={portableBusy || !portablePassphrase}>Create encrypted vault</button> : null}{portableVaultStatus?.unlocked && <button type="button" className="outline-button danger-button" onClick={() => void onPortableLock()} disabled={portableBusy}>Lock vault</button>}</div>
           </div>

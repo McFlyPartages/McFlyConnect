@@ -3816,3 +3816,28 @@ fn rsa_keys_authenticate_in_openssh_and_pem_files() {
         ));
     });
 }
+
+#[test]
+fn a_private_key_held_in_a_vault_authenticates_without_a_key_file() {
+    let _pty = lock_macos_pty_scenario();
+    let runtime = tokio::runtime::Runtime::new().expect("create SSH test runtime");
+    runtime.block_on(async {
+        let fixture = LocalSshd::start().expect("start local sshd fixture");
+        let text = fs::read_to_string(&fixture.client_key).expect("read fixture key");
+        let mut options = fixture.options();
+        options.credentials = SshCredentials::private_key_text_secret(
+            fixture.username.clone(),
+            mobarust_ssh::Secret::new(text),
+            None,
+        );
+        let connection = SshConnection::connect(options)
+            .await
+            .expect("authenticate with a vault-held key");
+        let output = shell_output(&connection, b"printf 'MOBARUST_%s\\n' 'VAULT_KEY_OK'; exit\n").await;
+        assert!(output.contains("MOBARUST_VAULT_KEY_OK"));
+        connection
+            .disconnect()
+            .await
+            .expect("disconnect vault-key fixture");
+    });
+}

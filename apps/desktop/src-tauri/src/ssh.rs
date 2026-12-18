@@ -1985,6 +1985,17 @@ fn credentials_from_auth(
                         .map(|secret| SshSecret::from_zeroizing(secret.into_zeroizing()))
                 })
                 .transpose()?;
+            // `vault:<reference>`: the key itself lives in a credential vault (works
+            // with the encrypted portable vault, so it moves with the vault file).
+            if let Some(reference) = path.trim().strip_prefix("vault:") {
+                let key_id = CredentialId::new(reference.trim().to_owned())?;
+                let key_text = vault.get(&key_id)?;
+                return Ok(SshCredentials::private_key_text_secret(
+                    username,
+                    SshSecret::from_zeroizing(key_text.into_zeroizing()),
+                    passphrase,
+                ));
+            }
             if passphrase.is_none() {
                 return Ok(SshCredentials::private_key_prompt(
                     prompt.username.clone(),
