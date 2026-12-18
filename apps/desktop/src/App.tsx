@@ -43,6 +43,7 @@ import { remoteChildPath, remoteParentPath } from "./remote-path";
 import { quoteRemotePromptPath } from "./remote-prompt";
 import { dropHitsPanel, MAX_DROPPED_UPLOADS, normalizeDroppedUploadPaths } from "./transfer-input";
 import desktopPackage from "../package.json";
+import brandIconUrl from "./assets/brand/mcflyconnect-app-icon.svg";
 import { ServiceIcon, ServiceIconPicker } from "./ServiceIcon";
 import { broadcastTargetLabels, clampSidebarWidth, clampSftpDockWidth, folderTree, inFolder, normalizeFolder, pushClosed, readUiPref, resolveGroupName, runBounded, sshSessionIdsByFolder, writeUiPref, groupHue, parsePinnedGroups, parseRestoredTabs, SFTP_DOCK_DEFAULT, SFTP_DOCK_MAX, SFTP_DOCK_MIN, parseSessionAccents, sessionAccentOptions, type SessionAccent, preapproveStartup, startupPreapproved } from "./workspace-layout";
 import { MobaXtermImportDialog } from "./MobaXtermImportDialog";
@@ -4745,15 +4746,9 @@ function App() {
     <main className={`app-shell ${sidebarOpen ? "" : "sidebar-collapsed"} ${focusMode ? "focus-mode" : ""} ${railOpen ? "rail-open" : ""} theme-${colorTheme}`} style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties} onClick={() => tabMenu && setTabMenu(null)}>
       <header className="topbar">
         <div className="brand-lockup">
-          <div className="brand-mark" aria-hidden="true">
-            <svg className="brand-symbol" viewBox="0 0 32 32">
-              <path className="brand-glyph" d="M8 8.5L15 14L8 19.5" />
-              <rect className="brand-cursor" x="17" y="17.5" width="8" height="3.4" rx=".8" />
-              <circle className="brand-lamp" cx="9" cy="25.5" r="1.6" /><circle className="brand-lamp" cx="13.5" cy="25.5" r="1.6" />
-            </svg>
-          </div>
+          <div className="brand-mark" aria-hidden="true"><img className="brand-logo" src={brandIconUrl} alt="" draggable={false} /></div>
           <div>
-            <div className="brand-name">McFlyConnect</div>
+            <div className="brand-name">McFly<span>Connect</span></div>
             
           </div>
         </div>
@@ -7306,11 +7301,10 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
               </>
             )}
           </div>
-        </div>
-
-        <div className="quick-connect-icon">
-          <span>Icon <span className="optional">optional · applied if you save the session</span></span>
-          <ServiceIconPicker value={serviceIcon} protocol={protocol.toUpperCase()} onChange={setServiceIcon} />
+          <div className="quick-connect-icon">
+            <span>Icon <span className="optional">optional · applied if you save the session</span></span>
+            <ServiceIconPicker value={serviceIcon} protocol={protocol.toUpperCase()} onChange={setServiceIcon} />
+          </div>
         </div>
 
         {(validationError || error) && (

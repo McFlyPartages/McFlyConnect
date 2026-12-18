@@ -1,36 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- MobaRust mark: an instrument-panel prompt. Graphite tile, aluminium chevron, orange cursor, group lamps. -->
-  <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#34363a"/>
-      <stop offset="1" stop-color="#1a1b1d"/>
-    </linearGradient>
-    <linearGradient id="alu" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f4f2ec"/>
-      <stop offset="1" stop-color="#bdbbb5"/>
-    </linearGradient>
-    <radialGradient id="green" cx=".4" cy=".35" r=".7">
-      <stop offset="0" stop-color="#8fe29d"/>
-      <stop offset="1" stop-color="#3a9a4d"/>
-    </radialGradient>
-    <radialGradient id="amber" cx=".4" cy=".35" r=".7">
-      <stop offset="0" stop-color="#ffe08a"/>
-      <stop offset="1" stop-color="#d49a22"/>
-    </radialGradient>
-    <filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="14"/></filter>
-  </defs>
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#tile)"/>
-  <rect x="66" y="66" width="892" height="892" rx="198" fill="none" stroke="#5a5d62" stroke-width="4" opacity=".7"/>
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="none" stroke="#0d0e0f" stroke-width="6" opacity=".6"/>
-  <path d="M268 292 L460 452 L268 612" fill="none" stroke="url(#alu)" stroke-width="92" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="520" y="544" width="236" height="92" rx="18" fill="#ee6a2c"/>
-  <g>
-    <circle cx="300" cy="774" r="40" fill="#47b05c" filter="url(#glow)" opacity=".7"/>
-    <circle cx="420" cy="774" r="40" fill="#47b05c" filter="url(#glow)" opacity=".7"/>
-    <circle cx="540" cy="774" r="40" fill="#e7b53c" filter="url(#glow)" opacity=".6"/>
-    <circle cx="300" cy="774" r="34" fill="url(#green)"/>
-    <circle cx="420" cy="774" r="34" fill="url(#green)"/>
-    <circle cx="540" cy="774" r="34" fill="url(#amber)"/>
-    <circle cx="660" cy="774" r="34" fill="#3d4044"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#172B43"/><stop offset="1" stop-color="#111827"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#22D3EE"/><stop offset="1" stop-color="#0284C7"/></linearGradient></defs>
+<rect x="1" y="1" width="62" height="62" rx="14" fill="url(#bg)" stroke="#06B6D4" stroke-width="1.5"/>
+<rect x="8" y="11" width="43" height="39" rx="6" fill="#0B1C30" stroke="#7DD3FC" stroke-width="1.8"/>
+<path d="m17 23 8 7-8 7M30 37h8" fill="none" stroke="#F8FAFC" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="45" cy="44" r="14" fill="#0B2540" stroke="url(#g)" stroke-width="2.2"/>
+<path d="M31 44h28M45 30c6 6 6 22 0 28M45 30c-6 6-6 22 0 28M33 38h24M33 50h24" fill="none" stroke="#22D3EE" stroke-width="1.15"/>
 </svg>
