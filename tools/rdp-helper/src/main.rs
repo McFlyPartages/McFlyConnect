@@ -863,16 +863,41 @@ fn rdp_failure_text(error: &ironrdp_connector::ConnectorError) -> String {
     // Non-secret detail to tell apart bad credentials from an account that may
     // not use Remote Desktop: only the CredSSP error category, never its text.
     match error.kind() {
-        ConnectorErrorKind::Credssp(inner) => format!(
-            "{} (CredSSP: {:?})",
-            rdp_failure_message(error),
-            inner.error_type
-        ),
+        ConnectorErrorKind::Credssp(inner) => match inner.nstatus.map(|status| status.0) {
+            Some(status) => format!(
+                "{} (CredSSP: {:?}, server status 0x{status:08X}{})",
+                rdp_failure_message(error),
+                inner.error_type,
+                ntstatus_hint(status)
+            ),
+            None => format!(
+                "{} (CredSSP: {:?})",
+                rdp_failure_message(error),
+                inner.error_type
+            ),
+        },
         ConnectorErrorKind::AccessDenied => format!(
             "{} (access denied by the server)",
             rdp_failure_message(error)
         ),
         _ => rdp_failure_message(error).to_owned(),
+    }
+}
+
+/// Plain-language reading of the NTSTATUS a Windows server returns when it
+/// refuses the CredSSP logon (no secret involved). Unknown codes give no hint.
+fn ntstatus_hint(status: u32) -> &'static str {
+    match status {
+        0xC000_006D => ": wrong user name or password",
+        0xC000_006E => ": account restriction (e.g. blank password not allowed for network logon)",
+        0xC000_006F => ": logon outside the permitted hours",
+        0xC000_0070 => ": logon from this workstation is not allowed",
+        0xC000_0071 => ": password expired",
+        0xC000_0072 => ": account disabled",
+        0xC000_015B => ": this account may not log on through Remote Desktop",
+        0xC000_0224 => ": password must be changed at next logon",
+        0xC000_0234 => ": account locked out",
+        _ => "",
     }
 }
 
@@ -1569,6 +1594,13 @@ mod tests {
         .unwrap();
         let _ = config;
         assert_eq!(gateway.kind(), HelperCredentialKind::Gateway);
+    }
+
+    #[test]
+    fn ntstatus_hint_names_the_common_logon_refusals() {
+        assert!(ntstatus_hint(0xC000_006D).contains("password"));
+        assert!(ntstatus_hint(0xC000_015B).contains("Remote Desktop"));
+        assert_eq!(ntstatus_hint(0xDEAD_BEEF), "");
     }
 
     #[test]
