@@ -1517,6 +1517,8 @@ function App() {
   const [search, setSearch] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [quickConnectOpen, setQuickConnectOpen] = useState(false);
+  // Icon chosen in the quick-connect dialog, handed to the next "save this session" step (then cleared).
+  const pendingServiceIcon = useRef<string | null>(null);
   const [wslTerminalOpen, setWslTerminalOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -2723,6 +2725,8 @@ function App() {
   // Resolves to null on success, or a failure used by direct and group opening.
   // shareFrom: native terminal id of an open SSH tab whose authenticated connection carries the new shell.
   const connectSsh = useCallback(async (request: SshConnectRequest, offerSave = true, label?: string, origin?: TerminalOrigin, shareFrom?: string): Promise<SshConnectFailure | null> => {
+    const newServiceIcon = offerSave ? pendingServiceIcon.current : null;
+    if (offerSave) pendingServiceIcon.current = null;
     setConnectionError(null);
     setSessionNotice(null);
     if (!IS_TAURI) {
@@ -2769,7 +2773,7 @@ function App() {
         requestTerminalFocus(terminal.id);
         if (name?.trim()) {
           try {
-            await invoke("session_save_ssh", { payload: { name: name.trim(), request } });
+            await invoke("session_save_ssh", { payload: { name: name.trim(), request, icon: newServiceIcon ?? undefined } });
             refreshSavedSessions();
           } catch (error) {
             setConnectionError(`Connected, but the session could not be saved: ${String(error)}`);
@@ -2799,6 +2803,8 @@ function App() {
   }, [connectSsh]);
 
   const connectTelnet = useCallback(async (request: TelnetConnectRequest, offerSave = true, profileId?: string) => {
+    const newServiceIcon = offerSave ? pendingServiceIcon.current : null;
+    if (offerSave) pendingServiceIcon.current = null;
     setConnectionError(null);
     setSessionNotice(null);
     if (!IS_TAURI) {
@@ -2824,7 +2830,7 @@ function App() {
         const name = await promptText("Save this Telnet session as", suggestedName);
         if (name?.trim()) {
           try {
-            await invoke("session_save_telnet", { payload: { name: name.trim(), request } });
+            await invoke("session_save_telnet", { payload: { name: name.trim(), request, icon: newServiceIcon ?? undefined } });
             refreshSavedSessions();
           } catch (error) {
             setConnectionError(`Connected, but the Telnet session could not be saved: ${String(error)}`);
@@ -2838,6 +2844,8 @@ function App() {
   }, [recordAudit, refreshSavedSessions, showTerminalTab]);
 
   const connectSerial = useCallback(async (request: SerialConnectRequest, offerSave = true, profileId?: string) => {
+    const newServiceIcon = offerSave ? pendingServiceIcon.current : null;
+    if (offerSave) pendingServiceIcon.current = null;
     setConnectionError(null);
     setSessionNotice(null);
     if (!IS_TAURI) {
@@ -2863,7 +2871,7 @@ function App() {
         const name = await promptText("Save this serial profile as", suggestedName);
         if (name?.trim()) {
           try {
-            await invoke("session_save_serial", { payload: { name: name.trim(), request } });
+            await invoke("session_save_serial", { payload: { name: name.trim(), request, icon: newServiceIcon ?? undefined } });
             refreshSavedSessions();
           } catch (error) {
             setConnectionError(`Connected, but the serial profile could not be saved: ${String(error)}`);
@@ -2877,6 +2885,8 @@ function App() {
   }, [recordAudit, refreshSavedSessions, showTerminalTab]);
 
   const connectRemoteDesktop = useCallback(async (request: RemoteDesktopConnectRequest, offerSave = true, profileId?: string) => {
+    const newServiceIcon = offerSave ? pendingServiceIcon.current : null;
+    if (offerSave) pendingServiceIcon.current = null;
     if (request.protocol === "vnc" && request.allowInsecureVnc && !await confirmAction("VNC over TCP is unencrypted. Continue only if this target is trusted or protected by an external tunnel?")) {
       return;
     }
@@ -2898,7 +2908,7 @@ function App() {
       const suggestedName = `${request.username ? `${request.username}@` : ""}${request.host}`;
       const name = await promptText(`Save this ${request.protocol.toUpperCase()} session as`, suggestedName);
       if (name?.trim()) {
-        void invoke("session_save_remote_desktop", { payload: { name: name.trim(), request: { ...request, password: undefined } } })
+        void invoke("session_save_remote_desktop", { payload: { name: name.trim(), request: { ...request, password: undefined }, icon: newServiceIcon ?? undefined } })
           .then(() => {
             refreshSavedSessions();
             setSessionNotice(`Queued ${request.protocol.toUpperCase()} session and saved ${name.trim()}.`);
@@ -4976,7 +4986,7 @@ function App() {
         { label: "Broadcast input", hint: formatShortcut("Mod+Shift+D"), icon: Radio, run: () => { stopBroadcast(); setBroadcastOpen(true); } },
       ]} sessions={savedSessions.map((session) => ({ label: session.name, hint: session.protocol, icon: session.protocol === "LOCAL" ? TerminalIcon : Server, run: () => void connectSavedSession(session, true) }))} onClose={() => setPaletteOpen(false)} onNewTerminal={() => startNewTerminal()} onNewShell={startExplicitShell} onNewWslTerminal={openWslTerminalPicker} onQuickConnect={() => { setQuickConnectOpen(true); setPaletteOpen(false); }} onOpenFiles={openSftpView} onOpenSettings={() => { openSettings(); setPaletteOpen(false); }} onOpenCredentials={() => { setCredentialsOpen(true); setPaletteOpen(false); }} onOpenSnippets={() => { setSnippetsOpen(true); setPaletteOpen(false); }} onOpenMacros={() => { setMacrosOpen(true); setPaletteOpen(false); }} onOpenAudit={() => { setActiveView("audit"); setPaletteOpen(false); }} onToggleSidebar={() => { setSidebarOpen((open) => !open); setPaletteOpen(false); }} onFocusPane={focusPane} onSaveTerminalOutput={() => void saveTerminalOutput()} />}
       {helpOpen && <HelpModal keyboard={settings.keyboard} onClose={() => setHelpOpen(false)} />}
-      {quickConnectOpen && <QuickConnectDialog error={connectionError} onClose={() => { setQuickConnectOpen(false); setConnectionError(null); }} onConnectSsh={connectNewSsh} onConnectTelnet={connectTelnet} onConnectSerial={connectSerial} onConnectRemoteDesktop={connectRemoteDesktop} />}
+      {quickConnectOpen && <QuickConnectDialog error={connectionError} onServiceIconChange={(icon) => { pendingServiceIcon.current = icon; }} onClose={() => { setQuickConnectOpen(false); setConnectionError(null); }} onConnectSsh={connectNewSsh} onConnectTelnet={connectTelnet} onConnectSerial={connectSerial} onConnectRemoteDesktop={connectRemoteDesktop} />}
       {tunnelDraft && <TunnelDialog kind={tunnelDraft.kind} onClose={() => setTunnelDraft(null)} onStart={startTunnel} />}
       {wslTerminalOpen && <WslTerminalDialog onClose={() => setWslTerminalOpen(false)} onSelect={startWslTerminal} />}
       {editingSession && <SessionEditor session={editingSession} savedAccent={sessionAccents.get(editingSession.id) ?? "default"} savedRunWithoutAsking={startupPreapproved(editingSession.id, editingSession.startup_command)} onClose={() => setEditingSession(null)} onSave={saveEditedSession} onDuplicate={duplicateSavedSession} />}
@@ -6790,9 +6800,10 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
   );
 }
 
-function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onConnectSerial, onConnectRemoteDesktop }: { error: string | null; onClose: () => void; onConnectSsh: (request: SshConnectRequest) => void; onConnectTelnet: (request: TelnetConnectRequest) => void; onConnectSerial: (request: SerialConnectRequest) => void; onConnectRemoteDesktop: (request: RemoteDesktopConnectRequest) => void }) {
+function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh, onConnectTelnet, onConnectSerial, onConnectRemoteDesktop }: { error: string | null; onClose: () => void; onServiceIconChange: (icon: string | null) => void; onConnectSsh: (request: SshConnectRequest) => void; onConnectTelnet: (request: TelnetConnectRequest) => void; onConnectSerial: (request: SerialConnectRequest) => void; onConnectRemoteDesktop: (request: RemoteDesktopConnectRequest) => void }) {
   const hostInput = useRef<HTMLInputElement>(null);
   const [uri, setUri] = useState("");
+  const [serviceIcon, setServiceIcon] = useState<string | null>(null);
   const [uriError, setUriError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [host, setHost] = useState("");
@@ -6891,6 +6902,7 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
       return;
     }
     setValidationError(null);
+    onServiceIconChange(serviceIcon);
     if (protocol === "telnet") {
       onConnectTelnet({
         host: host.trim(),
@@ -7294,6 +7306,11 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
               </>
             )}
           </div>
+        </div>
+
+        <div className="quick-connect-icon">
+          <span>Icon <span className="optional">optional · applied if you save the session</span></span>
+          <ServiceIconPicker value={serviceIcon} protocol={protocol.toUpperCase()} onChange={setServiceIcon} />
         </div>
 
         {(validationError || error) && (

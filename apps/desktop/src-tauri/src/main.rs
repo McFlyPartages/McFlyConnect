@@ -124,6 +124,9 @@ struct DiagnosticExport {
 struct SaveSshSessionRequest {
     name: String,
     request: SshConnectRequest,
+    /// Service icon chosen in the quick-connect dialog (`family/name`), validated on save.
+    #[serde(default)]
+    icon: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -131,6 +134,9 @@ struct SaveSshSessionRequest {
 struct SaveSerialSessionRequest {
     name: String,
     request: SerialConnectRequest,
+    /// Service icon chosen in the quick-connect dialog (`family/name`), validated on save.
+    #[serde(default)]
+    icon: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -138,6 +144,9 @@ struct SaveSerialSessionRequest {
 struct SaveTelnetSessionRequest {
     name: String,
     request: TelnetConnectRequest,
+    /// Service icon chosen in the quick-connect dialog (`family/name`), validated on save.
+    #[serde(default)]
+    icon: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -145,6 +154,9 @@ struct SaveTelnetSessionRequest {
 struct SaveRemoteDesktopSessionRequest {
     name: String,
     request: RemoteDesktopConnectRequest,
+    /// Service icon chosen in the quick-connect dialog (`family/name`), validated on save.
+    #[serde(default)]
+    icon: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -1322,7 +1334,7 @@ fn session_save_ssh(
     store: State<'_, Mutex<SessionStore>>,
     payload: SaveSshSessionRequest,
 ) -> Result<SessionRecord, String> {
-    let SaveSshSessionRequest { name, request } = payload;
+    let SaveSshSessionRequest { name, request, icon } = payload;
     ssh::validate_ssh_connection_policy(&request).map_err(|error| error.to_string())?;
     if let Some(x11) = &request.x11 {
         mcflyconnect_ssh::X11ForwardingOptions::parse(&x11.display, x11.single_connection)
@@ -1368,7 +1380,7 @@ fn session_save_ssh(
         _ => return Err("cannot save an SSH session with incomplete authentication".into()),
     };
     let session = SessionRecord {
-        icon: None,
+        icon,
         id: SessionId::new(),
         name,
         protocol: Protocol::Ssh,
@@ -1448,9 +1460,9 @@ fn session_save_serial(
     store: State<'_, Mutex<SessionStore>>,
     payload: SaveSerialSessionRequest,
 ) -> Result<SessionRecord, String> {
-    let SaveSerialSessionRequest { name, request } = payload;
+    let SaveSerialSessionRequest { name, request, icon } = payload;
     let session = SessionRecord {
-        icon: None,
+        icon,
         id: SessionId::new(),
         name,
         protocol: Protocol::Serial,
@@ -1503,7 +1515,7 @@ fn session_save_telnet(
     store: State<'_, Mutex<SessionStore>>,
     payload: SaveTelnetSessionRequest,
 ) -> Result<SessionRecord, String> {
-    let SaveTelnetSessionRequest { name, request } = payload;
+    let SaveTelnetSessionRequest { name, request, icon } = payload;
     let TelnetConnectRequest {
         host,
         port,
@@ -1517,7 +1529,7 @@ fn session_save_telnet(
         mcflyconnect_telnet::TelnetEncoding::Windows1252 => "windows-1252",
     };
     let session = SessionRecord {
-        icon: None,
+        icon,
         id: SessionId::new(),
         name,
         protocol: Protocol::Telnet,
@@ -1562,7 +1574,7 @@ fn session_save_remote_desktop(
     payload: SaveRemoteDesktopSessionRequest,
 ) -> Result<SessionRecord, String> {
     remote_desktop::validate_request(&payload.request)?;
-    let SaveRemoteDesktopSessionRequest { name, request } = payload;
+    let SaveRemoteDesktopSessionRequest { name, request, icon } = payload;
     let protocol = match request.protocol {
         mcflyconnect_remote_desktop::DesktopProtocol::Rdp => Protocol::Rdp,
         mcflyconnect_remote_desktop::DesktopProtocol::Vnc => Protocol::Vnc,
@@ -1582,7 +1594,7 @@ fn session_save_remote_desktop(
         AuthMethod::Password { credential_ref }
     };
     let session = SessionRecord {
-        icon: None,
+        icon,
         id: SessionId::new(),
         name,
         protocol,

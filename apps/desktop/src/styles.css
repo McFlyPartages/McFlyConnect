@@ -791,3 +791,5 @@ label small { font-size: 11px; }
 .icon-picker-grid button:hover { border-color: var(--line-strong); }
 .icon-picker-grid button.selected { border-color: var(--accent, var(--amber)); background: var(--panel-soft); }
 .icon-picker button:focus-visible { outline: 2px solid var(--accent, var(--amber)); outline-offset: 2px; }
+.quick-connect-icon { flex-shrink: 0; display: grid; gap: 6px; padding: 8px 4px 0; }
+.quick-connect-icon > span { color: var(--muted); font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; }
