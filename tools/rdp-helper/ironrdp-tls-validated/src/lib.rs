@@ -22,7 +22,7 @@ mod implementation;
 compile_error!("select exactly one TLS backend: `rustls` or `stub`");
 
 #[cfg(any(feature = "stub", feature = "rustls"))]
-pub use implementation::{TlsStream, negotiated, upgrade};
+pub use implementation::{TlsStream, negotiated, set_pinned_sha256, take_rejection, upgrade};
 
 /// Install the ring provider for the isolated local RDP fixture process.
 ///
@@ -39,6 +39,15 @@ pub fn install_fixture_crypto_provider() {
 #[cfg(any(feature = "stub", feature = "rustls"))]
 pub fn validate_server_name(value: &str) -> std::io::Result<()> {
     implementation::validate_server_name(value)
+}
+
+/// Why the last server certificate was refused: its SHA-256 fingerprint
+/// (uppercase hex, colon separated) and whether a pinned fingerprint was set
+/// and did not match (certificate changed) rather than simply being untrusted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CertificateRejection {
+    pub sha256: String,
+    pub pin_mismatch: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

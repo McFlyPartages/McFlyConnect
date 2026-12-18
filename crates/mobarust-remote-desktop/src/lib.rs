@@ -253,6 +253,11 @@ pub struct HelperLaunchConfig {
     /// Defaults to false so old configs remain loopback-only.
     #[serde(default)]
     pub allow_insecure_vnc: bool,
+    /// RDP only: exact server certificate to trust, as the hexadecimal SHA-256
+    /// of its DER encoding (colons allowed). When absent, the platform trust
+    /// store decides. Not a secret.
+    #[serde(default)]
+    pub pinned_cert_sha256: Option<String>,
     /// Opaque vault identifier. The secret value is never part of this type.
     pub credential_ref: String,
     #[serde(default = "default_remote_desktop_reconnect_enabled")]
@@ -280,6 +285,7 @@ impl fmt::Debug for HelperLaunchConfig {
             .field("clipboard_enabled", &self.clipboard_enabled)
             .field("vnc_quality", &self.vnc_quality)
             .field("allow_insecure_vnc", &self.allow_insecure_vnc)
+            .field("pinned_cert_sha256", &self.pinned_cert_sha256)
             .field("credential_ref", &"<opaque-reference>")
             .field("reconnect_enabled", &self.reconnect_enabled)
             .field("reconnect_attempts", &self.reconnect_attempts)
@@ -401,6 +407,12 @@ fn validate_metadata(
     Ok(())
 }
 
+/// SHA-256 fingerprint as 64 hexadecimal digits; `:` separators are allowed.
+pub fn is_sha256_hex_fingerprint(value: &str) -> bool {
+    let digits: String = value.chars().filter(|character| *character != ':').collect();
+    digits.len() == 64 && digits.chars().all(|character| character.is_ascii_hexdigit())
+}
+
 pub fn validate_gateway_endpoint(value: &str) -> Result<(), HelperProtocolError> {
     validate_metadata("gateway endpoint", value, MAX_GATEWAY_ENDPOINT_BYTES)?;
     let (host, port) = if let Some(rest) = value.strip_prefix('[') {
@@ -489,6 +501,11 @@ impl HelperLaunchConfig {
                 MAX_CREDENTIAL_REFERENCE_BYTES,
             )?;
         }
+        if let Some(pin) = self.pinned_cert_sha256.as_deref() {
+            if self.protocol != DesktopProtocol::Rdp || !is_sha256_hex_fingerprint(pin) {
+                return Err(HelperProtocolError::InvalidPinnedCertificate);
+            }
+        }
         if self.color_depth == 0 {
             return Err(HelperProtocolError::InvalidColorDepth);
         }
@@ -549,6 +566,9 @@ impl HelperLaunchConfig {
             }
             if self.clipboard_enabled {
                 arguments.push("--clipboard-enabled".into());
+            }
+            if let Some(pin) = self.pinned_cert_sha256.as_deref() {
+                arguments.extend(["--pinned-cert-sha256".into(), pin.into()]);
             }
             if let Some(endpoint) = self.gateway_endpoint.as_deref() {
                 arguments.extend(["--gateway-endpoint".into(), endpoint.into()]);
@@ -915,6 +935,8 @@ pub enum HelperProtocolError {
     MissingGatewayField,
     #[error("RDP gateway endpoint must be an explicit host:port target")]
     InvalidGatewayEndpoint,
+    #[error("pinned certificate fingerprint must be 64 hexadecimal digits (SHA-256) and is RDP-only")]
+    InvalidPinnedCertificate,
     #[error("helper color depth must be non-zero")]
     InvalidColorDepth,
     #[error("helper RDP color depth {depth} is unsupported; use 16 or 32")]
@@ -1334,6 +1356,31 @@ fn helper_command(config: &HelperLaunchConfig) -> tokio::process::Command {
 mod tests {
     use super::*;
 
+    #[test]
+    fn pinned_certificate_is_validated_and_passed_to_the_rdp_helper() {
+        let pin = vec!["ab"; 32].join(":");
+        let mut config = launch_config();
+        config.pinned_cert_sha256 = Some(pin.clone());
+        assert_eq!(config.validate(), Ok(()));
+        let arguments = config.process_arguments();
+        let position = arguments
+            .iter()
+            .position(|argument| argument == "--pinned-cert-sha256")
+            .expect("pin argument");
+        assert_eq!(arguments[position + 1], pin);
+
+        config.pinned_cert_sha256 = Some("not-a-fingerprint".into());
+        assert_eq!(
+            config.validate(),
+            Err(HelperProtocolError::InvalidPinnedCertificate)
+        );
+        config.pinned_cert_sha256 = None;
+        assert!(!config
+            .process_arguments()
+            .iter()
+            .any(|argument| argument == "--pinned-cert-sha256"));
+    }
+
     fn launch_config() -> HelperLaunchConfig {
         HelperLaunchConfig {
             program: PathBuf::from("/opt/mobarust/bin/mobarust-rdp-helper"),
@@ -1345,6 +1392,7 @@ mod tests {
             gateway_endpoint: None,
             gateway_username: None,
             gateway_credential_ref: None,
+            pinned_cert_sha256: None,
             display: DisplaySize {
                 width: 1280,
                 height: 800,

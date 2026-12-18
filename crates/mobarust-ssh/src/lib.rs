@@ -571,6 +571,12 @@ pub enum SshCredentials {
         /// Asked only when the key is encrypted and no passphrase was supplied.
         responder: Option<InteractiveResponder>,
     },
+    /// A private key whose text comes from a credential vault (no file on disk).
+    PrivateKeyText {
+        username: String,
+        text: Secret,
+        passphrase: Option<Secret>,
+    },
     Agent {
         username: String,
     },
@@ -635,6 +641,19 @@ impl SshCredentials {
         }
     }
 
+    /// A private key held in a credential vault, optionally encrypted by a passphrase.
+    pub fn private_key_text_secret(
+        username: impl Into<String>,
+        text: Secret,
+        passphrase: Option<Secret>,
+    ) -> Self {
+        Self::PrivateKeyText {
+            username: username.into(),
+            text,
+            passphrase,
+        }
+    }
+
     /// Ask for the passphrase, after host-key verification, if the key needs one.
     pub fn private_key_prompt<F, Fut>(
         username: impl Into<String>,
@@ -693,6 +712,7 @@ impl SshCredentials {
         match self {
             Self::Password { username, .. }
             | Self::PrivateKey { username, .. }
+            | Self::PrivateKeyText { username, .. }
             | Self::Agent { username }
             | Self::KeyboardInteractive { username, .. }
             | Self::KeyboardInteractivePrompt { username, .. } => username,
@@ -702,7 +722,7 @@ impl SshCredentials {
     fn method_name(&self) -> &'static str {
         match self {
             Self::Password { .. } => "password",
-            Self::PrivateKey { .. } => "private-key",
+            Self::PrivateKey { .. } | Self::PrivateKeyText { .. } => "private-key",
             Self::Agent { .. } => "agent",
             Self::KeyboardInteractive { .. } => "keyboard-interactive",
             Self::KeyboardInteractivePrompt { .. } => "keyboard-interactive-prompt",
@@ -2336,6 +2356,35 @@ fn validate_sftp_directory_batch(entry_count: usize) -> Result<(), SshError> {
     }
 }
 
+/// Public-key authentication from the key's text (file content or vault entry).
+async fn authenticate_with_key_text(
+    handle: &mut client::Handle<ClientHandler>,
+    username: String,
+    text: &str,
+    passphrase: Option<&str>,
+) -> Result<client::AuthResult, SshError> {
+    let decoded = russh::keys::decode_secret_key(text, passphrase);
+    let rsa = match &decoded {
+        Ok(key) => key.key_data().rsa().and_then(rsa::RsaSigner::from_openssh),
+        Err(_) => rsa::RsaSigner::from_pem(text),
+    };
+    if let Some(mut signer) = rsa {
+        let public = signer
+            .public_key()
+            .ok_or(SshError::PrivateKey(russh::keys::Error::CouldNotReadKey))?;
+        let hash = rsa_hash(handle).await?;
+        return handle
+            .authenticate_publickey_with(username, public, hash, &mut signer)
+            .await
+            .map_err(|_| SshError::AuthenticationRejected);
+    }
+    let key = decoded.map_err(map_private_key_error)?;
+    handle
+        .authenticate_publickey(username, PrivateKeyWithHashAlg::new(Arc::new(key), None))
+        .await
+        .map_err(SshError::Transport)
+}
+
 async fn authenticate(
     handle: &mut client::Handle<ClientHandler>,
     credentials: SshCredentials,
@@ -2352,27 +2401,26 @@ async fn authenticate(
             ..
         } => {
             let text = read_private_key(&path)?;
-            let decoded =
-                russh::keys::decode_secret_key(&text, passphrase.as_ref().map(Secret::as_str));
-            let rsa = match &decoded {
-                Ok(key) => key.key_data().rsa().and_then(rsa::RsaSigner::from_openssh),
-                Err(_) => rsa::RsaSigner::from_pem(&text),
-            };
-            if let Some(mut signer) = rsa {
-                let public = signer
-                    .public_key()
-                    .ok_or(SshError::PrivateKey(russh::keys::Error::CouldNotReadKey))?;
-                let hash = rsa_hash(handle).await?;
-                return handle
-                    .authenticate_publickey_with(username, public, hash, &mut signer)
-                    .await
-                    .map_err(|_| SshError::AuthenticationRejected);
-            }
-            let key = decoded.map_err(map_private_key_error)?;
-            handle
-                .authenticate_publickey(username, PrivateKeyWithHashAlg::new(Arc::new(key), None))
-                .await
-                .map_err(SshError::Transport)
+            authenticate_with_key_text(
+                handle,
+                username,
+                &text,
+                passphrase.as_ref().map(Secret::as_str),
+            )
+            .await
+        }
+        SshCredentials::PrivateKeyText {
+            username,
+            text,
+            passphrase,
+        } => {
+            authenticate_with_key_text(
+                handle,
+                username,
+                text.as_str(),
+                passphrase.as_ref().map(Secret::as_str),
+            )
+            .await
         }
         SshCredentials::Agent { username } => authenticate_with_agent(handle, username).await,
         SshCredentials::KeyboardInteractive { username, response } => {
@@ -2467,6 +2515,12 @@ async fn rsa_hash(handle: &client::Handle<ClientHandler>) -> Result<Option<HashA
         .map_err(SshError::Transport)?
         .flatten()
         .or(Some(HashAlg::Sha256)))
+}
+
+/// Reads a private-key file for an explicit import into a credential vault
+/// (size-bounded, regular files only). Nothing is returned to a renderer.
+pub fn read_private_key_text(path: &std::path::Path) -> Result<Zeroizing<String>, SshError> {
+    read_private_key(path)
 }
 
 fn read_private_key(path: &std::path::Path) -> Result<Zeroizing<String>, SshError> {

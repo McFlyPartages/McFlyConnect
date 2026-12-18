@@ -105,7 +105,21 @@ fn stage_helpers() -> Result<(), String> {
     // isolated development checks, but never put that candidate in a normal
     // application bundle until its dependency chain is fixed and re-audited.
     let helpers = [("tools/vnc-helper/Cargo.toml", "mobarust-vnc-helper")];
-    remove_unshippable_rdp_helper(&staging_directory, executable_suffix)?;
+    // Fork opt-in: MOBARUST_BUNDLE_EXPERIMENTAL_RDP=1 stages the experimental RDP
+    // helper so that a locally built package can be tested against a real server.
+    // Default behaviour is unchanged (the helper is removed from the bundle).
+    if std::env::var("MOBARUST_BUNDLE_EXPERIMENTAL_RDP").as_deref() == Ok("1") {
+        build_and_stage_helper(
+            &repository_root,
+            &staging_directory,
+            "tools/rdp-helper/Cargo.toml",
+            "mobarust-rdp-helper",
+            executable_suffix,
+        )?;
+        println!("WARNING: experimental RDP helper included in this bundle (opt-in)");
+    } else {
+        remove_unshippable_rdp_helper(&staging_directory, executable_suffix)?;
+    }
 
     for (manifest, binary) in helpers {
         build_and_stage_helper(

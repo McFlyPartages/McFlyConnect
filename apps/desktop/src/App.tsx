@@ -219,6 +219,9 @@ type RemoteDesktopConnectRequest = {
   gatewayUsername?: string;
   gatewayCredentialId?: string;
   credentialId?: string;
+  /** Typed for this connection only; never saved, never sent when saving a profile. */
+  password?: string;
+  pinnedCertSha256?: string;
   width: number;
   height: number;
   colorDepth: number;
@@ -1066,12 +1069,13 @@ function TerminalViewport({ label, theme, workspaceId, instanceKey, remoteSessio
   return <div className="terminal-host" ref={hostRef} role="group" aria-label={`${label} · ${remoteProtocol ? remoteProtocol.toUpperCase() : "local"} terminal`} />;
 }
 
-function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChange, onNativeTerminalId }: {
+function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChange, onNativeTerminalId, onTrustCertificate }: {
   workspaceId: string;
   instanceKey: number;
   request: RemoteDesktopConnectRequest;
   onStatusChange: (workspaceId: string, status: TerminalStatus) => void;
   onNativeTerminalId: (workspaceId: string, terminalId: string | null) => void;
+  onTrustCertificate: (workspaceId: string, fingerprint: string, changed: boolean) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -1083,6 +1087,7 @@ function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChan
   const [remoteClipboard, setRemoteClipboard] = useState<string | null>(null);
   const [clipboardCopied, setClipboardCopied] = useState(false);
   const [connectAttempt, setConnectAttempt] = useState(0);
+  const [fingerprintCopied, setFingerprintCopied] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
   const lastRemotePointerRef = useRef<RemoteDesktopPoint | null>(null);
@@ -1391,7 +1396,25 @@ function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChan
   return <div className="remote-desktop-viewport" ref={hostRef} aria-label={`${request.protocol.toUpperCase()} remote desktop`}>
     <canvas ref={canvasRef} className="remote-desktop-canvas" tabIndex={0} onKeyDown={(event) => sendKey(event, true)} onKeyUp={(event) => sendKey(event, false)} onPointerDown={capturePointer} onPointerUp={releasePointer} onPointerCancel={releasePointer} onPointerMove={(event) => event.buttons > 0 && sendPointer(event, true)} onWheel={sendWheel} onPaste={paste} onContextMenu={(event) => event.preventDefault()} />
     {remoteClipboard !== null && <div className="remote-desktop-clipboard" role="status" aria-live="polite"><div><strong>Remote clipboard received</strong><small>Review it before copying to this computer.</small></div><button type="button" className="outline-button" onClick={() => void copyRemoteClipboard()}><Copy size={13} />{clipboardCopied ? "Copied" : "Copy text"}</button><button type="button" className="outline-button" onClick={dismissRemoteClipboard}>Dismiss</button></div>}
-    {error && <div className="remote-desktop-reconnect" role="alert"><div><strong>Remote desktop unavailable</strong><small>{error}</small></div><button type="button" className="outline-button" onClick={() => setConnectAttempt((attempt) => attempt + 1)}><RefreshCw size={13} />Reconnect</button></div>}
+    {error && (() => {
+      // The RDP helper reports the refused server certificate as an uppercase,
+      // colon-separated SHA-256 fingerprint (64 hex digits).
+      const certificateFingerprint = request.protocol === "rdp" ? error.match(/((?:[0-9A-F]{2}:){31}[0-9A-F]{2})/)?.[1] : undefined;
+      const certificateChanged = error.includes("certificate changed");
+      return <div className="remote-desktop-reconnect" role="alert">
+        <div><strong>Remote desktop unavailable</strong><small>{error}</small></div>
+        {certificateFingerprint && <>
+          <button type="button" className="outline-button" onClick={() => {
+            void navigator.clipboard.writeText(certificateFingerprint).then(() => {
+              setFingerprintCopied(true);
+              window.setTimeout(() => setFingerprintCopied(false), 2000);
+            });
+          }}><Copy size={13} />{fingerprintCopied ? "Copied" : "Copy fingerprint"}</button>
+          <button type="button" className="outline-button" onClick={() => onTrustCertificate(workspaceId, certificateFingerprint, certificateChanged)}><ShieldCheck size={13} />{certificateChanged ? "Trust the new certificate" : "Trust and connect"}</button>
+        </>}
+        <button type="button" className="outline-button" onClick={() => setConnectAttempt((attempt) => attempt + 1)}><RefreshCw size={13} />Reconnect</button>
+      </div>;
+    })()}
     {fullscreenError && <div className="remote-desktop-notice" role="status" aria-live="polite">{fullscreenError}</div>}
     <button type="button" className="remote-desktop-fullscreen" aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"} title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"} onClick={() => void toggleFullscreen()}>{isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button>
     <div className="remote-desktop-overlay"><span className="eyebrow">{request.protocol.toUpperCase()} / NATIVE HELPER</span><strong>{dimensions.width} × {dimensions.height}</strong><small>Click the canvas to focus · input stays inside the native protocol boundary</small>{capabilities && <small>{capabilities.clipboard ? "Clipboard available" : "Clipboard unavailable"} · {capabilities.serverResize ? "server resize" : "local scaling"}{capabilities.gateway ? " · Gateway" : ""} · {remoteDesktopTransportLabel(capabilities)}</small>}{request.protocol === "vnc" && <small>Server resolution is unchanged · viewport scaling is local</small>}</div>
@@ -2872,7 +2895,7 @@ function App() {
       const suggestedName = `${request.username ? `${request.username}@` : ""}${request.host}`;
       const name = await promptText(`Save this ${request.protocol.toUpperCase()} session as`, suggestedName);
       if (name?.trim()) {
-        void invoke("session_save_remote_desktop", { payload: { name: name.trim(), request } })
+        void invoke("session_save_remote_desktop", { payload: { name: name.trim(), request: { ...request, password: undefined } } })
           .then(() => {
             refreshSavedSessions();
             setSessionNotice(`Queued ${request.protocol.toUpperCase()} session and saved ${name.trim()}.`);
@@ -2881,6 +2904,32 @@ function App() {
       }
     }
   }, [recordAudit, refreshSavedSessions, showTerminalTab]);
+
+  const trustRemoteDesktopCertificate = useCallback(async (workspaceId: string, fingerprint: string, changed: boolean) => {
+    const tab = terminalTabs.find((terminal) => terminal.id === workspaceId);
+    const request = tab?.remoteDesktopRequest;
+    if (!tab || !request) return;
+    const question = changed
+      ? `The certificate of ${request.host} is DIFFERENT from the one you pinned.\n\nThis can be a reinstalled server, or someone intercepting the connection. Trust the new certificate?\n\nSHA-256: ${fingerprint}`
+      : `Trust the certificate presented by ${request.host}?\n\nOnly accept it if you expect this server: MobaRust will then accept exactly this certificate and refuse any other.\n\nSHA-256: ${fingerprint}`;
+    if (!await confirmAction(question)) return;
+    // Updating the tab's request re-runs the connection with the pinned certificate.
+    setTerminalTabs((current) => current.map((terminal) => terminal.id === workspaceId && terminal.remoteDesktopRequest
+      ? { ...terminal, remoteDesktopRequest: { ...terminal.remoteDesktopRequest, pinnedCertSha256: fingerprint } }
+      : terminal));
+    const profile = tab.profileId ? savedSessions.find((session) => session.id === tab.profileId) : undefined;
+    if (!profile || !IS_TAURI) {
+      setSessionNotice("Certificate trusted for this connection only (the session is not saved).");
+      return;
+    }
+    try {
+      await invoke<SavedSession>("session_save", { session: { ...profile, pinned_fingerprint: fingerprint }, original: profile });
+      refreshSavedSessions();
+      setSessionNotice(`Certificate pinned for ${profile.name}.`);
+    } catch (error) {
+      setConnectionError(`Connecting, but the certificate could not be saved: ${String(error)}`);
+    }
+  }, [refreshSavedSessions, savedSessions, terminalTabs]);
 
   const importOpenSshConfig = useCallback(async () => {
     if (!IS_TAURI) return;
@@ -3098,9 +3147,15 @@ function App() {
       }
       const protocol = session.protocol.toLowerCase() as DesktopProtocol;
       const credentialId = session.auth.kind === "password" ? session.auth.credentialRef : undefined;
-      if (protocol === "rdp" && (!session.username?.trim() || !credentialId?.trim())) {
-        setConnectionError("Edit this RDP profile to set its username and select a vault credential, then reconnect.");
+      if (protocol === "rdp" && !session.username?.trim()) {
+        setConnectionError("Edit this RDP profile to set its username, then reconnect.");
         return;
+      }
+      let typedPassword: string | undefined;
+      if (protocol === "rdp" && !credentialId?.trim()) {
+        const typed = await promptText(`Password for ${session.username}@${session.hostname} (used for this connection only, not saved)`, "", { secret: true });
+        if (!typed) return;
+        typedPassword = typed;
       }
       return connectRemoteDesktop({
         protocol,
@@ -3112,6 +3167,8 @@ function App() {
         gatewayUsername: profile.gateway?.username ?? undefined,
         gatewayCredentialId: profile.gateway?.credential_ref ?? undefined,
         credentialId,
+        password: typedPassword,
+        pinnedCertSha256: protocol === "rdp" ? session.pinned_fingerprint ?? undefined : undefined,
         width: profile.width,
         height: profile.height,
         colorDepth: profile.color_depth,
@@ -4666,8 +4723,8 @@ function App() {
 
   const renderTerminalPane = useCallback((terminal: WorkspaceTerminal) => {
     const isDesktop = (terminal.remoteProtocol === "rdp" || terminal.remoteProtocol === "vnc") && terminal.remoteDesktopRequest;
-    return isDesktop ? <RemoteDesktopViewport workspaceId={terminal.id} instanceKey={terminal.instanceKey} request={terminal.remoteDesktopRequest!} onStatusChange={handleTerminalStatus} onNativeTerminalId={handleNativeTerminalId} /> : <TerminalViewport label={terminal.label} theme={terminalTheme} fontFamily={terminalFont} workspaceId={terminal.id} instanceKey={terminal.instanceKey} remoteSessionId={terminal.remoteSessionId} remoteProtocol={terminal.remoteProtocol} localTarget={terminal.localTarget} fontSize={settings.appearance.fontSize} scrollbackLines={settings.terminal.scrollbackLines} cursorBlink={settings.terminal.cursorBlink} copyOnSelect={settings.terminal.copyOnSelect} confirmMultilinePaste={settings.general.confirmMultilinePaste} rightClickPaste={terminalAppearance.rightClickPaste} onStatusChange={handleTerminalStatus} onNativeTerminalId={handleNativeTerminalId} onInput={handleTerminalInput} onTerminalPaste={handleTerminalPaste} onTerminalReady={handleTerminalReady} onTerminalDisposed={handleTerminalDisposed} onSearchResults={handleSearchResults} onTitleChange={handleTerminalTitle} onBell={handleTerminalBell} />;
-  }, [terminalTheme, terminalFont, handleTerminalPaste, handleNativeTerminalId, handleSearchResults, handleTerminalBell, handleTerminalDisposed, handleTerminalInput, handleTerminalReady, handleTerminalStatus, handleTerminalTitle, settings.appearance.fontSize, settings.general.confirmMultilinePaste, settings.terminal.copyOnSelect, settings.terminal.cursorBlink, settings.terminal.scrollbackLines, terminalAppearance.rightClickPaste]);
+    return isDesktop ? <RemoteDesktopViewport workspaceId={terminal.id} instanceKey={terminal.instanceKey} request={terminal.remoteDesktopRequest!} onStatusChange={handleTerminalStatus} onNativeTerminalId={handleNativeTerminalId} onTrustCertificate={(id, fingerprint, changed) => void trustRemoteDesktopCertificate(id, fingerprint, changed)} /> : <TerminalViewport label={terminal.label} theme={terminalTheme} fontFamily={terminalFont} workspaceId={terminal.id} instanceKey={terminal.instanceKey} remoteSessionId={terminal.remoteSessionId} remoteProtocol={terminal.remoteProtocol} localTarget={terminal.localTarget} fontSize={settings.appearance.fontSize} scrollbackLines={settings.terminal.scrollbackLines} cursorBlink={settings.terminal.cursorBlink} copyOnSelect={settings.terminal.copyOnSelect} confirmMultilinePaste={settings.general.confirmMultilinePaste} rightClickPaste={terminalAppearance.rightClickPaste} onStatusChange={handleTerminalStatus} onNativeTerminalId={handleNativeTerminalId} onInput={handleTerminalInput} onTerminalPaste={handleTerminalPaste} onTerminalReady={handleTerminalReady} onTerminalDisposed={handleTerminalDisposed} onSearchResults={handleSearchResults} onTitleChange={handleTerminalTitle} onBell={handleTerminalBell} />;
+  }, [terminalTheme, terminalFont, trustRemoteDesktopCertificate, handleTerminalPaste, handleNativeTerminalId, handleSearchResults, handleTerminalBell, handleTerminalDisposed, handleTerminalInput, handleTerminalReady, handleTerminalStatus, handleTerminalTitle, settings.appearance.fontSize, settings.general.confirmMultilinePaste, settings.terminal.copyOnSelect, settings.terminal.cursorBlink, settings.terminal.scrollbackLines, terminalAppearance.rightClickPaste]);
 
   if (closing) return <main className={`app-shell shutdown-state theme-${colorTheme}`}><section role="status" aria-live="polite"><LoaderCircle className="spin" size={24} aria-hidden="true" /><h1>Closing MobaRust</h1><p>Closing local terminals and finishing SSH file cleanup before exiting.</p></section></main>;
 
@@ -4922,7 +4979,7 @@ function App() {
       {editingSession && <SessionEditor session={editingSession} savedAccent={sessionAccents.get(editingSession.id) ?? "default"} savedRunWithoutAsking={startupPreapproved(editingSession.id, editingSession.startup_command)} onClose={() => setEditingSession(null)} onSave={saveEditedSession} onDuplicate={duplicateSavedSession} />}
       {batchEditorOpen && <SessionBatchEditor sessions={savedSessions} onClose={closeBatchEditor} onSave={applyBatchSessionEdit} />}
       {settingsOpen && <SettingsModal settings={settings} terminalAppearance={terminalAppearance} error={settingsError} portableVaultStatus={portableVaultStatus} onClose={() => setSettingsOpen(false)} onSave={saveSettings} onReset={resetSettings} onExport={exportSettings} onImport={importSettings} onExportDiagnostics={exportDiagnostics} onPortableCreate={createPortableVault} onPortableUnlock={unlockPortableVault} onPortableLock={lockPortableVault} />}
-      {credentialsOpen && <CredentialVaultModal portableVaultStatus={portableVaultStatus} onClose={() => setCredentialsOpen(false)} onSave={saveCredential} onDelete={deleteCredential} onPortableSave={savePortableCredential} onPortableDelete={deletePortableCredential} />}
+      {credentialsOpen && <CredentialVaultModal sessions={savedSessions} portableVaultStatus={portableVaultStatus} onClose={() => setCredentialsOpen(false)} onSave={saveCredential} onDelete={deleteCredential} onPortableSave={savePortableCredential} onPortableDelete={deletePortableCredential} />}
       {editingRemoteFile && <RemoteEditorModal key={`${editingRemoteFile.sessionId}:${editingRemoteFile.document.path}:${editingRemoteFile.document.revision}`} document={editingRemoteFile.document} quitBlocked={remoteEditorQuitBlocked} onClose={closeRemoteEditor} onReload={reloadRemoteTextFile} onSave={saveRemoteTextFile} onSaveAs={saveRemoteTextFileAs} />}
       {snippetsOpen && <SnippetsModal snippets={snippets} onClose={() => setSnippetsOpen(false)} onSave={saveSnippet} onDelete={deleteSnippet} onCopy={copySnippet} />}
       {macrosOpen && <MacrosModal key={recordedMacroDraft?.id ?? "macros"} initialDraft={recordedMacroDraft ?? undefined} macros={macros} terminals={terminalTabs} savedSessions={savedSessions} onClose={() => { setMacrosOpen(false); setRecordedMacroDraft(null); }} onSave={saveMacro} onDelete={deleteMacro} onRun={runMacro} />}
@@ -5882,12 +5939,81 @@ function WslTerminalDialog({ onClose, onSelect }: { onClose: () => void; onSelec
   </Modal>;
 }
 
-function CredentialVaultModal({ portableVaultStatus, onClose, onSave, onDelete, onPortableSave, onPortableDelete }: { portableVaultStatus: PortableVaultStatus | null; onClose: () => void; onSave: (credentialId: string, secret: string) => Promise<void>; onDelete: (credentialId: string) => Promise<void>; onPortableSave: (credentialId: string, secret: string) => Promise<void>; onPortableDelete: (credentialId: string) => Promise<void> }) {
+function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, onDelete, onPortableSave, onPortableDelete }: { sessions: SavedSession[]; portableVaultStatus: PortableVaultStatus | null; onClose: () => void; onSave: (credentialId: string, secret: string) => Promise<void>; onDelete: (credentialId: string) => Promise<void>; onPortableSave: (credentialId: string, secret: string) => Promise<void>; onPortableDelete: (credentialId: string) => Promise<void> }) {
   const [credentialId, setCredentialId] = useState("");
   const [secret, setSecret] = useState("");
+  const [showSecret, setShowSecret] = useState(false);
   const [backend, setBackend] = useState<VaultBackend>("platform");
   const [busy, setBusy] = useState(false);
   const portableReady = portableVaultStatus?.enabled && portableVaultStatus.unlocked;
+  const secretRef = useRef<HTMLInputElement>(null);
+  const [keyFilePath, setKeyFilePath] = useState("");
+  const [importNotice, setImportNotice] = useState("");
+  const [presence, setPresence] = useState<Record<string, boolean>>({});
+  const [portableIds, setPortableIds] = useState<string[]>([]);
+
+  // References known from the saved sessions (names only, never values).
+  const usedBy = useMemo(() => {
+    const found = new Map<string, string[]>();
+    const add = (reference: string | null | undefined, name: string) => {
+      const id = reference?.trim();
+      if (id) found.set(id, [...(found.get(id) ?? []), name]);
+    };
+    for (const session of sessions) {
+      const auth = session.auth;
+      if (auth.kind === "password" || auth.kind === "keyboardInteractive" || auth.kind === "privateKey") add(auth.credentialRef, session.name);
+      if (auth.kind === "privateKey" && auth.keyRef.trim().startsWith("vault:")) add(auth.keyRef.trim().slice("vault:".length), session.name);
+      add(session.remote_desktop_profile?.gateway?.credential_ref, session.name);
+    }
+    return found;
+  }, [sessions]);
+
+  const refreshPresence = useCallback(async () => {
+    if (!IS_TAURI) return;
+    const ids = [...usedBy.keys()];
+    try {
+      const result = ids.length > 0 ? await invoke<Array<{ credentialId: string; present: boolean }>>("vault_presence", { payload: { credentialIds: ids } }) : [];
+      setPresence(Object.fromEntries(result.map((entry) => [entry.credentialId, entry.present])));
+    } catch {
+      setPresence({});
+    }
+    try {
+      setPortableIds(portableReady ? await invoke<string[]>("portable_vault_list") : []);
+    } catch {
+      setPortableIds([]);
+    }
+  }, [usedBy, portableReady]);
+  useEffect(() => { void refreshPresence(); }, [refreshPresence]);
+
+  const entries = useMemo(() => [...new Set([...usedBy.keys(), ...portableIds])].sort().map((id) => {
+    const inPlatform = presence[id] === true;
+    const inPortable = portableIds.includes(id);
+    return {
+      id,
+      users: usedBy.get(id) ?? [],
+      stored: inPlatform ? "Stored · platform" : inPortable ? "Stored · portable" : null,
+      backend: (inPortable && !inPlatform ? "portable" : "platform") as VaultBackend,
+    };
+  }), [usedBy, portableIds, presence]);
+
+  const importKeyFile = async () => {
+    const reference = credentialId.trim();
+    if (!reference || !keyFilePath.trim() || !IS_TAURI) return;
+    const existing = entries.find((entry) => entry.id === reference && entry.stored);
+    if (existing && !await confirmAction(`Replace what is stored under “${reference}” with this key file?`)) return;
+    setBusy(true);
+    setImportNotice("");
+    try {
+      await invoke("vault_import_key_file", { payload: { credentialId: reference, path: keyFilePath.trim(), portable: backend === "portable" } });
+      setKeyFilePath("");
+      setImportNotice(`Key stored under “${reference}”. In a session, use the private key path vault:${reference}`);
+      await refreshPresence();
+    } catch (error) {
+      setImportNotice(`Import failed: ${String(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const close = () => {
     setSecret("");
@@ -5897,6 +6023,8 @@ function CredentialVaultModal({ portableVaultStatus, onClose, onSave, onDelete, 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!credentialId.trim() || !secret) return;
+    const existing = entries.find((entry) => entry.id === credentialId.trim() && entry.stored);
+    if (existing && !await confirmAction(`Replace the stored secret for “${existing.id}”? The current value is overwritten and cannot be recovered.`)) return;
     setBusy(true);
     try {
       if (backend === "portable") await onPortableSave(credentialId, secret);
@@ -5904,6 +6032,7 @@ function CredentialVaultModal({ portableVaultStatus, onClose, onSave, onDelete, 
     } finally {
       setSecret("");
       setBusy(false);
+      void refreshPresence();
     }
   };
 
@@ -5917,18 +6046,36 @@ function CredentialVaultModal({ portableVaultStatus, onClose, onSave, onDelete, 
     } finally {
       setSecret("");
       setBusy(false);
+      void refreshPresence();
     }
   };
 
   return <Modal label="Credential vault" onClose={close}><form className="credential-modal" onSubmit={save}>
-    <div className="session-editor-heading"><div><span className="eyebrow">NATIVE SECURITY</span><h2>Credential vault</h2><p>Save an opaque reference. Stored secrets remain in native storage and are never listed or returned to React.</p></div><button type="button" className="icon-button" aria-label="Close credential vault" onClick={close}><X size={17} /></button></div>
+    <div className="session-editor-heading"><div><span className="eyebrow">NATIVE SECURITY</span><h2>Credential vault</h2><p>Pick a reference to replace its secret, or save a new one. Secrets are write-only: stored values are never shown or returned to React.</p></div><button type="button" className="icon-button" aria-label="Close credential vault" onClick={close}><X size={17} /></button></div>
+    <div className="credential-list" role="list" aria-label="Registered credential references">
+      {entries.length === 0
+        ? <p className="credential-list-empty">No reference is used by a saved session yet. Type one below to create it.</p>
+        : entries.map((entry) => <div key={entry.id} className={`credential-row${credentialId.trim() === entry.id ? " selected" : ""}`} role="listitem">
+          <div><strong>{entry.id}</strong><small>{entry.users.length > 0 ? `Used by ${entry.users.join(", ")}` : "Not used by any saved session"}</small></div>
+          <span className={`credential-status ${entry.stored ? "ok" : "missing"}`}>{entry.stored ?? "No stored secret"}</span>
+          <button type="button" className="outline-button" onClick={() => { setCredentialId(entry.id); setBackend(entry.backend); setSecret(""); window.setTimeout(() => secretRef.current?.focus(), 0); }}>{entry.stored ? "Replace…" : "Set…"}</button>
+        </div>)}
+    </div>
     <div className="credential-modal-body">
       <label>Credential reference<input required data-initial-focus value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder="prod-bastion-password" autoComplete="off" /><small>Letters, numbers, dots, dashes, and underscores only.</small></label>
-      <label>Secret<input required type="password" value={secret} onChange={(event) => setSecret(event.target.value)} placeholder="Enter only for this explicit save" autoComplete="new-password" /><small>The field is cleared after the native operation. It is not persisted in app state.</small></label>
+      <label>Secret<input ref={secretRef} required type={showSecret ? "text" : "password"} value={secret} onChange={(event) => setSecret(event.target.value)} placeholder="Enter only for this explicit save" autoComplete="new-password" /><button type="button" className="outline-button" onClick={() => setShowSecret((visible) => !visible)}>{showSecret ? "Hide while typing" : "Show while typing"}</button><small>The field is cleared after the native operation. It is not persisted in app state.</small></label>
       <label>Storage backend<select value={backend} onChange={(event) => setBackend(event.target.value as VaultBackend)}><option value="platform">Platform secure store</option><option value="portable" disabled={!portableReady}>Encrypted portable vault{portableReady ? "" : " (unlock in Settings)"}</option></select></label>
     </div>
+    <div className="credential-modal-body">
+      <label>SSH private key file <span className="optional">optional · import into the reference above</span>
+        <input value={keyFilePath} onChange={(event) => setKeyFilePath(event.target.value)} placeholder="~/.ssh/id_ed25519" autoComplete="off" />
+        <small>The file is read natively and stored in the selected backend (prefer the encrypted portable vault: system keyrings limit entry size). Then set the session's key path to vault:&lt;reference&gt;.</small>
+      </label>
+      <div><button type="button" className="outline-button" onClick={() => void importKeyFile()} disabled={busy || !credentialId.trim() || !keyFilePath.trim() || (backend === "portable" && !portableReady)}><KeyRound size={13} /> Import key file into vault</button></div>
+      {importNotice && <small role="status">{importNotice}</small>}
+    </div>
     <div className="credential-modal-note"><KeyRound size={14} /><span>{backend === "portable" ? "Encrypted portable storage uses the explicit unlock passphrase and is kept separate from the platform keyring." : "Uses macOS Keychain, Windows Credential Manager, or Linux Secret Service through Rust."} No vault operation runs until you confirm.</span></div>
-    <div className="session-editor-footer"><button type="button" className="outline-button danger-button" onClick={() => void remove()} disabled={busy || !credentialId.trim() || (backend === "portable" && !portableReady)}><Trash2 size={14} /> Delete reference</button><div><button type="button" className="outline-button" onClick={close} disabled={busy}>Cancel</button><button type="submit" className="primary-button" disabled={busy || !credentialId.trim() || !secret || (backend === "portable" && !portableReady)}>{busy ? "Saving…" : "Save secret"}</button></div></div>
+    <div className="session-editor-footer"><button type="button" className="outline-button danger-button" onClick={() => void remove()} disabled={busy || !credentialId.trim() || (backend === "portable" && !portableReady)}><Trash2 size={14} /> Delete reference</button><div><button type="button" className="outline-button" onClick={close} disabled={busy}>Cancel</button><button type="submit" className="primary-button" disabled={busy || !credentialId.trim() || !secret || (backend === "portable" && !portableReady)}>{busy ? "Saving…" : entries.some((entry) => entry.id === credentialId.trim() && entry.stored) ? "Replace secret" : "Save secret"}</button></div></div>
   </form></Modal>;
 }
 
@@ -6158,6 +6305,28 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
   const remoteDesktopClipboardAvailable = session.protocol === "VNC" || nativeRdpClipboardAvailable;
   const supportsStartup = isSsh || isLocal;
   const [desktopDomain, setDesktopDomain] = useState(session.remote_desktop_profile?.domain ?? "");
+  const [rdpPinnedCert, setRdpPinnedCert] = useState(session.protocol === "RDP" ? session.pinned_fingerprint ?? "" : "");
+  const [secretNotice, setSecretNotice] = useState("");
+  const replaceVaultSecret = async () => {
+    const reference = credentialRef.trim();
+    if (!reference || !IS_TAURI) return;
+    const typed = await promptText(`New secret for “${reference}” (platform vault; replaces the stored one)`, "", { secret: true });
+    if (!typed) return;
+    const again = await promptText("Type it again to confirm", "", { secret: true });
+    if (again !== typed) {
+      setSecretNotice("");
+      setAuthError("The two entries differ: the secret was not changed.");
+      return;
+    }
+    try {
+      await invoke("vault_put", { payload: { credentialId: reference, secret: typed } });
+      setAuthError(null);
+      setSecretNotice(`Secret for “${reference}” replaced in the platform vault.`);
+    } catch (error) {
+      setSecretNotice("");
+      setAuthError(`Could not store the secret: ${String(error)}`);
+    }
+  };
   const [gatewayEndpoint, setGatewayEndpoint] = useState(session.remote_desktop_profile?.gateway?.endpoint ?? "");
   const [gatewayUsername, setGatewayUsername] = useState(session.remote_desktop_profile?.gateway?.username ?? "");
   const [gatewayCredentialRef, setGatewayCredentialRef] = useState(session.remote_desktop_profile?.gateway?.credential_ref ?? "");
@@ -6237,6 +6406,10 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
       }
     }
     let remoteDesktopProfile = session.remote_desktop_profile;
+    if (session.protocol === "RDP" && rdpPinnedCert.trim() && !/^[0-9a-fA-F]{64}$/.test(rdpPinnedCert.trim().replace(/:/g, ""))) {
+      setAuthError("The server certificate fingerprint must be 64 hexadecimal digits (SHA-256).");
+      return;
+    }
     if (isRemoteDesktop) {
       const parsedProfile = parseRemoteDesktopProfile(session.protocol === "RDP" ? "RDP" : "VNC", {
         domain: desktopDomain,
@@ -6270,6 +6443,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
       environment,
       auth,
       remote_desktop_profile: remoteDesktopProfile,
+      pinned_fingerprint: session.protocol === "RDP" ? rdpPinnedCert.trim() || null : session.pinned_fingerprint ?? null,
       server_alive_interval: isSsh ? parsedServerAliveInterval : session.server_alive_interval ?? null,
     };
     setSaving(true);
@@ -6350,6 +6524,11 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
               Domain <span className="optional">optional</span>
               <input value={desktopDomain} onChange={(event) => setDesktopDomain(event.target.value)} placeholder="WORKGROUP" />
               <small>Passed as RDP session metadata; credentials remain opaque references.</small>
+            </label>}
+            {session.protocol === "RDP" && <label>
+              Server certificate SHA-256 <span className="optional">optional</span>
+              <input value={rdpPinnedCert} onChange={(event) => setRdpPinnedCert(event.target.value)} placeholder="AA:BB:CC:… (64 hex digits)" />
+              <small>Trusts exactly this certificate (Windows uses a self-signed one). Connect once to read its fingerprint in the error message.</small>
             </label>}
             {session.protocol === "RDP" && <>
               <label>
@@ -6440,12 +6619,14 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             {authKind === "privateKey" && <label className="quick-connect-wide">
               Private key path or reference
               <input value={keyRef} onChange={(event) => setKeyRef(event.target.value)} placeholder="path or approved key reference" />
-              <small>Only this non-secret path crosses IPC. The key file is never opened by the editor.</small>
+              <small>Only this non-secret path crosses IPC. The key file is never opened by the editor. Use <code>vault:reference</code> for a key stored in a credential vault.</small>
             </label>}
             {(authKind === "password" || authKind === "keyboardInteractive" || authKind === "privateKey") && <label className="quick-connect-wide">
               {authKind === "privateKey" ? "Passphrase credential reference" : authKind === "keyboardInteractive" ? "Response credential reference" : "Credential reference"}
               <input value={credentialRef} onChange={(event) => setCredentialRef(event.target.value)} placeholder="ops-password" />
               <small>Opaque identifier only; the secret is retrieved inside Rust when connecting.</small>
+              {credentialRef.trim() && IS_TAURI && <button type="button" className="outline-button" onClick={() => void replaceVaultSecret()}><KeyRound size={13} /> Set or replace this secret…</button>}
+              {secretNotice && <small role="status">{secretNotice}</small>}
             </label>}
           </div>
           {authError && <div className="connect-error-inline" role="alert">{authError}</div>}
@@ -6577,7 +6758,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
         <div className="settings-section">
           <span className="settings-section-label">Portable encrypted vault</span>
           <div className="settings-grid settings-vault-grid">
-            <div className="settings-vault-status"><strong>{portableVaultStatus?.enabled ? portableVaultStatus.unlocked ? "Unlocked" : portableVaultStatus.exists ? "Locked" : "Not created" : "Unavailable"}</strong><small>{portableVaultStatus?.enabled ? `File: ${portableVaultStatus.path}` : "Portable mode activates only when portable.flag is beside the executable."}</small></div>
+            <div className="settings-vault-status"><strong>{portableVaultStatus?.enabled ? portableVaultStatus.unlocked ? "Unlocked" : portableVaultStatus.exists ? "Locked" : "Not created" : "Unavailable"}</strong><small>{portableVaultStatus?.enabled ? `File: ${portableVaultStatus.path} · copy this file to another computer to move your vault (same passphrase)` : "Portable mode activates only when portable.flag is beside the executable."}</small></div>
             <label>Unlock passphrase<input type="password" value={portablePassphrase} onChange={(event) => setPortablePassphrase(event.target.value)} autoComplete="new-password" placeholder="Required for explicit vault action" /><small>Cleared after the native operation; never returned to React.</small></label>
             <div className="settings-vault-actions">{portableVaultStatus?.enabled && !portableVaultStatus.unlocked && portableVaultStatus.exists ? <button type="button" className="outline-button" onClick={() => void runPortableAction(onPortableUnlock)} disabled={portableBusy || !portablePassphrase}>Unlock</button> : null}{portableVaultStatus?.enabled && !portableVaultStatus.unlocked && !portableVaultStatus.exists ? <button type="button" className="outline-button" onClick={() => void runPortableAction(onPortableCreate)} disabled={portableBusy || !portablePassphrase}>Create encrypted vault</button> : null}{portableVaultStatus?.unlocked && <button type="button" className="outline-button danger-button" onClick={() => void onPortableLock()} disabled={portableBusy}>Lock vault</button>}</div>
           </div>
@@ -6615,6 +6796,7 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
   const [credentialId, setCredentialId] = useState("");
   const [domain, setDomain] = useState("");
   const [gatewayEndpoint, setGatewayEndpoint] = useState("");
+  const [desktopPassword, setDesktopPassword] = useState("");
   const [gatewayUsername, setGatewayUsername] = useState("");
   const [gatewayCredentialId, setGatewayCredentialId] = useState("");
   const [desktopWidth, setDesktopWidth] = useState("1280");
@@ -6739,6 +6921,8 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
         gatewayUsername: protocol === "rdp" ? gatewayUsername.trim() || undefined : undefined,
         gatewayCredentialId: protocol === "rdp" ? gatewayCredentialId.trim() || undefined : undefined,
         credentialId: credentialId.trim() || undefined,
+        password: protocol === "rdp" ? desktopPassword || undefined : undefined,
+        pinnedCertSha256: protocol === "rdp" ? pinnedFingerprint.trim() || undefined : undefined,
         width: Number(desktopWidth),
         height: Number(desktopHeight),
         colorDepth: Number(desktopColorDepth),
@@ -7015,6 +7199,11 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
                       Domain <span className="optional">optional</span>
                       <input value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="WORKGROUP" />
                     </label>}
+                    {protocol === "rdp" && <label className="quick-connect-wide">
+                      Server certificate SHA-256 <span className="optional">optional</span>
+                      <input value={pinnedFingerprint} onChange={(event) => setPinnedFingerprint(event.target.value)} placeholder="AA:BB:CC:… (64 hex digits)" />
+                      <small>Windows presents a self-signed certificate. Connect once: the error shows its fingerprint; paste it here to trust exactly that certificate.</small>
+                    </label>}
                     {protocol === "rdp" && <>
                       <label>
                         Gateway endpoint <span className="optional">optional · host:port</span>
@@ -7032,10 +7221,15 @@ function QuickConnectDialog({ error, onClose, onConnectSsh, onConnectTelnet, onC
                       </label>
                     </>}
                     <label className="quick-connect-wide">
-                      Credential reference <span className="optional">{protocol === "vnc" ? "optional for no-auth" : "required"}</span>
-                      <input required={protocol === "rdp"} value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder={protocol === "rdp" ? "windows-admin-password" : "vnc-password"} />
+                      Credential reference <span className="optional">{protocol === "vnc" ? "optional for no-auth" : "vault reference, or type a password below"}</span>
+                      <input required={protocol === "rdp" && !desktopPassword} value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder={protocol === "rdp" ? "windows-admin-password" : "vnc-password"} />
                       <small>Only an opaque vault reference crosses IPC. The secret is handed to the isolated native helper.</small>
                     </label>
+                    {protocol === "rdp" && <label className="quick-connect-wide">
+                      Password <span className="optional">this connection only · not saved</span>
+                      <input type="password" value={desktopPassword} onChange={(event) => setDesktopPassword(event.target.value)} autoComplete="off" placeholder="Used instead of a vault reference" />
+                      <small>Kept in memory only for this connection; saving the session never stores it.</small>
+                    </label>}
                     <label>
                       Width
                       <input required inputMode="numeric" pattern="[0-9]+" value={desktopWidth} onChange={(event) => setDesktopWidth(event.target.value)} />

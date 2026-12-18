@@ -18,3 +18,11 @@ where
 pub fn negotiated<S>(_stream: &TlsStream<S>) -> super::NegotiatedTls {
     super::NegotiatedTls::default()
 }
+
+pub fn set_pinned_sha256(_value: &str) -> io::Result<()> {
+    Err(io::Error::other("TLS stub backend is not available"))
+}
+
+pub fn take_rejection() -> Option<super::CertificateRejection> {
+    None
+}

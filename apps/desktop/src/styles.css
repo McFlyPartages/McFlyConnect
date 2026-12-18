@@ -325,6 +325,15 @@ button:not(:disabled) { cursor: pointer; }
 .settings-vault-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; grid-column: 1 / -1; }
 .settings-footer-left { display: flex; flex-wrap: wrap; gap: 8px; }
 .credential-modal { width: min(610px, calc(100vw - 40px)); padding: 22px; border: 1px solid var(--line-strong); background: var(--panel-raised); box-shadow: 0 25px 80px rgba(0, 0, 0, .45); }
+.credential-list { display: grid; gap: 6px; max-height: 200px; margin-top: 14px; overflow: auto; }
+.credential-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--shade) 40%, transparent); }
+.credential-row.selected { border-color: var(--line-strong); }
+.credential-row strong { display: block; color: var(--text); font-family: var(--mono); font-size: 11px; }
+.credential-row small { color: var(--muted); font-size: 10px; }
+.credential-status { font-family: var(--mono); font-size: 10px; text-transform: uppercase; }
+.credential-status.ok { color: #4cc38a; }
+.credential-status.missing { color: #e5484d; }
+.credential-list-empty { margin: 0; color: var(--muted); font-size: 11px; }
 .credential-modal-body { display: grid; gap: 15px; padding: 20px 0; }
 .credential-modal-body label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-family: var(--mono); font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; }
 .credential-modal-body input { height: 36px; padding: 0 9px; border: 1px solid var(--line); outline: 0; background: color-mix(in srgb, var(--shade) 52%, transparent); color: var(--text); font-family: var(--mono); font-size: 11px; letter-spacing: 0; text-transform: none; }

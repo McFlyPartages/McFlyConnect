@@ -498,7 +498,7 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
                                 policy.reconnecting,
                             ));
                         }
-                        send_error(stdout, rdp_failure_message(&error)).await?;
+                        send_error(stdout, &rdp_failure_text(&error)).await?;
                         stop_client(&input_tx, &mut client_task).await;
                         write_state(stdout, HelperState::Failed).await?;
                         return Ok(RdpAttemptOutcome::Fatal);
@@ -840,6 +840,67 @@ fn is_tls_certificate_override(name: &std::ffi::OsStr) -> bool {
     )
 }
 
+/// Failure text for the user. A refused certificate also reports its SHA-256
+/// fingerprint so it can be pinned in the session settings (like an SSH host
+/// key), or flags that a pinned certificate has changed.
+fn rdp_failure_text(error: &ironrdp_connector::ConnectorError) -> String {
+    if matches!(error.kind(), ironrdp_connector::ConnectorErrorKind::Custom)
+        && let Some(rejection) = ironrdp_tls::take_rejection()
+    {
+        return if rejection.pin_mismatch {
+            format!(
+                "RDP certificate changed: it does not match the pinned fingerprint (server presented SHA-256 {})",
+                rejection.sha256
+            )
+        } else {
+            format!(
+                "RDP certificate is not trusted. SHA-256 fingerprint: {}. Pin this fingerprint in the session settings to trust it",
+                rejection.sha256
+            )
+        };
+    }
+    use ironrdp_connector::ConnectorErrorKind;
+    // Non-secret detail to tell apart bad credentials from an account that may
+    // not use Remote Desktop: only the CredSSP error category, never its text.
+    match error.kind() {
+        ConnectorErrorKind::Credssp(inner) => match inner.nstatus.map(|status| status.0) {
+            Some(status) => format!(
+                "{} (CredSSP: {:?}, server status 0x{status:08X}{})",
+                rdp_failure_message(error),
+                inner.error_type,
+                ntstatus_hint(status)
+            ),
+            None => format!(
+                "{} (CredSSP: {:?})",
+                rdp_failure_message(error),
+                inner.error_type
+            ),
+        },
+        ConnectorErrorKind::AccessDenied => format!(
+            "{} (access denied by the server)",
+            rdp_failure_message(error)
+        ),
+        _ => rdp_failure_message(error).to_owned(),
+    }
+}
+
+/// Plain-language reading of the NTSTATUS a Windows server returns when it
+/// refuses the CredSSP logon (no secret involved). Unknown codes give no hint.
+fn ntstatus_hint(status: u32) -> &'static str {
+    match status {
+        0xC000_006D => ": wrong user name or password",
+        0xC000_006E => ": account restriction (e.g. blank password not allowed for network logon)",
+        0xC000_006F => ": logon outside the permitted hours",
+        0xC000_0070 => ": logon from this workstation is not allowed",
+        0xC000_0071 => ": password expired",
+        0xC000_0072 => ": account disabled",
+        0xC000_015B => ": this account may not log on through Remote Desktop",
+        0xC000_0224 => ": password must be changed at next logon",
+        0xC000_0234 => ": account locked out",
+        _ => "",
+    }
+}
+
 fn rdp_failure_message(error: &ironrdp_connector::ConnectorError) -> &'static str {
     use ironrdp_connector::ConnectorErrorKind;
 
@@ -1013,6 +1074,13 @@ where
                 validate_gateway_endpoint(&endpoint)
                     .map_err(|_| ArgumentError("invalid gateway endpoint".into()))?;
                 gateway_endpoint = Some(endpoint);
+            }
+            "--pinned-cert-sha256" => {
+                ironrdp_tls::set_pinned_sha256(&next_argument(
+                    &mut iterator,
+                    "--pinned-cert-sha256",
+                )?)
+                .map_err(|_| ArgumentError("invalid pinned certificate fingerprint".into()))?;
             }
             "--gateway-username" => {
                 gateway_username = Some(validated_text(
@@ -1526,6 +1594,34 @@ mod tests {
         .unwrap();
         let _ = config;
         assert_eq!(gateway.kind(), HelperCredentialKind::Gateway);
+    }
+
+    #[test]
+    fn ntstatus_hint_names_the_common_logon_refusals() {
+        assert!(ntstatus_hint(0xC000_006D).contains("password"));
+        assert!(ntstatus_hint(0xC000_015B).contains("Remote Desktop"));
+        assert_eq!(ntstatus_hint(0xDEAD_BEEF), "");
+    }
+
+    #[test]
+    fn invalid_pinned_certificate_fingerprint_is_refused() {
+        let error = parse_arguments(
+            [
+                "--mobarust-protocol",
+                "rdp",
+                "--host",
+                "example.invalid",
+                "--port",
+                "3389",
+                "--username",
+                "user",
+                "--pinned-cert-sha256",
+                "not-a-fingerprint",
+            ]
+            .map(String::from),
+        )
+        .unwrap_err();
+        assert_eq!(error.to_string(), "invalid pinned certificate fingerprint");
     }
 
     #[test]
