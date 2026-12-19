@@ -18,7 +18,7 @@ McFlyConnect est un client de bureau pour l'accès à distance et l'administrati
 
 C'est un fork de [MobaRust](https://github.com/OthmaneBlial/MobaRust) d'Othmane Blial (voir [McFlyConnect et MobaRust](#mcflyconnect-et-mobarust)).
 
-\1Fenêtre principale de McFlyConnect en thème sombre : sections repliables (Homelab, Lab, Network, Production dépliées, Storage repliée) avec des sessions SSH, RDP et VNC et leurs icônes de service dans la barre latérale gauche, et un terminal local à droite" width="100%" />
+<img src="docs/screenshots/main-window-dark.png" alt="Fenêtre principale de McFlyConnect en thème sombre : sections repliables (Homelab, Lab, Network, Production dépliées, Storage repliée) avec des sessions SSH, RDP et VNC et leurs icônes de service dans la barre latérale gauche, et un terminal local à droite" width="100%" />
 
 ## Fonctions
 
@@ -31,7 +31,7 @@ C'est un fork de [MobaRust](https://github.com/OthmaneBlial/MobaRust) d'Othmane 
 
 RDP est **expérimental**. Le helper RDP ne fait pas partie des paquets habituels : il n'est inclus que dans un paquet que vous construisez vous-même avec `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (voir [Installation](#installation)). VNC est lui aussi expérimental.
 
-\1McFlyConnect en thème clair avec le dialogue « Coffre d\'identifiants » ouvert : référence d\'identifiant, secret masqué, coffre portable chiffré comme stockage, et import d\'une clé privée SSH" width="100%" />
+<img src="docs/screenshots/vault-light.png" alt="McFlyConnect en thème clair avec le dialogue « Coffre d’identifiants » ouvert : référence d’identifiant, secret masqué, coffre portable chiffré comme stockage, et import d’une clé privée SSH" width="100%" />
 
 ## McFlyConnect et MobaRust
 
@@ -110,7 +110,7 @@ Lancez `cargo xtask check` avant de proposer une modification ; voir [CONTRIBUT
 
 ## Documentation
 
-La documentation utilisateur arrive bientôt. En attendant : [raccourcis clavier](docs/keyboard-shortcuts.md), [architecture](docs/architecture.md), [feuille de route](ROADMAP.md) (en anglais).
+Le [guide utilisateur](docs/user-guide/fr/index.md) couvre l’installation, les sessions, les protocoles, le coffre, les extraits et macros, les paquets et les réglages. Voir aussi : [raccourcis clavier](docs/keyboard-shortcuts.md), [architecture](docs/architecture.md), [feuille de route](ROADMAP.md) (en anglais).
 
 ## Soutenir le projet
 

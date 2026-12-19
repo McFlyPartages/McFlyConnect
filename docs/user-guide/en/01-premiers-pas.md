@@ -1,0 +1,56 @@
+[English](01-premiers-pas.md) · [Français](../fr/01-premiers-pas.md)
+
+# 1. Getting started
+
+## Install
+
+Installers are published on the project's [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) when a version is released.
+
+| System | Format | Notes |
+| --- | --- | --- |
+| Windows, 64-bit | Installer (`.exe`) | Not signed: Windows may show a warning. |
+| Debian and Ubuntu, x64 | `.deb` | |
+| Other Linux, x64 | AppImage | Make it executable (`chmod +x`) and run it. |
+| Fedora and other RPM systems | `.rpm` | Not published by the release workflow: build it yourself. The package is named `mc-fly-connect` for `dnf`. |
+| macOS | `.dmg` | Built by the inherited release workflow, **not tested** by McFlyConnect. |
+
+To build from source or to build an RPM, see [Install in the README](../../../README.md#install). RDP is not included in the usual packages (see [Protocols](03-protocoles.md#rdp-experimental)).
+
+## First launch
+
+The first time, the sidebar shows an **Add your servers** panel with three buttons:
+
+- **Import from MobaXterm** and **Import OpenSSH config** bring your existing sessions in (see [Sessions and sections](02-sessions-et-sections.md#import-sessions)).
+- **Connect to a server** opens Quick connect.
+
+You can also open a local terminal at any time with **New terminal**.
+
+## The interface
+
+![The McFlyConnect window: sections and sessions in the sidebar, an SSH terminal and the workspace tabs.](../images/sidebar-sections.en.png)
+
+- **Top bar.** **Quick connect**, **Commands** (the command palette), the **Tools** menu (**Macros**, **Snippets**, **Credential vault**, **Network diagnostics**, **Audit history**), the theme toggle (sun or moon), **Help** and **Settings**.
+- **Sidebar.** **New terminal**, a **Search sessions** box, the filters **All**, **Favorites** and **Recent**, then your sessions grouped in sections. The **Import** menu lets you import and export sessions. The sidebar can be collapsed and resized.
+- **Workspace tabs.** **Terminal**, **Files**, **Tunnels** and **Transfers**. For an SSH session a **Monitor** tab also appears (a read-only snapshot of the remote system). The Files and Tunnels tabs act on the SSH session currently selected.
+- **Terminal tabs.** Each connection opens in its own tab. A terminal can be split to the right or downwards.
+
+Network diagnostics and the audit history are not covered by this guide.
+
+## Quick connect
+
+Quick connect opens a new connection without a saved session. Open it with the **Quick connect** button or the shortcut shown on it (by default `Ctrl+K`).
+
+1. Choose the **Protocol**: **SSH**, **Telnet · unencrypted**, **RDP · experimental**, **VNC · experimental** or **Serial device**.
+2. Fill in the host, port and username. You can also paste a link such as `ssh://admin@192.0.2.10:22` into **SSH shorthand or connection URI** and click **Apply**; `ssh://`, `telnet://`, `rdp://` and `vnc://` links are accepted.
+3. For SSH, choose the **Authentication**: **Password or one-time code** (typed when the server asks, never saved), **Private key file**, **SSH agent**, **Password saved in the vault**, or **One-time response saved in the vault**.
+4. Open **Advanced options** if you need a jump host, a pinned host key fingerprint, a keepalive interval, environment variables or X11 forwarding.
+5. Click **Connect SSH** (the button is named after the protocol: **Connect Telnet**, **Connect RDP**, **Connect VNC**, **Connect Serial**). If the server is new, McFlyConnect asks you to confirm its fingerprint first (see [Security](08-securite-et-depannage.md#host-keys)).
+6. Once connected, McFlyConnect offers to save the session (**Save this SSH session as**). Enter a name to keep it in the sidebar, or leave the field empty to skip.
+
+![Quick connect dialog with the SSH protocol selected.](../images/quick-connect.en.png)
+
+## Command palette
+
+Open the palette with **Commands** (by default `Ctrl+Shift+P`) and type to filter. It lists the main actions (new local terminal, new shell of a given type, Quick connect, Open SFTP, Settings, Credential vault, Snippets, Macros, Audit history, split right or down, rename, close or reopen a tab, broadcast input, toggle the sidebar, save the terminal output) and your saved sessions: pick one to connect.
+
+All default shortcuts are listed in [Settings](07-reglages.md#keyboard-shortcuts).
