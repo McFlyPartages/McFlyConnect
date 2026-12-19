@@ -5850,7 +5850,7 @@ function NetworkDiagnosticsView({ host, port, timeout, status, addresses, result
       <div className={`diagnostics-status diagnostics-${status}`}><span /> {statusLabel}</div>
     </div>
     <div className="diagnostics-target">
-      <label className="diagnostics-host">{t("Target host or IP")}<input value={host} onChange={(event) => onHostChange(event.target.value)} placeholder="127.0.0.1 or host.example" /></label>
+      <label className="diagnostics-host">{t("Target host or IP")}<input value={host} onChange={(event) => onHostChange(event.target.value)} placeholder={t("127.0.0.1 or host.example")} /></label>
       <label>{t("TCP port")}<input inputMode="numeric" pattern="[0-9]+" value={port} onChange={(event) => onPortChange(event.target.value)} /></label>
       <label>{t("Timeout ms")}<input inputMode="numeric" pattern="[0-9]+" value={timeout} onChange={(event) => onTimeoutChange(event.target.value)} /></label>
     </div>
@@ -6689,7 +6689,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             </label>}
             {session.protocol === "RDP" && <label>
               Server certificate SHA-256 <span className="optional">optional</span>
-              <input value={rdpPinnedCert} onChange={(event) => setRdpPinnedCert(event.target.value)} placeholder="AA:BB:CC:… (64 hex digits)" />
+              <input value={rdpPinnedCert} onChange={(event) => setRdpPinnedCert(event.target.value)} placeholder={t("AA:BB:CC:… (64 hex digits)")} />
               <small>{t("Trusts exactly this certificate (Windows uses a self-signed one). Connect once to read its fingerprint in the error message.")}</small>
             </label>}
             {session.protocol === "RDP" && <>
@@ -6780,7 +6780,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             </label>
             {authKind === "privateKey" && <label className="quick-connect-wide">
               {t("Private key path or reference")}
-              <input value={keyRef} onChange={(event) => setKeyRef(event.target.value)} placeholder="path or approved key reference" />
+              <input value={keyRef} onChange={(event) => setKeyRef(event.target.value)} placeholder={t("path or approved key reference")} />
               <small><Trans id={msg("Only this non-secret path crosses IPC. The key file is never opened by the editor. Use {reference} for a key stored in a credential vault.")} values={{ reference: <code>vault:reference</code> }} /></small>
             </label>}
             {(authKind === "password" || authKind === "keyboardInteractive" || authKind === "privateKey") && <label className="quick-connect-wide">
@@ -7201,7 +7201,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
               <>
                 <label className="quick-connect-wide">
                   {t("Device path")}
-                  <div className="serial-device-input"><input autoFocus required list="serial-device-options" value={serialDevice} onChange={(event) => setSerialDevice(event.target.value)} placeholder="/dev/tty.usbserial-… or COM3" /><button type="button" className="outline-button" onClick={() => void refreshSerialDevices()} disabled={serialDevicesLoading}>{serialDevicesLoading ? t("Refreshing") : t("Refresh")}</button></div>
+                  <div className="serial-device-input"><input autoFocus required list="serial-device-options" value={serialDevice} onChange={(event) => setSerialDevice(event.target.value)} placeholder={t("/dev/tty.usbserial-… or COM3")} /><button type="button" className="outline-button" onClick={() => void refreshSerialDevices()} disabled={serialDevicesLoading}>{serialDevicesLoading ? t("Refreshing") : t("Refresh")}</button></div>
                   <datalist id="serial-device-options">{serialDevices.map((item) => <option key={item.device} value={item.device}>{item.kind}</option>)}</datalist>
                   <small>{t("Refresh is explicit and reads port metadata only; manual entry remains available.")}</small>
                   {serialDevicesError && <small className="connect-error-inline" role="alert">{serialDevicesError}</small>}
@@ -7329,7 +7329,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                     </label>
                     <label className="quick-connect-wide">
                       Pinned SHA-256 fingerprint <span className="optional">optional</span>
-                      <input value={pinnedFingerprint} onChange={(event) => setPinnedFingerprint(event.target.value)} placeholder="SHA256:... (for deliberate first trust)" />
+                      <input value={pinnedFingerprint} onChange={(event) => setPinnedFingerprint(event.target.value)} placeholder={t("SHA256:... (for deliberate first trust)")} />
                     </label>
                     <label className="quick-connect-wide">
                       Keepalive interval <span className="optional">{t("optional · seconds")}</span>
@@ -7372,7 +7372,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                     </label>}
                     {protocol === "rdp" && <label className="quick-connect-wide">
                       Server certificate SHA-256 <span className="optional">optional</span>
-                      <input value={pinnedFingerprint} onChange={(event) => setPinnedFingerprint(event.target.value)} placeholder="AA:BB:CC:… (64 hex digits)" />
+                      <input value={pinnedFingerprint} onChange={(event) => setPinnedFingerprint(event.target.value)} placeholder={t("AA:BB:CC:… (64 hex digits)")} />
                       <small>{t("Windows presents a self-signed certificate. Connect once: the error shows its fingerprint; paste it here to trust exactly that certificate.")}</small>
                     </label>}
                     {protocol === "rdp" && <>
