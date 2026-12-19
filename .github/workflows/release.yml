@@ -48,10 +48,10 @@ jobs:
         include:
           - runner: windows-latest
             platform: windows-x64
-            bundles: nsis
+            bundles: nsis,msi
           - runner: ubuntu-22.04
             platform: linux-x64
-            bundles: deb,appimage
+            bundles: deb,appimage,rpm
           - runner: macos-15
             platform: macos-arm64
             bundles: dmg
@@ -76,7 +76,7 @@ jobs:
             tools/vnc-helper -> target
       - name: Linux build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
       - run: pnpm install --frozen-lockfile
         working-directory: apps/desktop
       - name: Verify version matches tag
@@ -120,6 +120,8 @@ jobs:
           pattern: installers-*
           path: release-assets
           merge-multiple: true
+      - name: Merge and verify checksums
+        run: node tools/release-assets.mjs merge-checksums release-assets
       - name: Publish preview with installers
         env:
           GH_TOKEN: ${{ github.token }}
