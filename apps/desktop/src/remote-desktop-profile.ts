@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 export type RemoteDesktopProtocol = "RDP" | "VNC";
 
 export type RemoteDesktopRuntimeCapabilities = {
@@ -67,8 +68,8 @@ export function remoteDesktopCanResize(
 export function remoteDesktopTransportLabel(
   capabilities: RemoteDesktopRuntimeCapabilities | null,
 ): string {
-  if (!capabilities) return "Transport status unavailable";
-  return capabilities.transportEncrypted ? "TLS transport" : "Unencrypted transport";
+  if (!capabilities) return t("Transport status unavailable");
+  return capabilities.transportEncrypted ? t("TLS transport") : t("Unencrypted transport");
 }
 
 /** Clipboard input is an explicit opt-in and requires helper support. */
@@ -130,7 +131,7 @@ export function parseRemoteDesktopProfile(
   ) {
     return {
       ok: false,
-      error: "Remote desktop resolution must be between 320×200 and 16384×16384 pixels.",
+      error: t("Remote desktop resolution must be between 320×200 and 16384×16384 pixels."),
     };
   }
 
@@ -142,38 +143,38 @@ export function parseRemoteDesktopProfile(
   ) {
     return {
       ok: false,
-      error: protocol === "RDP" ? "RDP color depth must be 16 or 32 bits." : "Remote desktop color depth is invalid.",
+      error: protocol === "RDP" ? t("RDP color depth must be 16 or 32 bits.") : t("Remote desktop color depth is invalid."),
     };
   }
 
   if (protocol === "RDP" && draft.domain.length > 0 && containsControlCharacter(draft.domain)) {
-    return { ok: false, error: "RDP domain must not contain control characters." };
+    return { ok: false, error: t("RDP domain must not contain control characters.") };
   }
 
   const gatewayFieldsPresent = Boolean(gatewayEndpoint || gatewayUsername || gatewayCredentialRef);
   if (gatewayFieldsPresent && protocol !== "RDP") {
-    return { ok: false, error: "RDP gateway settings are supported only for RDP." };
+    return { ok: false, error: t("RDP gateway settings are supported only for RDP.") };
   }
   if (gatewayFieldsPresent) {
     const endpointMatch = gatewayEndpoint.match(/^\[([^\]]+)\]:(\d+)$/) ?? gatewayEndpoint.match(/^([^:[\]]+):(\d+)$/);
     const endpointPort = endpointMatch ? Number(endpointMatch[2]) : 0;
     if (!endpointMatch || endpointPort < 1 || endpointPort > 65535 || gatewayEndpoint.length > MAX_GATEWAY_ENDPOINT || containsControlCharacter(gatewayEndpoint)) {
-      return { ok: false, error: "RDP gateway endpoint must be a bounded host:port target." };
+      return { ok: false, error: t("RDP gateway endpoint must be a bounded host:port target.") };
     }
     if (!gatewayUsername || gatewayUsername.length > MAX_GATEWAY_USERNAME || containsControlCharacter(gatewayUsername)) {
-      return { ok: false, error: "RDP gateway username is invalid." };
+      return { ok: false, error: t("RDP gateway username is invalid.") };
     }
     if (!gatewayCredentialRef || gatewayCredentialRef.length > MAX_CREDENTIAL_REFERENCE || containsControlCharacter(gatewayCredentialRef)) {
-      return { ok: false, error: "RDP gateway credential reference is invalid." };
+      return { ok: false, error: t("RDP gateway credential reference is invalid.") };
     }
   }
 
   if (!Number.isInteger(reconnectAttempts) || reconnectAttempts < 0 || reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
-    return { ok: false, error: "Reconnect attempts must be between 0 and 10." };
+    return { ok: false, error: t("Reconnect attempts must be between 0 and 10.") };
   }
 
   if (!(["balanced", "low-latency", "low-bandwidth"] as string[]).includes(vncQuality)) {
-    return { ok: false, error: "VNC quality must be Balanced, Low latency, or Low bandwidth." };
+    return { ok: false, error: t("VNC quality must be Balanced, Low latency, or Low bandwidth.") };
   }
 
   return {

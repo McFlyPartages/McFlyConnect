@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { t } from "./i18n.ts";
 import { SERVICE_ICON_FAMILIES, serviceIconLabel, serviceIconsOfFamily } from "./service-icon-ids";
 import { serviceIconUrl } from "./service-icons";
 
@@ -17,14 +18,14 @@ export function ServiceIconPicker({ value, protocol, onChange }: { value: string
     <div className="icon-picker-current">
       <span className="icon-picker-preview"><ServiceIcon id={value} protocol={protocol} size={30} /></span>
       <span>{value ? serviceIconLabel(value) : "Default for this protocol"}</span>
-      <button type="button" className="outline-button" aria-expanded={open} onClick={() => setOpen((current) => !current)}>{open ? "Close" : "Choose an icon"}</button>
-      {value && <button type="button" className="outline-button" onClick={() => onChange(null)}>Use the default</button>}
+      <button type="button" className="outline-button" aria-expanded={open} onClick={() => setOpen((current) => !current)}>{open ? t("Close") : t("Choose an icon")}</button>
+      {value && <button type="button" className="outline-button" onClick={() => onChange(null)}>{t("Use the default")}</button>}
     </div>
     {open && <div className="icon-picker-panel">
-      <div className="icon-picker-tabs" role="tablist" aria-label="Icon families">
+      <div className="icon-picker-tabs" role="tablist" aria-label={t("Icon families")}>
         {SERVICE_ICON_FAMILIES.map((entry) => <button key={entry.id} type="button" role="tab" aria-selected={family === entry.id} className={family === entry.id ? "selected" : ""} onClick={() => setFamily(entry.id)}>{entry.label}</button>)}
       </div>
-      <div className="icon-picker-grid" role="listbox" aria-label="Icons">
+      <div className="icon-picker-grid" role="listbox" aria-label={t("Icons")}>
         {serviceIconsOfFamily(family).map((id) => <button key={id} type="button" role="option" aria-selected={value === id} className={value === id ? "selected" : ""} title={serviceIconLabel(id)} aria-label={serviceIconLabel(id)} onClick={() => { onChange(id); setOpen(false); }}><ServiceIcon id={id} size={32} /></button>)}
       </div>
     </div>}

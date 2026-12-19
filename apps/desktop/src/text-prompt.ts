@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 let pending: HTMLDialogElement | null = null;
 
 // WebKit desktop runtimes do not implement window.prompt. HTML dialogs also
@@ -16,7 +17,7 @@ export function confirmSessionStartup(command: string | undefined, destination: 
   // Group opens connect several sessions at once: queue their reviews (each still
   // shown and approved on its own) instead of denying every one but the first.
   const ask = async () => stillAllowed()
-    && await openDialogue(`Send this profile's startup command to ${destination}?`, undefined, { reviewText: command }) !== null
+    && await openDialogue(t("Send this profile's startup command to {destination}?", { destination }), undefined, { reviewText: command }) !== null
     && stillAllowed();
   const review = startupReviews > 0 ? startupQueue.then(ask) : ask();
   startupReviews += 1;
@@ -42,7 +43,7 @@ function openDialogue(message: string, initialValue: string | undefined, options
     dialog.setAttribute("aria-label", message);
     // Only fixed markup enters innerHTML. Paths, file names and user text below
     // are assigned through textContent/value, never interpreted as markup.
-    dialog.innerHTML = '<form><div class="quick-connect-heading"><h2>Enter a value</h2></div><label class="text-prompt-label"></label><div class="quick-connect-footer"><span>Escape to cancel</span><div><button type="button" class="outline-button">Cancel</button><button type="submit" class="primary-button">Continue</button></div></div></form>';
+    dialog.innerHTML = '<form><div class="quick-connect-heading"><h2>' + t("Enter a value") + '</h2></div><label class="text-prompt-label"></label><div class="quick-connect-footer"><span>' + t("Escape to cancel") + '</span><div><button type="button" class="outline-button">' + t("Cancel") + '</button><button type="submit" class="primary-button">' + t("Continue") + '</button></div></div></form>';
     const form = dialog.querySelector("form")!;
     const label = dialog.querySelector("label")!;
     label.textContent = message;
@@ -56,32 +57,32 @@ function openDialogue(message: string, initialValue: string | undefined, options
       if (options.secret) {
         input.setAttribute("type", "password");
         input.setAttribute("maxlength", "16384");
-        dialog.querySelector("h2")!.textContent = "SSH authentication";
+        dialog.querySelector("h2")!.textContent = t("SSH authentication");
       }
       if (options.multiline) input.setAttribute("rows", "8");
       label.append(input);
     } else {
-      dialog.querySelector("h2")!.textContent = options.title ?? "Confirm";
+      dialog.querySelector("h2")!.textContent = options.title ?? t("Confirm");
       if (options.accept) dialog.querySelector('button[type="submit"]')!.textContent = options.accept;
-      if (options.createOnly) dialog.querySelector('button[type="submit"]')!.textContent = "Replace";
+      if (options.createOnly) dialog.querySelector('button[type="submit"]')!.textContent = t("Replace");
       // Confirmation text may be long. Keep it keyboard-scrollable without
       // moving the default Cancel focus or scrolling the heading/footer away.
       label.tabIndex = 0;
     }
     if (options.reviewText !== undefined) {
-      dialog.querySelector("h2")!.textContent = "Review startup command";
+      dialog.querySelector("h2")!.textContent = t("Review startup command");
       const review = document.createElement("pre");
       review.className = "text-prompt-review";
       review.textContent = options.reviewText;
       review.tabIndex = 0;
       review.setAttribute("role", "region");
-      review.setAttribute("aria-label", "Startup command");
+      review.setAttribute("aria-label", t("Startup command"));
       label.after(review);
       label.className = "text-prompt-label text-prompt-context";
     }
     if (options.readOnly) {
-      dialog.querySelector("h2")!.textContent = "Copy text";
-      dialog.querySelector('button[type="submit"]')!.textContent = "Done";
+      dialog.querySelector("h2")!.textContent = t("Copy text");
+      dialog.querySelector('button[type="submit"]')!.textContent = t("Done");
     }
     let settled = false;
     const finish = (value: string | null) => {
@@ -103,7 +104,7 @@ function openDialogue(message: string, initialValue: string | undefined, options
       const createOnly = document.createElement("button");
       createOnly.type = "button";
       createOnly.className = "outline-button";
-      createOnly.textContent = "Create only";
+      createOnly.textContent = t("Create only");
       createOnly.addEventListener("click", () => finish("no"));
       cancelButton.after(createOnly);
     }

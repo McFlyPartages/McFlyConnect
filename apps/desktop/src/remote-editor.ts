@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 export type RemoteEditorLanguage = "plain" | "shell" | "json" | "yaml" | "ini";
 
 /** Read a replacement before discarding the draft, on the approved connection. */
@@ -8,7 +9,7 @@ export async function reloadRemoteEditorDocument<T>({ dirty, confirmDiscard, sti
   read: () => Promise<T>;
 }): Promise<T | null> {
   const checkConnection = () => {
-    if (!stillConnected()) throw new Error("The SSH connection changed or closed. Reopen the file before reloading.");
+    if (!stillConnected()) throw new Error(t("The SSH connection changed or closed. Reopen the file before reloading."));
   };
   checkConnection();
   if (dirty && !await confirmDiscard()) return null;
@@ -20,8 +21,8 @@ export async function reloadRemoteEditorDocument<T>({ dirty, confirmDiscard, sti
 
 export function remoteEditorSaveNotice(path: string, backupCleanupFailed = false): string {
   return backupCleanupFailed
-    ? `Saved ${path}. Backup cleanup could not be confirmed. Inspect nearby .mcflyconnect-edit-backup files before removing them.`
-    : `Saved ${path}.`;
+    ? t("Saved {path}. Backup cleanup could not be confirmed. Inspect nearby .mcflyconnect-edit-backup files before removing them.", { path })
+    : t("Saved {path}.", { path });
 }
 
 /** Textareas expose LF, even for files with CRLF or mixed line endings. */

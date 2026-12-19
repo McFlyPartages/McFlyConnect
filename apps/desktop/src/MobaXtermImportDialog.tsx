@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { msg, t } from "./i18n.ts";
+import { Trans } from "./Trans.tsx";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, FileUp, LoaderCircle, X } from "lucide-react";
 import { Modal } from "./Modal";
@@ -36,7 +38,7 @@ export function MobaXtermImportDialog({ onClose, onImported }: { onClose: () => 
     setPreview(null);
     setVisibleSkipped(100);
     if (file.size > MAX_BYTES) {
-      setError("This file is larger than 1 MiB. Export only the session folders you need from MobaXterm.");
+      setError(t("This file is larger than 1 MiB. Export only the session folders you need from MobaXterm."));
       return;
     }
     setBusy(true);
@@ -63,10 +65,10 @@ export function MobaXtermImportDialog({ onClose, onImported }: { onClose: () => 
       const decisions = preview.candidates.map((candidate, index) => ({ session: candidate.session, action: actions[index], replaceId: actions[index] === "replace" ? candidate.duplicateOf : null }));
       const report = await invoke<ImportReport>("session_apply_import", { decisions });
       const skipped = preview.skipped.length + report.skipped.length;
-      onImported(`Imported ${report.importedCount} MobaXterm session${report.importedCount === 1 ? "" : "s"}${skipped ? ` · ${skipped} skipped` : ""}. Check the session notes for settings to review.`);
+      onImported(t("Imported {count, plural, one {# MobaXterm session} other {# MobaXterm sessions}}{skipped}. Check the session notes for settings to review.", { count: report.importedCount, skipped: skipped ? ` · ${t("{count} skipped", { count: skipped })}` : "" }));
       onClose();
     } catch (failure) {
-      setError(`Import failed; your existing sessions were not changed. ${String(failure)}`);
+      setError(t("Import failed; your existing sessions were not changed. {failure}", { failure: String(failure) }));
     } finally {
       setBusy(false);
     }
@@ -78,59 +80,59 @@ export function MobaXtermImportDialog({ onClose, onImported }: { onClose: () => 
   return <Modal labelledBy="mobaxterm-import-title" onClose={() => { if (!busy) onClose(); }}>
     <section className="import-dialog">
       <header className="import-dialog-header">
-        <div><h2 id="mobaxterm-import-title">Import MobaXterm sessions</h2><p>Choose a <code>.mxtsessions</code>, <code>.moba</code> or <code>MobaXterm.ini</code> file. Review supported bookmarks and skipped entries before importing. Passwords are never read.</p></div>
-        <button type="button" className="icon-button" aria-label="Close import" onClick={onClose} disabled={busy}><X size={16} /></button>
+        <div><h2 id="mobaxterm-import-title">{t("Import MobaXterm sessions")}</h2><p><Trans id={msg("Choose a {mxtsessions}, {moba} or {ini} file. Review supported bookmarks and skipped entries before importing. Passwords are never read.")} values={{ mxtsessions: <code>.mxtsessions</code>, moba: <code>.moba</code>, ini: <code>MobaXterm.ini</code> }} /></p></div>
+        <button type="button" className="icon-button" aria-label={t("Close import")} onClick={onClose} disabled={busy}><X size={16} /></button>
       </header>
       <label className="import-file-picker">
         <FileUp size={16} />
-        <span>{fileName ?? "Choose file…"}</span>
+        <span>{fileName ?? t("Choose file…")}</span>
         <input type="file" accept=".mxtsessions,.moba,.ini,.txt" data-initial-focus onChange={(event) => void choose(event.target.files?.[0])} disabled={busy} />
       </label>
-      {busy && <p className="import-status"><LoaderCircle className="spin" size={14} /> Working…</p>}
+      {busy && <p className="import-status"><LoaderCircle className="spin" size={14} /> {t("Working…")}</p>}
       {error && <div className="connect-error" role="alert"><span>{error}</span></div>}
       {preview && <>
         {preview.warnings.length > 0 && <ul className="import-warnings">{preview.warnings.map((warning) => <li key={warning}><AlertTriangle size={13} /> {warning}</li>)}</ul>}
         <div className="import-summary">
-          <span>{preview.candidates.length} session{preview.candidates.length === 1 ? "" : "s"} found</span>
-          {duplicates > 0 && <span>{duplicates} duplicate{duplicates === 1 ? "" : "s"} · <button type="button" className="link-button" onClick={() => setAllDuplicates("skip")}>skip all</button> · <button type="button" className="link-button" onClick={() => setAllDuplicates("replace")}>replace all</button> · <button type="button" className="link-button" onClick={() => setAllDuplicates("add")}>keep both</button></span>}
+          <span>{t("{count, plural, one {# session found} other {# sessions found}}", { count: preview.candidates.length })}</span>
+          {duplicates > 0 && <span>{t("{count, plural, one {# duplicate} other {# duplicates}}", { count: duplicates })} · <button type="button" className="link-button" onClick={() => setAllDuplicates("skip")}>{t("skip all")}</button> · <button type="button" className="link-button" onClick={() => setAllDuplicates("replace")}>{t("replace all")}</button> · <button type="button" className="link-button" onClick={() => setAllDuplicates("add")}>{t("keep both")}</button></span>}
         </div>
         {preview.candidates.length > 0 && <div className="import-table-wrap"><table className="import-table">
-          <thead><tr><th>Folder</th><th>Name</th><th>Target</th><th>Action</th></tr></thead>
+          <thead><tr><th>{t("Folder")}</th><th>{t("Name")}</th><th>{t("Target")}</th><th>{t("Action")}</th></tr></thead>
           <tbody>{preview.candidates.map(({ session, duplicateOf }, index) => {
             const host = session.hostname.includes(":") && !session.hostname.startsWith("[")
               ? `[${session.hostname}]` : session.hostname;
             const login = session.username ? `${session.username}@` : "";
             const serial = session.serial_profile;
-            const target = serial ? `${serial.device} · ${serial.baud_rate} baud` : `${login}${host}:${session.port}`;
-            const protocol = session.protocol === "TELNET" ? "Telnet · unencrypted"
-              : ["RDP", "VNC"].includes(session.protocol) ? `${session.protocol} · experimental` : session.protocol;
+            const target = serial ? t("{device} · {baud} baud", { device: serial.device, baud: serial.baud_rate }) : `${login}${host}:${session.port}`;
+            const protocol = session.protocol === "TELNET" ? t("Telnet · unencrypted")
+              : ["RDP", "VNC"].includes(session.protocol) ? t("{protocol} · experimental", { protocol: session.protocol }) : session.protocol;
             return <tr key={session.id}>
               <td>{session.folder}</td>
-              <td>{session.name}{duplicateOf && <small className="import-duplicate">duplicate</small>}</td>
+              <td>{session.name}{duplicateOf && <small className="import-duplicate">{t("duplicate")}</small>}</td>
               <td>
                 <code>{target}</code>
                 <small className="import-duplicate">{protocol}</small>
-                {["SSH", "RDP"].includes(session.protocol) && !session.username && <small className="import-duplicate">no user</small>}
-                {!!session.jump_host_profiles?.length && <small className="import-duplicate">via {session.jump_host_profiles.map((jump) => jump.host).join(" → ")}</small>}
-                {session.auth?.kind === "privateKey" && <small className="import-duplicate">key {session.auth.keyRef}</small>}
+                {["SSH", "RDP"].includes(session.protocol) && !session.username && <small className="import-duplicate">{t("no user")}</small>}
+                {!!session.jump_host_profiles?.length && <small className="import-duplicate">{t("via {hosts}", { hosts: session.jump_host_profiles.map((jump) => jump.host).join(" → ") })}</small>}
+                {session.auth?.kind === "privateKey" && <small className="import-duplicate">{t("key {ref}", { ref: session.auth.keyRef ?? "" })}</small>}
               </td>
-              <td><select aria-label={`Import action for ${session.name}`} value={actions[index]} onChange={(event) => { const value = event.target.value as Action; setActions((current) => current.map((item, itemIndex) => itemIndex === index ? value : item)); }}>
-                <option value="add">{duplicateOf ? "Keep both" : "Add"}</option>
-                {duplicateOf && <option value="replace">Replace existing</option>}
-                <option value="skip">Skip</option>
+              <td><select aria-label={t("Import action for {name}", { name: session.name })} value={actions[index]} onChange={(event) => { const value = event.target.value as Action; setActions((current) => current.map((item, itemIndex) => itemIndex === index ? value : item)); }}>
+                <option value="add">{duplicateOf ? t("Keep both") : t("Add")}</option>
+                {duplicateOf && <option value="replace">{t("Replace existing")}</option>}
+                <option value="skip">{t("Skip")}</option>
               </select></td>
             </tr>;
           })}</tbody>
         </table></div>}
         {preview.skipped.length > 0 && <details className="import-skipped">
-          <summary>{preview.skipped.length} bookmark{preview.skipped.length === 1 ? "" : "s"} not imported</summary>
+          <summary>{t("{count, plural, one {# bookmark not imported} other {# bookmarks not imported}}", { count: preview.skipped.length })}</summary>
           <ul>{preview.skipped.slice(0, visibleSkipped).map((item, index) => <li key={`${index}:${item}`}>{item}</li>)}</ul>
-          {preview.skipped.length > visibleSkipped && <button type="button" className="link-button" onClick={() => setVisibleSkipped((count) => count + 100)}>Show more skipped bookmarks</button>}
+          {preview.skipped.length > visibleSkipped && <button type="button" className="link-button" onClick={() => setVisibleSkipped((count) => count + 100)}>{t("Show more skipped bookmarks")}</button>}
         </details>}
       </>}
       <footer className="import-dialog-footer">
-        <button type="button" className="outline-button" onClick={onClose} disabled={busy}>Cancel</button>
-        <button type="button" className="primary-button" onClick={() => void apply()} disabled={busy || !preview || counts.add + counts.replace === 0}>Import {counts.add + counts.replace > 0 ? `${counts.add + counts.replace} session${counts.add + counts.replace === 1 ? "" : "s"}` : ""}</button>
+        <button type="button" className="outline-button" onClick={onClose} disabled={busy}>{t("Cancel")}</button>
+        <button type="button" className="primary-button" onClick={() => void apply()} disabled={busy || !preview || counts.add + counts.replace === 0}>{counts.add + counts.replace > 0 ? t("{count, plural, one {Import # session} other {Import # sessions}}", { count: counts.add + counts.replace }) : t("Import")}</button>
       </footer>
     </section>
   </Modal>;
