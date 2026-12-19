@@ -16,7 +16,7 @@ use zeroize::Zeroizing;
 use crate::{
     PORTABLE_ARGON_ITERATIONS, PORTABLE_ARGON_MEMORY_KIB, PORTABLE_ARGON_PARALLELISM,
     PORTABLE_KEY_BYTES, PORTABLE_NONCE_BYTES, PORTABLE_SALT_BYTES, SecretMaterial, VaultError,
-    random_bytes, validate_secret_size,
+    random_bytes, validate_new_passphrase, validate_secret_size,
 };
 
 pub const PACKAGE_MAGIC: &[u8; 8] = b"MCFPKG01";
@@ -25,6 +25,9 @@ const HEADER_BYTES: usize = 8 + 2 + 12 + PORTABLE_SALT_BYTES + PORTABLE_NONCE_BY
 /// Largest package accepted or produced (ciphertext included).
 pub const PACKAGE_MAX_BYTES: usize = 128 * 1024 * 1024;
 const MAX_MEMORY_KIB: u32 = 256 * 1024;
+/// Lower bound accepted when reading a package (OWASP minimum for Argon2id);
+/// packages written by this application use 64 MiB.
+const MIN_MEMORY_KIB: u32 = 19 * 1024;
 const MAX_ITERATIONS: u32 = 10;
 const MAX_PARALLELISM: u32 = 4;
 
@@ -73,8 +76,11 @@ fn cipher(key: &[u8; PORTABLE_KEY_BYTES]) -> Result<Aes256Gcm, VaultError> {
     Ok(Aes256Gcm::new(&key))
 }
 
-/// Encrypt `plaintext` into a self-describing package.
+/// Encrypt `plaintext` into a self-describing package. The password must be
+/// at least `MIN_NEW_PASSPHRASE_CHARS` long; opening has no such rule so older
+/// packages stay readable.
 pub fn seal_package(password: &SecretMaterial, plaintext: &[u8]) -> Result<Vec<u8>, VaultError> {
+    validate_new_passphrase(password)?;
     seal_with(password, plaintext, KdfParams::DEFAULT)
 }
 
@@ -143,6 +149,7 @@ pub fn open_package(
         parallelism: read_u32(18),
     };
     if kdf.memory_kib > MAX_MEMORY_KIB
+        || kdf.memory_kib < MIN_MEMORY_KIB
         || kdf.iterations == 0
         || kdf.iterations > MAX_ITERATIONS
         || kdf.parallelism == 0
@@ -173,7 +180,7 @@ mod tests {
     use super::*;
 
     const FAST: KdfParams = KdfParams {
-        memory_kib: 64,
+        memory_kib: MIN_MEMORY_KIB,
         iterations: 1,
         parallelism: 1,
     };
@@ -194,8 +201,8 @@ mod tests {
 
     #[test]
     fn default_parameters_round_trip() {
-        let sealed = seal_package(&pw("p"), b"data").unwrap();
-        assert_eq!(open_package(&pw("p"), &sealed).unwrap().as_slice(), b"data");
+        let sealed = seal_package(&pw("long-enough-pw"), b"data").unwrap();
+        assert_eq!(open_package(&pw("long-enough-pw"), &sealed).unwrap().as_slice(), b"data");
     }
 
     #[test]
@@ -250,6 +257,38 @@ mod tests {
     fn excessive_kdf_parameters_are_refused_before_deriving() {
         let mut sealed = seal_with(&pw("pass"), b"x", FAST).unwrap();
         sealed[10..14].copy_from_slice(&u32::MAX.to_be_bytes());
+        assert!(matches!(
+            open_package(&pw("pass"), &sealed),
+            Err(VaultError::PackageFormat(_))
+        ));
+    }
+
+    #[test]
+    fn exporting_requires_a_long_enough_password() {
+        assert!(matches!(
+            seal_package(&pw("eleven-char"), b"data"),
+            Err(VaultError::PassphraseTooShort(12))
+        ));
+        assert!(matches!(seal_package(&pw(""), b"data"), Err(VaultError::EmptyPassphrase)));
+        assert!(seal_package(&pw("twelve-chars"), b"data").is_ok());
+    }
+
+    #[test]
+    fn a_package_made_with_a_short_password_still_opens() {
+        // Older versions accepted short passwords; reading must not apply the new rule.
+        let sealed = seal_with(&pw("short"), b"data", FAST).unwrap();
+        assert_eq!(open_package(&pw("short"), &sealed).unwrap().as_slice(), b"data");
+    }
+
+    #[test]
+    fn too_small_kdf_memory_is_refused_before_deriving() {
+        let mut sealed = seal_with(&pw("pass"), b"x", FAST).unwrap();
+        sealed[10..14].copy_from_slice(&(MIN_MEMORY_KIB - 1).to_be_bytes());
+        assert!(matches!(
+            open_package(&pw("pass"), &sealed),
+            Err(VaultError::PackageFormat(_))
+        ));
+        sealed[10..14].copy_from_slice(&8_u32.to_be_bytes());
         assert!(matches!(
             open_package(&pw("pass"), &sealed),
             Err(VaultError::PackageFormat(_))

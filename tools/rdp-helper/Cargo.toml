@@ -17,11 +17,11 @@ default = []
 local-rdp-fixture = ["dep:ironrdp-server", "ironrdp-tls/fixture-ca"]
 
 [dependencies]
-ironrdp-client = { version = "0.1.0", default-features = false, features = ["clipboard", "gateway", "rustls"] }
+ironrdp-client = { version = "0.3.0", default-features = false, features = ["clipboard", "gateway", "rustls"] }
 ironrdp-tls = { path = "ironrdp-tls-validated", features = ["rustls"] }
-ironrdp-connector = "0.10.0"
-ironrdp-pdu = "0.9.0"
-ironrdp-server = { version = "0.13.0", default-features = false, features = ["helper"], optional = true }
+ironrdp-connector = "0.14.0"
+ironrdp-pdu = "0.12.0"
+ironrdp-server = { version = "0.15.0", default-features = false, features = ["helper"], optional = true }
 mcflyconnect-remote-desktop = { path = "../../crates/mcflyconnect-remote-desktop" }
 smallvec = "1.15"
 tokio = { version = "1.47", features = ["io-std", "io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
@@ -31,7 +31,7 @@ zeroize = "1.9"
 anyhow = "1.0"
 bytes = "1"
 async-trait = "0.1"
-ironrdp-displaycontrol = "0.8.0"
+ironrdp-displaycontrol = "0.12.0"
 
 [patch.crates-io]
 ironrdp-tls = { path = "ironrdp-tls-validated" }

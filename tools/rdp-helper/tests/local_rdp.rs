@@ -79,7 +79,7 @@ impl ConnectionHandler for StopAfterDisconnect {
         &mut self,
         _peer: SocketAddr,
         _duration: Duration,
-        _error: Option<&anyhow::Error>,
+        _error: Option<&ironrdp_server::ServerError>,
     ) -> PostConnectionAction {
         self.disconnects += 1;
         if self.disconnects >= self.stop_after {
@@ -102,7 +102,7 @@ struct FixtureDisplayUpdates {
 
 #[async_trait::async_trait]
 impl RdpServerDisplayUpdates for FixtureDisplayUpdates {
-    async fn next_update(&mut self) -> anyhow::Result<Option<DisplayUpdate>> {
+    async fn next_update(&mut self) -> ironrdp_server::ServerResult<Option<DisplayUpdate>> {
         Ok(self.updates.recv().await)
     }
 }
@@ -113,7 +113,10 @@ impl RdpServerDisplay for FixtureDisplay {
         self.size
     }
 
-    async fn updates(&mut self) -> anyhow::Result<Box<dyn RdpServerDisplayUpdates>> {
+    async fn updates(
+        &mut self,
+        _context: ironrdp_server::DisplayContext,
+    ) -> ironrdp_server::ServerResult<Box<dyn RdpServerDisplayUpdates>> {
         let updates = self
             .updates
             .pop_front()
@@ -305,8 +308,7 @@ async fn real_helper_controls_a_real_loopback_rdp_server() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     tokio::task::LocalSet::new()
         .run_until(async {
-            let _ = ironrdp_server::tokio_rustls::rustls::crypto::ring::default_provider()
-                .install_default();
+            ironrdp_tls::install_fixture_crypto_provider();
             let fixture = fixture_directory();
             let (certificate, private_key, ca_certificate) = create_fixture_identity(&fixture.0);
             let identity = TlsIdentityCtx::init_from_paths(&certificate, &private_key)
@@ -367,6 +369,10 @@ async fn real_helper_controls_a_real_loopback_rdp_server() {
                     "32",
                 ])
                 .env("MCFLYCONNECT_RDP_FIXTURE_CA", &ca_certificate)
+                // The test process may export these (certificate probing by the TLS stack);
+                // the helper refuses them on purpose, as in local_process.rs.
+                .env_remove("SSL_CERT_FILE")
+                .env_remove("SSL_CERT_DIR")
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
@@ -573,8 +579,7 @@ async fn real_helper_reconnects_after_real_loopback_server_loss() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     tokio::task::LocalSet::new()
         .run_until(async {
-            let _ = ironrdp_server::tokio_rustls::rustls::crypto::ring::default_provider()
-                .install_default();
+            ironrdp_tls::install_fixture_crypto_provider();
             let fixture = fixture_directory();
             let (certificate, private_key, ca_certificate) = create_fixture_identity(&fixture.0);
             let identity = TlsIdentityCtx::init_from_paths(&certificate, &private_key)
@@ -633,6 +638,10 @@ async fn real_helper_reconnects_after_real_loopback_server_loss() {
                     "32",
                 ])
                 .env("MCFLYCONNECT_RDP_FIXTURE_CA", &ca_certificate)
+                // The test process may export these (certificate probing by the TLS stack);
+                // the helper refuses them on purpose, as in local_process.rs.
+                .env_remove("SSL_CERT_FILE")
+                .env_remove("SSL_CERT_DIR")
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
@@ -828,8 +837,7 @@ async fn real_helper_reports_rejected_credentials_from_real_loopback_server() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     tokio::task::LocalSet::new()
         .run_until(async {
-            let _ = ironrdp_server::tokio_rustls::rustls::crypto::ring::default_provider()
-                .install_default();
+            ironrdp_tls::install_fixture_crypto_provider();
             let fixture = fixture_directory();
             let (certificate, private_key, ca_certificate) = create_fixture_identity(&fixture.0);
             let identity = TlsIdentityCtx::init_from_paths(&certificate, &private_key)
@@ -886,6 +894,10 @@ async fn real_helper_reports_rejected_credentials_from_real_loopback_server() {
                     "32",
                 ])
                 .env("MCFLYCONNECT_RDP_FIXTURE_CA", &ca_certificate)
+                // The test process may export these (certificate probing by the TLS stack);
+                // the helper refuses them on purpose, as in local_process.rs.
+                .env_remove("SSL_CERT_FILE")
+                .env_remove("SSL_CERT_DIR")
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
@@ -949,7 +961,12 @@ async fn real_helper_reports_rejected_credentials_from_real_loopback_server() {
                     _ => {}
                 }
             };
-            assert_eq!(diagnostic, "RDP authentication or access was rejected");
+            // The helper appends the server's status hint when the connector reports
+            // one (which one of the two failure paths wins is a race), so compare the prefix.
+            assert!(
+                diagnostic.starts_with("RDP authentication or access was rejected"),
+                "{diagnostic}"
+            );
             assert!(!diagnostic.contains(FIXTURE_PASSWORD));
             assert!(!diagnostic.contains(FIXTURE_WRONG_PASSWORD));
             assert!(matches!(
