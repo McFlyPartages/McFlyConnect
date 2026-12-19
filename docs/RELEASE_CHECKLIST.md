@@ -41,6 +41,7 @@ e interface); **manual** = not automated; **partial** = the automated part is st
 - [ ] Export (overwrite confirmation: manual), password of 12+ characters: **auto c**
 - [ ] Round trip of sessions, sections, snippets, macros, secrets: **auto c**
 - [ ] Conflicts keep / replace / all: **auto c**
+- [ ] Import with no vault yet: create the vault and import, or import without the secrets (references listed, nothing written, failed import removes the new vault): **auto c** (logic); the dialog itself: **manual**
 - [ ] Wrong password, altered file, locked vault, newer package: **auto c**
 - [ ] Empty import and old packages: **partial** (c: old packages decode; empty import in the interface: manual)
 

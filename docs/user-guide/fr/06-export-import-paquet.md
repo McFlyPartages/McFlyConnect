@@ -42,7 +42,12 @@ L’import est **atomique : tout ou rien** ; en cas de problème, rien n’est
 Si le paquet contient des secrets du coffre portable :
 
 - si le coffre est **verrouillé**, l’import vous demande d’abord de **Déverrouiller le coffre** ;
-- si le coffre **n’existe pas encore** sur cet ordinateur, créez-le d’abord dans **Réglages → Coffre portable chiffré** (voir [Le coffre](04-coffre.md#créer-le-coffre-portable)), puis importez de nouveau le paquet.
+- si le coffre **n’existe pas encore** sur cet ordinateur, la fenêtre propose trois actions :
+    - **Créer le coffre et importer** (action principale) : saisissez une phrase secrète (12 caractères au moins) et confirmez-la. Le coffre est créé et déverrouillé, puis le paquet est importé **avec** ses secrets, en une seule opération. Si l’import échoue, rien n’est conservé : le coffre qui vient d’être créé est supprimé et vos données sont exactement comme avant ;
+    - **Importer sans les secrets** : les sessions, sections, réglages, snippets et macros sont importés ; les secrets du paquet ne sont **pas** enregistrés. Les sessions importées gardent leurs références de coffre (par exemple `vault:homelab_cle`). À la fin, un message liste les références laissées de côté (des noms, jamais des valeurs) : définissez-les ensuite dans **Coffre d’identifiants**, ou réimportez le même paquet une fois le coffre créé ;
+    - **Annuler**.
+
+Dans tous les cas, le fichier du paquet n’est pas modifié. Si vous importez de nouveau le même paquet, les sessions déjà présentes ne sont pas des conflits lorsqu’elles sont identiques, les secrets manquants sont écrits, et un secret que vous avez défini à la main entre-temps n’est remplacé que si vous choisissez **Remplacer**.
 
 ## Sauvegarder et changer d’ordinateur
 
@@ -51,7 +56,7 @@ Si le paquet contient des secrets du coffre portable :
 **Passer à un nouvel ordinateur :**
 
 1. Sur l’ancien ordinateur, exportez un paquet.
-2. Sur le nouvel ordinateur, installez McFlyConnect et, si vous utilisez le coffre portable, créez-le (**Réglages → Coffre portable chiffré**).
+2. Sur le nouvel ordinateur, installez McFlyConnect. Si vous utilisez le coffre portable, vous pouvez le créer directement depuis la fenêtre d’import (**Créer le coffre et importer**).
 3. Copiez le fichier `.mcfpkg` et importez-le avec son mot de passe.
 
 L’import fusionne avec les données déjà présentes et demande avant de remplacer quoi que ce soit.

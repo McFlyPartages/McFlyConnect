@@ -30,11 +30,15 @@ export type PackageImportSummary = {
   macrosReplaced: number;
   macrosKept: number;
 };
+/** What the native import returns: the counts, plus the secret *references* (never values) that were left out. */
+export type PackageImportResult = PackageImportSummary & { skippedSecrets?: string[] };
 export type PackageImportPreview = {
   conflicts: PackageConflict[];
   summary: PackageImportSummary;
   vault: VaultState;
   needsVault: boolean;
+  /** How many secrets the package carries (a number, never a value). */
+  secretCount?: number;
 };
 export type PackageExportReport = { saved: boolean; sessions: number; credentials: number };
 export type PackageResolutions = { default: ImportChoice; overrides: Record<string, ImportChoice> };
@@ -73,7 +77,22 @@ export function exportResultMessage(report: PackageExportReport): string {
   return t("Package saved with {sessions, plural, one {# session} other {# sessions}} and {credentials, plural, one {# secret} other {# secrets}}. Keep the password safe: it cannot be recovered.", { sessions: report.sessions, credentials: report.credentials });
 }
 
-export function importResultMessage(summary: PackageImportSummary): string {
+/** Returns an error message, or null when a new vault passphrase is acceptable (the native side enforces the same rules). */
+export function validateNewVaultPassphrase(passphrase: string, confirmation: string): string | null {
+  if ([...passphrase].length < MIN_VAULT_PASSPHRASE_LENGTH) return t("Use at least {min} characters.", { min: MIN_VAULT_PASSPHRASE_LENGTH });
+  if (passphrase !== confirmation) return t("The two passphrases do not match.");
+  return null;
+}
+
+const MAX_LISTED_REFERENCES = 10;
+
+/** Reference names (not secrets) as a short list for the end-of-import message. */
+export function referenceList(references: string[]): string {
+  if (references.length <= MAX_LISTED_REFERENCES) return references.join(", ");
+  return t("{shown} and {count} more", { shown: references.slice(0, MAX_LISTED_REFERENCES).join(", "), count: references.length - MAX_LISTED_REFERENCES });
+}
+
+export function importResultMessage(summary: PackageImportResult): string {
   const snippets = summary.snippetsAdded + summary.snippetsReplaced;
   const macros = summary.macrosAdded + summary.macrosReplaced;
   const parts = [
@@ -86,7 +105,10 @@ export function importResultMessage(summary: PackageImportSummary): string {
     macros > 0 ? t("{count, plural, one {# macro imported} other {# macros imported}}", { count: macros }) : "",
     summary.credentialsWritten > 0 ? t("{count, plural, one {# secret stored} other {# secrets stored}}", { count: summary.credentialsWritten }) : "",
   ].filter(Boolean);
-  return parts.length > 0 ? t("Package imported: {parts}.", { parts: parts.join(", ") }) : t("Package imported: nothing needed to change.");
+  const base = parts.length > 0 ? t("Package imported: {parts}.", { parts: parts.join(", ") }) : t("Package imported: nothing needed to change.");
+  const skipped = summary.skippedSecrets ?? [];
+  if (skipped.length === 0) return base;
+  return `${base} ${t("{count, plural, one {# secret was not imported} other {# secrets were not imported}} (vault not available). Define them in Credential vault: {references}.", { count: skipped.length, references: referenceList(skipped) })}`;
 }
 
 /** Error codes returned by the native side when the encrypted vault must be handled first. */

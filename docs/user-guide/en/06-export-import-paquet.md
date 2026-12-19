@@ -42,7 +42,12 @@ The import is **all or nothing**: if something goes wrong, nothing is imported. 
 If the package contains secrets of the portable vault:
 
 - if the vault is **locked**, the import asks you to **Unlock vault** first;
-- if the vault **does not exist yet** on this computer, create it first in **Settings → Portable encrypted vault** (see [The vault](04-coffre.md#create-the-portable-vault)), then import the package again.
+- if the vault **does not exist yet** on this computer, the dialog offers three actions:
+    - **Create vault and import** (main action): type a passphrase (at least 12 characters) and confirm it. The vault is created and unlocked, then the package is imported **with** its secrets in the same operation. If the import fails, nothing is kept: the vault that was just created is removed again, and your data is exactly as before.
+    - **Import without secrets**: the sessions, sections, settings, snippets and macros are imported; the secrets of the package are **not** stored. The imported sessions keep their vault references (for example `vault:homelab_key`). At the end, a message lists the references that were left out (names only, never values): define them afterwards in **Credential vault**, or import the same package again once the vault exists.
+    - **Cancel**.
+
+In every case the package file is not modified. When you import the same package a second time, sessions that are already present are not conflicts if identical, missing secrets are written, and a secret you defined by hand in the meantime is only replaced if you choose **Replace**.
 
 ## Back up and move to another computer
 
@@ -51,7 +56,7 @@ If the package contains secrets of the portable vault:
 **Move to a new computer:**
 
 1. On the old computer, export a package.
-2. On the new computer, install McFlyConnect and, if you use the portable vault, create it (**Settings → Portable encrypted vault**).
+2. On the new computer, install McFlyConnect. If you use the portable vault, you can create it right from the import dialog (**Create vault and import**).
 3. Copy the `.mcfpkg` file across and import it with its password.
 
 Importing merges with the data already present and asks before replacing anything.

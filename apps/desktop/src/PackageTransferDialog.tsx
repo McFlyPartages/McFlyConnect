@@ -4,11 +4,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { Modal } from "./Modal";
 import { nativeText } from "./native-messages.ts";
 import {
-  MIN_PACKAGE_PASSWORD_LENGTH, buildResolutions, conflictGroups, errorText, exportResultMessage, importResultMessage, uniformChoices, validateExportPassword, vaultFollowUp,
-  type ImportChoice, type PackageExportReport, type PackageImportPreview, type PackageImportSummary, type VaultState,
+  MIN_PACKAGE_PASSWORD_LENGTH, MIN_VAULT_PASSPHRASE_LENGTH, buildResolutions, conflictGroups, errorText, exportResultMessage, importResultMessage, uniformChoices, validateExportPassword, validateNewVaultPassphrase, vaultFollowUp,
+  type ImportChoice, type PackageExportReport, type PackageImportPreview, type PackageImportResult, type VaultState,
 } from "./package-flow";
 
-type Stage = "working" | "unlock" | "missing" | "password" | "review";
+type Stage = "working" | "unlock" | "password" | "review";
 
 /**
  * Export or import of a whole McFlyConnect setup as one encrypted file.
@@ -22,6 +22,9 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [vaultPassphrase, setVaultPassphrase] = useState("");
+  const [creatingVault, setCreatingVault] = useState(false);
+  const [newPassphrase, setNewPassphrase] = useState("");
+  const [newConfirmation, setNewConfirmation] = useState("");
   const [preview, setPreview] = useState<PackageImportPreview | null>(null);
   const [choices, setChoices] = useState<Record<string, ImportChoice>>({});
   const started = useRef(false);
@@ -33,7 +36,7 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
   const showPreview = useCallback((next: PackageImportPreview) => {
     setPreview(next);
     setChoices((previous) => Object.fromEntries(next.conflicts.map((conflict) => [conflict.key, previous[conflict.key] ?? "keep"])));
-    setStage(next.vault === "missing" && next.needsVault ? "missing" : "review");
+    setStage("review");
   }, []);
 
   useEffect(() => {
@@ -105,17 +108,28 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
     }
   };
 
-  const apply = async () => {
+  /** `skipSecrets`: import everything except the package's secrets. `createVault`: create the vault with the typed passphrase first. */
+  const apply = async (options: { skipSecrets?: boolean; createVault?: boolean } = {}) => {
     if (!preview || busy) return;
+    if (options.createVault) {
+      const problem = validateNewVaultPassphrase(newPassphrase, newConfirmation);
+      if (problem) { setError(problem); return; }
+    }
     setBusy(true); setError(null);
+    const resolutions = buildResolutions(preview.conflicts, choices);
+    const payload = options.createVault
+      ? { resolutions, vaultPassphrase: newPassphrase, vaultConfirmation: newConfirmation }
+      : { resolutions, skipSecrets: options.skipSecrets === true };
+    // The passphrase only lives in this state while the form is open.
+    setNewPassphrase(""); setNewConfirmation("");
     try {
-      const summary = await invoke<PackageImportSummary>("package_import_apply", { resolutions: buildResolutions(preview.conflicts, choices) });
-      onFinished(importResultMessage(summary));
+      const result = await invoke<PackageImportResult>("package_import_apply", payload);
+      onFinished(importResultMessage(result));
       onClose();
     } catch (failure) {
       const followUp = vaultFollowUp(failure);
-      if (followUp === "locked") setStage("unlock");
-      else if (followUp === "missing") setStage("missing");
+      if (followUp === "locked") { setCreatingVault(false); setStage("unlock"); }
+      else if (followUp === "missing") setError(t("Nothing was imported. {error}", { error: t("The vault does not exist yet: create it or import without the secrets.") }));
       else setError(t("Nothing was imported. {error}", { error: errorText(failure) }));
     } finally {
       setBusy(false);
@@ -128,7 +142,7 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
       <p className="package-note">{exporting ? t("The package includes the secrets of the encrypted vault, which is locked. Unlock it to continue.") : t("This package holds secrets for the encrypted vault, which is locked. Unlock it to continue.")}</p>
       <label className="package-field">{t("Vault passphrase")}<input data-initial-focus type="password" value={vaultPassphrase} onChange={(event) => setVaultPassphrase(event.target.value)} autoComplete="current-password" /></label>
       {error && <p role="alert" className="connection-error">{error}</p>}
-      <div className="session-editor-footer"><span>{t("The passphrase is never returned to the interface")}</span><div><button type="button" className="outline-button" disabled={busy} onClick={close}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={busy || !vaultPassphrase}>{busy ? t("Unlocking…") : t("Unlock vault")}</button></div></div>
+      <div className="session-editor-footer"><span>{t("The passphrase is never returned to the interface")}</span><div><button type="button" className="outline-button" disabled={busy} onClick={close}>{t("Cancel")}</button>{!exporting && <button type="button" className="outline-button" disabled={busy} onClick={() => { setVaultPassphrase(""); setError(null); setStage("review"); }}>{t("Back")}</button>}<button type="submit" className="primary-button" disabled={busy || !vaultPassphrase}>{busy ? t("Unlocking…") : t("Unlock vault")}</button></div></div>
     </form>
   );
 
@@ -137,11 +151,6 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
     body = <p className="package-note" role="status">{exporting ? t("Checking the encrypted vault…") : t("Waiting for the file choice…")}</p>;
   } else if (stage === "unlock") {
     body = unlockForm;
-  } else if (stage === "missing") {
-    body = <>
-      <p className="package-note">{t("This package holds secrets for the encrypted vault, which does not exist on this computer yet. Create it in Settings (Portable encrypted vault), then import the package again.")}</p>
-      <div className="session-editor-footer"><span /><div><button type="button" className="primary-button" onClick={close}>{t("Close")}</button></div></div>
-    </>;
   } else if (stage === "password" && exporting) {
     body = <form onSubmit={(event) => void submitExport(event)}>
       <p className="package-note">{t("Sessions, settings and secrets (passwords and SSH keys) are saved in one file, encrypted with a password chosen here. This password is not stored anywhere and cannot be recovered.")}</p>
@@ -179,13 +188,28 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
           </section>)}
         </div>
       </>}
-      {preview.needsVault && <p className="package-note package-warning">{t("The encrypted vault is locked: unlock it before importing.")}</p>}
-      {error && <p role="alert" className="connection-error">{error}</p>}
-      <div className="session-editor-footer"><span>{t("Imported atomically: all or nothing")}</span><div>
-        <button type="button" className="outline-button" disabled={busy} onClick={close}>{t("Cancel")}</button>
-        {preview.needsVault && <button type="button" className="outline-button" disabled={busy} onClick={() => setStage("unlock")}>{t("Unlock vault")}</button>}
-        <button type="button" className="primary-button" disabled={busy || preview.needsVault} onClick={() => void apply()}>{busy ? t("Importing…") : t("Import")}</button>
-      </div></div>
+      {preview.needsVault && <p className="package-note package-warning">{preview.vault === "missing" ? t("This package holds secrets for the encrypted vault, which does not exist on this computer yet. Create the vault now to import everything, or import without the secrets.") : t("The encrypted vault is locked: unlock it to import the secrets, or import without them.")}</p>}
+      {preview.needsVault && <p className="package-note">{t("Without the secrets, the sessions, sections, settings, snippets and macros are imported but the package's secrets are not stored. Define them later in Credential vault, or import the package again once the vault exists. The package file is not modified.")}</p>}
+      {creatingVault && preview.needsVault && preview.vault === "missing" && <form className="package-fields" onSubmit={(event) => { event.preventDefault(); void apply({ createVault: true }); }}>
+        <label className="package-field">{t("Vault passphrase")}<input data-initial-focus type="password" value={newPassphrase} onChange={(event) => setNewPassphrase(event.target.value)} autoComplete="new-password" /><small>{t("At least {min} characters.", { min: MIN_VAULT_PASSPHRASE_LENGTH })}</small></label>
+        <label className="package-field">{t("Confirm passphrase")}<input type="password" value={newConfirmation} onChange={(event) => setNewConfirmation(event.target.value)} autoComplete="new-password" /></label>
+        <small>{t("The vault is created with this passphrase and unlocked, then the package is imported with its secrets. The passphrase cannot be recovered.")}</small>
+        {error && <p role="alert" className="connection-error">{error}</p>}
+        <div className="session-editor-footer"><span>{t("The passphrase is never returned to the interface")}</span><div>
+          <button type="button" className="outline-button" disabled={busy} onClick={() => { setCreatingVault(false); setNewPassphrase(""); setNewConfirmation(""); setError(null); }}>{t("Back")}</button>
+          <button type="submit" className="primary-button" disabled={busy || newPassphrase.length === 0 || validateNewVaultPassphrase(newPassphrase, newConfirmation) !== null}>{busy ? t("Importing…") : t("Create vault and import")}</button>
+        </div></div>
+      </form>}
+      {!(creatingVault && preview.needsVault && preview.vault === "missing") && <>
+        {error && <p role="alert" className="connection-error">{error}</p>}
+        <div className="session-editor-footer"><span>{t("Imported atomically: all or nothing")}</span><div>
+          <button type="button" className="outline-button" disabled={busy} onClick={close}>{t("Cancel")}</button>
+          {preview.needsVault && <button type="button" className="outline-button" disabled={busy} onClick={() => void apply({ skipSecrets: true })}>{busy ? t("Importing…") : t("Import without secrets")}</button>}
+          {preview.needsVault && preview.vault === "locked" && <button type="button" className="outline-button" disabled={busy} onClick={() => setStage("unlock")}>{t("Unlock vault")}</button>}
+          {preview.needsVault && preview.vault === "missing" && <button type="button" className="primary-button" disabled={busy} onClick={() => { setError(null); setCreatingVault(true); }}>{t("Create vault and import")}</button>}
+          {!preview.needsVault && <button type="button" className="primary-button" disabled={busy} onClick={() => void apply()}>{busy ? t("Importing…") : t("Import")}</button>}
+        </div></div>
+      </>}
     </div>;
   } else {
     body = null;

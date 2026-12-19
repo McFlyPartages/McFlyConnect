@@ -601,6 +601,20 @@ impl Context {
         );
         self.named(
             'c',
+            "Package import without a vault: create vault and import, or import without secrets; failed import removes the new vault",
+            &[
+                "import_without_secrets_works_without_a_vault_and_reports_the_references_left_out",
+                "import_without_secrets_is_all_or_nothing",
+                "a_second_import_after_the_vault_exists_writes_missing_secrets_and_asks_before_overwriting",
+                "creating_the_vault_then_importing_stores_the_secrets_in_the_new_vault",
+                "a_bad_new_passphrase_creates_nothing",
+                "a_failed_import_after_creating_the_vault_removes_the_new_vault",
+                "the_live_backend_creates_a_real_vault_file_and_discards_only_that_one",
+            ],
+            &[],
+        );
+        self.named(
+            'c',
             "Package conflicts (keep/replace/all)",
             &[
                 "conflicts_follow_the_user_choice_and_merge_with_existing_data",
