@@ -19,6 +19,27 @@ pub struct GeneralSettings {
     pub theme: ThemePreference,
     #[serde(default = "default_true")]
     pub confirm_multiline_paste: bool,
+    /// Sections (session folders) declared by the user, so that empty ones survive.
+    /// Sub-sections use `/`, for example `Production/Web`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<String>,
+}
+
+/// Upper bound on declared sections.
+pub const MAX_SECTIONS: usize = 200;
+
+/// A section path is 1 to 8 non-empty segments of at most 64 characters, joined by `/`,
+/// without control characters or surrounding spaces (the normalised form of a folder).
+pub fn is_valid_section_path(value: &str) -> bool {
+    let segments: Vec<&str> = value.split('/').collect();
+    !segments.is_empty()
+        && segments.len() <= 8
+        && segments.iter().all(|segment| {
+            !segment.is_empty()
+                && segment.chars().count() <= 64
+                && *segment == segment.trim()
+                && !segment.chars().any(char::is_control)
+        })
 }
 
 impl Default for GeneralSettings {
@@ -26,6 +47,7 @@ impl Default for GeneralSettings {
         Self {
             theme: ThemePreference::default(),
             confirm_multiline_paste: true,
+            sections: Vec::new(),
         }
     }
 }
@@ -176,6 +198,8 @@ pub struct AppSettings {
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum SettingsValidationError {
+    #[error("the declared sections are invalid")]
+    InvalidSections,
     #[error("terminal font size must be between 8 and 32")]
     InvalidFontSize,
     #[error("terminal scrollback must be between 100 and 100000 lines")]
@@ -196,6 +220,11 @@ pub enum SettingsValidationError {
 
 impl AppSettings {
     pub fn validate(&self) -> Result<(), SettingsValidationError> {
+        if self.general.sections.len() > MAX_SECTIONS
+            || !self.general.sections.iter().all(|section| is_valid_section_path(section))
+        {
+            return Err(SettingsValidationError::InvalidSections);
+        }
         if !(8..=32).contains(&self.appearance.font_size) {
             return Err(SettingsValidationError::InvalidFontSize);
         }
@@ -373,7 +402,32 @@ fn default_shortcut_emergency_broadcast_disable() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{AppSettings, SettingsValidationError};
+    use super::{AppSettings, SettingsValidationError, is_valid_section_path};
+
+    #[test]
+    fn declared_sections_are_validated_and_optional() {
+        assert!(is_valid_section_path("Production"));
+        assert!(is_valid_section_path("Production/Web/Frontend"));
+        for bad in ["", "/", "A//B", " A", "A /B", "A/B/", "a\nb", &"x".repeat(65), "1/2/3/4/5/6/7/8/9"] {
+            assert!(!is_valid_section_path(bad), "{bad:?}");
+        }
+
+        let mut settings = AppSettings::default();
+        assert_eq!(settings.validate(), Ok(()));
+        assert!(
+            !serde_json::to_string(&settings).unwrap().contains("sections"),
+            "no sections declared: the file is unchanged for existing users"
+        );
+        settings.general.sections = vec!["Lab".into(), "Lab/VMs".into()];
+        assert_eq!(settings.validate(), Ok(()));
+        let reloaded: AppSettings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(reloaded.general.sections, settings.general.sections);
+
+        settings.general.sections = vec!["bad//path".into()];
+        assert_eq!(settings.validate(), Err(SettingsValidationError::InvalidSections));
+        settings.general.sections = (0..201).map(|n| format!("S{n}")).collect();
+        assert_eq!(settings.validate(), Err(SettingsValidationError::InvalidSections));
+    }
 
     #[test]
     fn defaults_are_safe_and_valid() {
