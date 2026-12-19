@@ -9,7 +9,39 @@ permissions:
   contents: read
 
 jobs:
+  # Blocks the release on known vulnerabilities in what is actually shipped.
+  # "Unmaintained"/"unsound"/"yanked" notices stay warnings (cargo-audit default).
+  # The experimental RDP helper is not part of the installers and is audited
+  # separately by security.yml.
+  audit:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: '10.15.0'
+      - run: cargo install cargo-audit --locked --version 0.23.0
+      - name: Audit shipped Rust lockfiles
+        run: |
+          set -e
+          cargo audit
+          (cd tools/vnc-helper && cargo audit)
+      - name: Audit production front-end dependencies
+        working-directory: apps/desktop
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm audit --prod
+
   build:
+    needs: audit
     strategy:
       fail-fast: false
       matrix:
@@ -28,16 +60,16 @@ jobs:
             bundles: dmg
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '22'
           package-manager-cache: false
-      - uses: pnpm/action-setup@v6.1.0
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: '10.15.0'
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             . -> target
@@ -69,7 +101,7 @@ jobs:
           "$binary" --version
       - name: Collect installers and checksums
         run: node tools/release-assets.mjs collect ${{ matrix.platform }}
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: installers-${{ matrix.platform }}
           path: target/release-assets/*
@@ -82,8 +114,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v7
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           pattern: installers-*
           path: release-assets
