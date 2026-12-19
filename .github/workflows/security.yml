@@ -32,8 +32,6 @@ jobs:
       fail-fast: false
       matrix:
         # Each directory holds its own Cargo.lock (the helpers are separate workspaces).
-        # tools/rdp-helper carries a documented, temporary ignore list in
-        # tools/rdp-helper/.cargo/audit.toml (remove it once the IronRDP upgrade is merged).
         dir: [., tools/rdp-helper, tools/vnc-helper, fuzz]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0

@@ -35,3 +35,9 @@ ironrdp-displaycontrol = "0.12.0"
 
 [patch.crates-io]
 ironrdp-tls = { path = "ironrdp-tls-validated" }
+
+# Helpers are shipped as release binaries: strip symbols to keep packages small.
+[profile.release]
+strip = "symbols"
+lto = "thin"
+codegen-units = 1
