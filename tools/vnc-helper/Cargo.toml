@@ -18,3 +18,9 @@ zeroize = "1.8"
 [dev-dependencies]
 base64 = "0.22"
 des = "0.9.0"
+
+# Helpers are shipped as release binaries: strip symbols to keep packages small.
+[profile.release]
+strip = "symbols"
+lto = "thin"
+codegen-units = 1

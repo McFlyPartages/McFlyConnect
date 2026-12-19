@@ -219,6 +219,13 @@ fn build_and_stage_helper(
             destination.display()
         )
     })?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&destination, fs::Permissions::from_mode(0o755)).map_err(|error| {
+            format!("could not set permissions on {}: {error}", destination.display())
+        })?;
+    }
     println!("staged {}", destination.display());
     Ok(())
 }
