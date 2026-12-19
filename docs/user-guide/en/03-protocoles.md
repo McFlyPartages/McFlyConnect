@@ -28,6 +28,8 @@ A key stored in the vault is used by writing `vault:<reference>` as the private 
 
 In Quick connect, open **Advanced options** and fill in **Jump host** (with **Jump port** and **Jump username**). The connection goes through that bastion, authenticated with your SSH agent.
 
+![Quick connect with the advanced options open.](../images/quick-connect-advanced.en.png)
+
 ### X11 forwarding
 
 X11 forwarding displays a remote graphical program on your computer. You need a local X server (for example XQuartz on macOS, or an X server on Windows).

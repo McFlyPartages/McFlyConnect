@@ -17,6 +17,8 @@ Le coffre conserve vos mots de passe et vos clés privées SSH pour que vous n�
 
 Pour les clés SSH, préférez le coffre portable chiffré.
 
+Dans les **Réglages**, l’état du coffre portable affiche le nom du fichier ; survolez-le pour voir le chemin complet sur votre ordinateur. Évitez de publier ce chemin dans une capture d’écran : il révèle votre dossier de données.
+
 ## Créer le coffre portable
 
 1. Ouvrez les **Réglages** et allez à **Coffre portable chiffré**. L’état indique **Non créé**.

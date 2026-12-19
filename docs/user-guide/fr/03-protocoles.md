@@ -28,6 +28,8 @@ Une clé rangée dans le coffre s’utilise en écrivant `vault:<référence>` c
 
 Dans la connexion rapide, ouvrez les **Options avancées** et renseignez **Hôte de rebond** (avec **Port de rebond** et **Utilisateur de rebond**). La connexion passe par ce bastion, authentifié avec votre agent SSH.
 
+![La connexion rapide avec les options avancées ouvertes.](../images/quick-connect-advanced.fr.png)
+
 ### Redirection X11
 
 La redirection X11 affiche sur votre ordinateur un programme graphique distant. Il faut un serveur X local (par exemple XQuartz sous macOS, ou un serveur X sous Windows).
