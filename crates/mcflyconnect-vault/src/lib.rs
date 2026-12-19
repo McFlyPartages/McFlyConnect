@@ -19,6 +19,8 @@ use thiserror::Error;
 use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
 
+pub mod sealed;
+
 const DEFAULT_SERVICE: &str = "fr.mcflypartages.mcflyconnect";
 const PORTABLE_MAGIC: &[u8; 8] = b"MRPVLT01";
 const PORTABLE_SALT_BYTES: usize = 16;
@@ -137,6 +139,10 @@ pub enum VaultError {
     PortableAuthenticationFailed,
     #[error("portable vault format is invalid")]
     PortableFormat(String),
+    #[error("package format is invalid: {0}")]
+    PackageFormat(String),
+    #[error("package was written by a newer version (format {0})")]
+    PackageUnsupportedVersion(u16),
     #[error("portable vault key derivation failed")]
     PortableKeyDerivation(#[source] argon2::Error),
     #[error("portable vault encryption failed")]

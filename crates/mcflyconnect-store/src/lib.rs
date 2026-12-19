@@ -21,6 +21,12 @@ use thiserror::Error;
 use uuid::Uuid;
 
 mod mobaxterm;
+mod package;
+pub use package::{
+    ConflictKind, CredentialStoreKind, CredentialWrite, ImportConflict, ImportSummary, MergeOutcome,
+    PACKAGE_SCHEMA_VERSION, PackageContents, PackageCredential, PackageError, Resolution,
+    Resolutions, merge as merge_package,
+};
 pub use mobaxterm::{
     ImportAction, ImportDecision, MobaXtermCandidate, MobaXtermPreview, decode_mobaxterm_bytes,
     parse_mobaxterm_sessions, use_agent_for_missing_keys,
@@ -868,6 +874,21 @@ impl SessionStore {
             return Err(error);
         }
         Ok(session)
+    }
+
+    /// Replaces the whole catalog in one durable write (package import). Every
+    /// session is validated first; a failed write restores the previous list.
+    pub fn replace_all(&mut self, sessions: Vec<SessionRecord>) -> Result<(), StoreError> {
+        self.check_available()?;
+        for session in &sessions {
+            session.validate()?;
+        }
+        let previous = std::mem::replace(&mut self.sessions, sessions);
+        if let Err(error) = self.persist() {
+            self.sessions = previous;
+            return Err(error);
+        }
+        Ok(())
     }
 
     pub fn save_edit(
@@ -1796,6 +1817,31 @@ mod tests {
 
     fn folder_of(store: &SessionStore, name: &str) -> Option<String> {
         store.list().iter().find(|s| s.name == name).unwrap().folder.clone()
+    }
+
+    #[test]
+    fn replace_all_writes_once_validates_everything_and_keeps_old_data_on_error() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("sessions.json");
+        let mut store = SessionStore::open(&path).unwrap();
+        store.save(SessionRecord::local_terminal("old")).unwrap();
+
+        let mut invalid = SessionRecord::local_terminal("bad");
+        invalid.name = String::new();
+        let error = store.replace_all(vec![SessionRecord::local_terminal("fine"), invalid]);
+        assert!(error.is_err());
+        assert_eq!(store.list().len(), 1);
+        assert_eq!(SessionStore::open(&path).unwrap().list().len(), 1, "file untouched");
+
+        store
+            .replace_all(vec![
+                SessionRecord::local_terminal("a"),
+                SessionRecord::local_terminal("b"),
+            ])
+            .unwrap();
+        let reopened = SessionStore::open(&path).unwrap();
+        let names: Vec<_> = reopened.list().iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["a", "b"]);
     }
 
     #[test]
