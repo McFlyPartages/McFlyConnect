@@ -18,6 +18,14 @@ Ouvrez les **Réglages** avec l’icône d’engrenage de la barre supérieure. 
 
 Également sous **Général et apparence** : **Taille de police** (8 à 32), **Police du terminal**, **Palette du terminal**, **Lignes d’historique de défilement** (100 à 100 000), **Clignotement du curseur**, **Copier à la sélection**, **Coller par clic droit** et **Confirmer le collage multiligne** (activé par défaut : coller plusieurs lignes demande une confirmation).
 
+## Mises à jour
+
+McFlyConnect ne télécharge ni n’installe jamais de mise à jour : il peut seulement vous signaler qu’une version plus récente existe, avec un lien vers sa page de release (ouverte dans votre navigateur après confirmation).
+
+- **Rechercher les mises à jour au démarrage** (activé par défaut) : au démarrage, et au plus une fois toutes les 24 heures, une requête HTTPS est envoyée à `api.github.com` pour lire la dernière release publiée. Les pré-versions ne sont jamais proposées. La seule information transmise est le numéro de version de l’application, dans l’en-tête `User-Agent` (`McFlyConnect/<version>`) ; aucun autre identifiant, aucun cookie, aucun compte. Un échec (hors ligne, limite de débit) est silencieux.
+- Quand une version plus récente existe, une bannière discrète indique **Mise à jour disponible : vX.Y.Z** avec **Voir la release** et **Ignorer cette version** (une version encore plus récente réaffiche la bannière).
+- **Vérifier les mises à jour** interroge tout de suite, même si la vérification au démarrage est désactivée, et affiche le résultat : dernière version, mise à jour disponible ou erreur lisible. Option désactivée et sans clic, rien n’est jamais envoyé.
+
 ## Résilience SSH
 
 **Activer la reconnexion bornée**, **Tentatives de reconnexion** (0 à 10) et **Délai de connexion (ms)** (100 à 60 000).

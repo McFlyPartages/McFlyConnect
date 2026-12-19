@@ -21,7 +21,7 @@ Si un serveur présente plus tard une clé différente, la connexion est **refus
 - Ne mettez ni mot de passe, ni jeton, ni clé privée dans les notes, les variables d’environnement, les commandes de démarrage, les extraits ou les macros.
 - Telnet et série ne sont pas chiffrés, et VNC en clair sur TCP non plus : utilisez un réseau de confiance ou un tunnel SSH.
 - Coller plusieurs lignes demande une confirmation par défaut : relisez-les avant d’accepter.
-- McFlyConnect **ne se met jamais à jour tout seul**. Consultez de temps en temps la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases) et installez les nouvelles versions vous-même.
+- McFlyConnect **ne télécharge ni n’installe jamais de mise à jour** ; il peut seulement vous signaler qu’une nouvelle version existe (désactivable, voir les [Réglages](07-reglages.md)). Installez les nouvelles versions vous-même depuis la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases).
 - RDP et VNC s’exécutent dans des processus d’assistance séparés. RDP est expérimental (voir plus bas).
 
 Plus de détails dans le [modèle de menaces](../../security/threat-model.md) (en anglais).

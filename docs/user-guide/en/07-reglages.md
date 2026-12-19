@@ -18,6 +18,14 @@ Open **Settings** with the gear icon in the top bar. Change what you need, then 
 
 Also under **General & appearance**: **Font size** (8 to 32), **Terminal font**, **Terminal palette**, **Scrollback lines** (100 to 100 000), **Cursor blink**, **Copy on select**, **Right-click paste** and **Confirm multiline paste** (on by default: pasting several lines asks for confirmation).
 
+## Updates
+
+McFlyConnect never downloads or installs an update: it can only tell you that a newer version exists, with a link to its release page (opened in your browser after a confirmation).
+
+- **Check for updates at launch** (on by default): at start-up, and at most once every 24 hours, one HTTPS request is sent to `api.github.com` to read the latest published release. Pre-releases are never offered. The only information sent is the application version number, in the `User-Agent` header (`McFlyConnect/<version>`); there is no other identifier, no cookie and no account. A failure (offline, rate limit) is silent.
+- When a newer version exists, a discreet banner shows **Update available: vX.Y.Z** with **View release** and **Ignore this version** (a newer version shows the banner again).
+- **Check for updates now** asks immediately, even when the launch check is off, and shows the result: latest version, update available, or a readable error. With the option off and no click, nothing is ever sent.
+
 ## SSH resilience
 
 **Enable bounded reconnect**, **Reconnect attempts** (0 to 10) and **Connect timeout ms** (100 to 60 000).

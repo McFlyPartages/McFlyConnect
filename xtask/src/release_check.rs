@@ -612,6 +612,23 @@ impl Context {
             ],
             &[],
         );
+        self.named(
+            'c',
+            "Update notice: no request when off, once a day, fixed HTTPS endpoint, minimal headers, bad answers refused",
+            &[
+                "the_release_check_sends_nothing_when_the_setting_is_off",
+                "the_release_check_respects_the_24_hour_interval",
+                "the_production_endpoint_is_fixed_and_https_only",
+                "the_request_carries_only_the_agreed_headers",
+                "a_redirect_to_another_domain_is_refused",
+                "a_response_over_the_size_limit_is_refused",
+                "a_slow_server_times_out",
+                "an_invalid_or_too_long_tag_is_refused",
+                "pre_releases_and_drafts_are_never_proposed",
+                "the_update_check_setting_defaults_to_on_and_round_trips",
+            ],
+            &[],
+        );
         self.real_keyring();
     }
 

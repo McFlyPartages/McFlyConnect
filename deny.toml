@@ -29,6 +29,9 @@ allow = [
   "CC0-1.0",
   "0BSD",
   "MPL-2.0",
+  # Mozilla CA bundle data (webpki-root-certs, via the TLS client used by the update
+  # notification). Permissive, attribution-style data licence.
+  "CDLA-Permissive-2.0",
 ]
 confidence-threshold = 0.9
 

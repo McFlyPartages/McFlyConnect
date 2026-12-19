@@ -10,6 +10,7 @@ mod serial;
 mod ssh;
 mod telnet;
 mod terminal;
+mod updates;
 
 use mcflyconnect_core::{
     AppSettings, AuditEvent, AuditEventKind, AuthMethod, JumpHostRecord, Protocol,
@@ -977,6 +978,53 @@ fn session_touch(
         .map_err(|_| "session store lock poisoned".to_owned())?
         .touch(session_id)
         .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn update_check_auto(
+    settings: State<'_, Mutex<SettingsStore>>,
+    updates: State<'_, Mutex<updates::UpdateStateStore>>,
+) -> Result<Option<updates::CheckResult>, String> {
+    let enabled = settings
+        .lock()
+        .map_err(|_| "settings store lock poisoned".to_owned())?
+        .get()
+        .general
+        .check_updates;
+    Ok(updates::automatic_check(
+        &updates::Endpoint::production(),
+        env!("CARGO_PKG_VERSION"),
+        enabled,
+        &updates,
+        updates::unix_now(),
+    )
+    .await)
+}
+
+/// Explicit request from the user: asks even when the launch check is disabled.
+#[tauri::command]
+async fn update_check_manual(
+    updates: State<'_, Mutex<updates::UpdateStateStore>>,
+) -> Result<updates::CheckResult, String> {
+    updates::manual_check(
+        &updates::Endpoint::production(),
+        env!("CARGO_PKG_VERSION"),
+        &updates,
+        updates::unix_now(),
+    )
+    .await
+    .map_err(|error| error.code().to_owned())
+}
+
+#[tauri::command]
+fn update_ignore(
+    updates: State<'_, Mutex<updates::UpdateStateStore>>,
+    version: String,
+) -> Result<(), String> {
+    updates
+        .lock()
+        .map_err(|_| "update state lock poisoned".to_owned())?
+        .ignore(&version)
 }
 
 #[tauri::command]
@@ -2778,6 +2826,9 @@ fn main() {
             }
             app.manage(Mutex::new(store));
             app.manage(Mutex::new(settings));
+            app.manage(Mutex::new(updates::UpdateStateStore::open(
+                data_dir.join("update-check.json"),
+            )));
             app.manage(Mutex::new(snippets));
             app.manage(Mutex::new(macros));
             app.manage(Mutex::new(audit));
@@ -2802,6 +2853,9 @@ fn main() {
             session_set_favorite,
             session_touch,
             settings_get,
+            update_check_auto,
+            update_check_manual,
+            update_ignore,
             settings_save,
             settings_reset,
             settings_export,

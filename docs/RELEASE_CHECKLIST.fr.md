@@ -53,6 +53,7 @@ e interface) ; **manuel** = non automatisé ; **partiel** = la partie automatis�
 ## 8. Sécurité
 - [ ] `cargo audit` des 4 lockfiles, `cargo deny`, `pnpm audit --prod` : **auto a** (ignoré avec la raison si un outil ou le réseau manque)
 - [ ] Aucun secret dans les fichiers de données, paquets ou sorties de débogage (valeurs sentinelles) : **auto c**
+- [ ] Notification de mise à jour : seule requête réseau = un `GET` HTTPS vers `api.github.com` (numéro de version dans le User-Agent), au plus une fois par jour, aucune si le réglage est désactivé ; aucun téléchargement ni installation ; réponses invalides ou trop grandes, délais dépassés et redirections hors domaine refusés : **auto c** (faux serveur local ; comportement réel face à une release publiée : **manuel**)
 - [ ] Fichiers en 600 : **auto c** (coffre, paquet) ; CSP de release : **manuel** (relire `tauri.release.conf.json`)
 
 ## 9. Distribution
