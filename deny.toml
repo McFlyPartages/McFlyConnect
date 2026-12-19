@@ -1,8 +1,8 @@
 # cargo-deny configuration (https://embarkstudios.github.io/cargo-deny/).
 # Used by .github/workflows/security.yml:  cargo deny check licenses sources bans
 #
-# Advisories are handled by `cargo audit` (see security.yml and
-# tools/rdp-helper/.cargo/audit.toml), so they are not repeated here. Only the
+# Advisories are handled by `cargo audit` (see security.yml), so they are not
+# repeated here. Only the
 # main workspace Cargo.lock is checked; the helpers are separate workspaces.
 # To check advisories here too: `cargo deny check advisories`.
 

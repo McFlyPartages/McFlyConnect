@@ -222,9 +222,9 @@ The isolated RDP candidate has a separate lockfile and is audited separately:
 cargo audit --no-fetch --file tools/rdp-helper/Cargo.lock
 ```
 
-At present this intentionally reports `RUSTSEC-2023-0071` through IronRDP's
-pinned `picky` chain; the candidate is therefore not staged into normal
-bundles.
+It no longer reports `RUSTSEC-2023-0071` or `RUSTSEC-2026-0620` (fixed by the
+IronRDP upgrade, no ignore file); the candidate is still not staged into normal
+bundles because RDP is experimental and untested against a real Windows server.
 
 The helper EOF smoke test below emits its native handshake and exits without
 connecting:
