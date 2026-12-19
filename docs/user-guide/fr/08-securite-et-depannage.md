@@ -1,0 +1,58 @@
+[English](../en/08-securite-et-depannage.md) · [Français](08-securite-et-depannage.md)
+
+# 8. Sécurité et dépannage
+
+## Clés d’hôte
+
+Un serveur prouve son identité par sa **clé d’hôte**. McFlyConnect n’en accepte jamais une silencieusement.
+
+### Un serveur inconnu
+
+La première fois que vous vous connectez à un serveur, une fenêtre **Faire confiance à ce serveur ?** affiche son empreinte : « Vous ne vous êtes jamais connecté ici… ». Si vous le pouvez, comparez-la à l’empreinte donnée par l’administrateur du serveur, puis cliquez sur **Approuver et se connecter**. McFlyConnect la mémorise pour cette session.
+
+### Une clé modifiée
+
+Si un serveur présente plus tard une clé différente, la connexion est **refusée** avec le message « SSH host key rejected. Observed fingerprint … Verify the server's key before retrying. » (ce message s’affiche en anglais). Cela peut être anodin (un serveur réinstallé) ou le signe que quelqu’un intercepte la connexion. N’insistez pas : demandez à l’administrateur du serveur si la clé a été changée volontairement, et vérifiez avec lui la nouvelle empreinte.
+
+## Bonnes pratiques
+
+- Protégez le [coffre](04-coffre.md) par une phrase secrète longue et unique, et verrouillez-le quand vous vous absentez.
+- Gardez vos [paquets](06-export-import-paquet.md) et leurs mots de passe en lieu sûr, séparément l’un de l’autre.
+- Ne mettez ni mot de passe, ni jeton, ni clé privée dans les notes, les variables d’environnement, les commandes de démarrage, les extraits ou les macros.
+- Telnet et série ne sont pas chiffrés, et VNC en clair sur TCP non plus : utilisez un réseau de confiance ou un tunnel SSH.
+- Coller plusieurs lignes demande une confirmation par défaut : relisez-les avant d’accepter.
+- McFlyConnect **ne se met jamais à jour tout seul**. Consultez de temps en temps la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases) et installez les nouvelles versions vous-même.
+- RDP et VNC s’exécutent dans des processus d’assistance séparés. RDP est expérimental (voir plus bas).
+
+Plus de détails dans le [modèle de menaces](../../security/threat-model.md) (en anglais).
+
+## Signaler une faille
+
+N’ouvrez pas de ticket public. Suivez les instructions de [SECURITY.md](../../../SECURITY.md).
+
+## Problèmes courants
+
+**La connexion échoue ou expire.** Vérifiez l’adresse et le port, que le serveur est joignable depuis votre réseau (pare-feu, VPN) et la valeur **Délai de connexion (ms)** dans les [Réglages](07-reglages.md#résilience-ssh). Un hôte de rebond doit lui aussi être joignable.
+
+**« The server rejected SSH authentication. »** (message en anglais) Vérifiez l’utilisateur et la méthode choisie : nom de référence correctement saisi, fichier de clé présent, bonne clé chargée dans votre agent SSH.
+
+**Une session ne peut pas lire son mot de passe ou sa clé.** Le coffre portable est fermé. Ouvrez **Réglages → Coffre portable chiffré**, saisissez la phrase secrète et cliquez sur **Déverrouiller**. Voir [Le coffre](04-coffre.md#déverrouiller-et-verrouiller).
+
+**J’ai oublié la phrase secrète du coffre.** Elle ne peut pas être récupérée. Créez un nouveau coffre et ajoutez de nouveau vos secrets, ou restaurez un [paquet](06-export-import-paquet.md) si vous en avez fait un.
+
+**J’ai oublié le mot de passe d’un paquet.** Il ne peut pas non plus être récupéré : le fichier ne peut pas être ouvert. Utilisez une autre sauvegarde si vous en avez une.
+
+**« The password is too short: use at least 12 characters. »** (message en anglais) La phrase secrète du coffre et le mot de passe d’un paquet doivent comporter au moins 12 caractères à leur création.
+
+**Import : « Rien n’a été importé. »** L’import est atomique : tout ou rien. Lisez le message affiché avec (mauvais mot de passe, coffre verrouillé ou absent, fichier non pris en charge) et réessayez.
+
+**Le panneau Fichiers est vide ou un envoi échoue.** L’onglet Fichiers agit sur la session SSH actuellement sélectionnée. Vérifiez les permissions du dossier distant ; l’onglet **Transferts** affiche l’erreur et permet de réessayer.
+
+**RDP ne se connecte pas.** RDP est expérimental et n’a pas été testé face à un vrai serveur Windows.
+- Le helper RDP n’est pas dans les paquets habituels : il faut un paquet construit avec `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (voir le [README](../../../README.fr.md#installation)).
+- Si McFlyConnect refuse le certificat, lisez l’empreinte dans le message d’erreur et collez-la dans **Server certificate SHA-256**.
+- Les champs de passerelle Bureau à distance ne concernent qu’une passerelle : laissez-les vides pour une connexion directe (voir [Protocoles](03-protocoles.md#rdp-expérimental)).
+
+**Les programmes X11 ne s’ouvrent pas.** Démarrez d’abord votre serveur X local et vérifiez **Local X11 display target** (voir [Protocoles](03-protocoles.md#redirection-x11)).
+
+**Certains libellés restent en anglais.** Quelques champs de l’éditeur de session et de la connexion rapide (par exemple **Folder**, **Notes**, **Gateway endpoint**) ne sont pas encore traduits.

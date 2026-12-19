@@ -18,7 +18,7 @@ McFlyConnect is a desktop client for remote access and system administration. It
 
 It is a fork of [MobaRust](https://github.com/OthmaneBlial/MobaRust) by Othmane Blial (see [McFlyConnect vs MobaRust](#mcflyconnect-vs-mobarust)).
 
-\1McFlyConnect main window in the dark theme: collapsible sections (Homelab, Lab, Network, Production open, Storage collapsed) with SSH, RDP and VNC sessions and service icons in the left sidebar, and a local terminal on the right" width="100%" />
+<img src="docs/screenshots/main-window-dark.png" alt="McFlyConnect main window in the dark theme: collapsible sections (Homelab, Lab, Network, Production open, Storage collapsed) with SSH, RDP and VNC sessions and service icons in the left sidebar, and a local terminal on the right" width="100%" />
 
 ## What it does
 
@@ -31,7 +31,7 @@ It is a fork of [MobaRust](https://github.com/OthmaneBlial/MobaRust) by Othmane 
 
 RDP is **experimental**. The RDP helper is not part of the normal packages: it is only included in a package you build yourself with `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (see [Install](#install)). VNC is experimental too.
 
-\1McFlyConnect in the light theme with the Credential vault dialog open: credential reference, masked secret, Encrypted portable vault as storage backend, and SSH private key import" width="100%" />
+<img src="docs/screenshots/vault-light.png" alt="McFlyConnect in the light theme with the Credential vault dialog open: credential reference, masked secret, Encrypted portable vault as storage backend, and SSH private key import" width="100%" />
 
 ## McFlyConnect vs MobaRust
 
@@ -110,7 +110,7 @@ Run `cargo xtask check` before sending a change; see [CONTRIBUTING.md](CONTRIBUT
 
 ## Documentation
 
-The user documentation is coming soon. In the meantime: [keyboard shortcuts](docs/keyboard-shortcuts.md), [architecture](docs/architecture.md), [roadmap](ROADMAP.md).
+The [user guide](docs/user-guide/en/index.md) covers installation, sessions, protocols, the vault, snippets and macros, packages and settings. See also: [keyboard shortcuts](docs/keyboard-shortcuts.md), [architecture](docs/architecture.md), [roadmap](ROADMAP.md).
 
 ## Support the project
 

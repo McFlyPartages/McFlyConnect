@@ -1,0 +1,68 @@
+[English](07-reglages.md) · [Français](../fr/07-reglages.md)
+
+# 7. Settings
+
+Open **Settings** with the gear icon in the top bar. Change what you need, then click **Save settings**. **Reset defaults** restores the default values; **Import settings** and **Export settings** exchange a settings file that contains no secret.
+
+![The language and theme settings.](../images/settings-language-theme.en.png)
+
+## Language
+
+**Settings → General & appearance → Language**: **System (default)**, **English** or **Français**. **System** follows the language of your operating system (English if it is not supported).
+
+## Theme
+
+**Settings → General & appearance → Theme**: **Dark**, **Light** or **System** (follows the system). The sun or moon button in the top bar switches quickly between light and dark.
+
+## Terminal
+
+Also under **General & appearance**: **Font size** (8 to 32), **Terminal font**, **Terminal palette**, **Scrollback lines** (100 to 100 000), **Cursor blink**, **Copy on select**, **Right-click paste** and **Confirm multiline paste** (on by default: pasting several lines asks for confirmation).
+
+## SSH resilience
+
+**Enable bounded reconnect**, **Reconnect attempts** (0 to 10) and **Connect timeout ms** (100 to 60 000).
+
+## Keyboard shortcuts
+
+**Settings → Keyboard shortcuts** lets you change the shortcuts below. Write them as `Mod+Shift+P`: `Mod` means Ctrl on Windows and Linux and Cmd on macOS. Two actions cannot share the same shortcut. Inside a terminal on Windows and Linux, a `Ctrl+letter` shortcut is answered with `Ctrl+Shift+letter` so that the shell keeps `Ctrl+letter`.
+
+| Action | Default |
+| --- | --- |
+| New terminal | `Ctrl+N` |
+| Quick connect | `Ctrl+K` |
+| Command palette | `Ctrl+Shift+P` |
+| Close tab | `Ctrl+W` |
+| Next tab | `Ctrl+Tab` |
+| Previous tab | `Ctrl+Shift+Tab` |
+| Split right | `Ctrl+Shift+Right arrow` |
+| Split down | `Ctrl+Shift+Down arrow` |
+| Focus pane | `Ctrl+1` |
+| Search terminal | `Ctrl+F` |
+| Toggle sidebar | `Ctrl+Shift+B` |
+| Open macros | `Ctrl+Shift+M` |
+| Disable broadcast | `Esc` |
+
+These shortcuts are fixed (Windows and Linux):
+
+| Action | Shortcut |
+| --- | --- |
+| Go to tab 1 to 9 | `Alt+1` to `Alt+9` |
+| Move tab left / right | `Ctrl+Shift+PageUp` / `PageDown` |
+| Rename tab | `Ctrl+Shift+R` |
+| Reopen closed tab | `Ctrl+Shift+T` |
+| Move between panes | `Alt+arrow` |
+| Resize pane | `Alt+Shift+arrow` |
+| Swap with next pane | `Ctrl+Shift+X` |
+| Broadcast input | `Ctrl+Shift+D` |
+| Focus mode | `Ctrl+Shift+Enter` |
+| Copy / paste in a terminal | `Ctrl+Shift+C` / `Ctrl+Shift+V` |
+
+On macOS, `Ctrl` becomes `Cmd` for most of them (see the [full list](../../keyboard-shortcuts.md)).
+
+**Broadcast input** sends what you type to several terminals at once. Pick the terminals, then enable it; `Esc` stops it at any time.
+
+## Other settings
+
+- **Network diagnostics**: default timeout and scan concurrency.
+- **Support diagnostics**: **Export sanitized diagnostics** produces a report without sessions, hosts, commands, logs, paths or credentials, to attach to a support request.
+- **Portable encrypted vault** and **Backup package**: see [the vault](04-coffre.md) and [packages](06-export-import-paquet.md).
