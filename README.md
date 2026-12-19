@@ -61,13 +61,13 @@ The full model is in the [threat model](docs/security/threat-model.md). In short
 - **No automatic update**: McFlyConnect never updates itself. You choose when to install a new version.
 - **Isolated helpers**: RDP and VNC run in separate helper processes. Secrets reach them through a native channel, not through the interface.
 
-### Known advisory: RUSTSEC-2023-0071
+### Past advisory: RUSTSEC-2023-0071 (fixed)
 
 The RDP helper depends on IronRDP, which pulls in `picky` and a pre-release of the `rsa` crate. That crate is affected by [RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071) (the "Marvin" attack): a timing leak when an RSA **private key** is used to decrypt.
 
 - The RDP client does not decrypt with a private key whose timing an attacker could measure, so we think the practical exposure is null or very low. This is our assessment, not a formal proof.
-- A fix exists upstream (stable `rsa` 0.10, through `picky` 7.0.1). Updating the helper is handled in a dedicated pull request.
-- Until the helper has been updated and audited again, RDP stays experimental and out of the normal packages.
+- The helper has since been updated to a newer IronRDP (stable `rsa` 0.10 through `picky` 7.0.1): `cargo audit` no longer reports this advisory, and no ignore remains.
+- RDP nevertheless stays experimental, out of the normal packages, and has not been tested against a real Windows server yet.
 
 The up-to-date status is in [SECURITY.md](SECURITY.md) and in the [dependency audit](docs/security/dependency-audit.md). To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 

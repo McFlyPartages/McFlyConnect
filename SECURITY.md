@@ -34,11 +34,12 @@ acknowledgement within about a week, not a fixed response time.
 * **RDP is experimental and is not part of the normal installers.** The RDP
   helper (`tools/rdp-helper`, a separate Cargo workspace built on IronRDP) is
   only bundled when explicitly requested, and its real connection path has not
-  been exercised against a Windows server by this project yet. Until the
-  IronRDP upgrade is merged, its lockfile still contains two known advisories
-  (`RUSTSEC-2023-0071`, `RUSTSEC-2026-0620`); they are tolerated only for that
-  helper, with a documented and temporary ignore (see
-  [the dependency audit record](docs/security/dependency-audit.md)).
+  been exercised against a Windows server by this project yet. The
+  IronRDP upgrade removed the two advisories that affected its lockfile
+  (`RUSTSEC-2023-0071`, `RUSTSEC-2026-0620`), and `cargo audit` now passes on it
+  without any ignore (see
+  [the dependency audit record](docs/security/dependency-audit.md)). RDP stays
+  experimental regardless.
 * Passwords for exported packages (`.mcfpkg`) and for the portable vault must
   be at least 12 characters when they are created; older, shorter ones remain
   readable.
