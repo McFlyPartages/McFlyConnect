@@ -14,9 +14,11 @@
 
 </div>
 
+**McFlyConnect est gratuit, et le restera.**
+
 McFlyConnect est un client de bureau pour l'accès à distance et l'administration de systèmes. Il réunit dans une seule fenêtre SSH, transfert de fichiers, bureau à distance et accès série, avec un coffre protégé par mot de passe pour vos identifiants et vos clés SSH.
 
-C'est un fork de [MobaRust](https://github.com/OthmaneBlial/MobaRust) d'Othmane Blial (voir [McFlyConnect et MobaRust](#mcflyconnect-et-mobarust)).
+McFlyConnect est parti d'un fork de [MobaRust](https://github.com/OthmaneBlial/MobaRust) d'Othmane Blial, mais n'a plus rien à voir avec lui : il a été adapté aux besoins de son auteur, avec énormément de changements de fond. L'auteur remercie malgré tout le projet MobaRust pour son travail de base. McFlyConnect ne reprend pas les évolutions futures de MobaRust et s'en détache un peu plus à chaque commit (voir [McFlyConnect et MobaRust](#mcflyconnect-et-mobarust)).
 
 <img src="docs/screenshots/main-window-dark.png" alt="Fenêtre principale de McFlyConnect en thème sombre : sections repliables (Homelab, Lab, Network, Production dépliées, Storage repliée) avec des sessions SSH, RDP et VNC et leurs icônes de service dans la barre latérale gauche, et un terminal local à droite" width="100%" />
 
@@ -35,7 +37,7 @@ RDP est **expérimental**. Le helper RDP ne fait pas partie des paquets habituel
 
 ## McFlyConnect et MobaRust
 
-McFlyConnect s'appuie sur le travail du projet MobaRust, et l'essentiel de ce qui le rend utile en vient. Ce tableau se veut un résumé honnête, pas un classement.
+McFlyConnect s'est appuyé sur la base de MobaRust, mais a été profondément modifié, dans ses fonctions comme dans son interface graphique. Ce tableau se veut un résumé honnête, pas un classement.
 
 | | MobaRust (amont) | McFlyConnect |
 | --- | --- | --- |
@@ -44,12 +46,12 @@ McFlyConnect s'appuie sur le travail du projet MobaRust, et l'essentiel de ce qu
 | Coffre d'identifiants | Trousseau du système, plus un coffre portable chiffré en mode portable | Coffre chiffré disponible en installation normale ; les clés privées SSH peuvent y être stockées (`vault:<référence>`) |
 | RDP | Expérimental, hors des installateurs | Expérimental ; épinglage du certificat, et option pour inclure le helper dans les paquets locaux |
 | Sections de la barre latérale | Dossiers | Sections repliables, glisser-déposer et icône par session |
-| Export et import d'une configuration complète | Sessions et réglages, sans secrets | Un paquet `.mcfpkg` chiffré, secrets compris |
+| Export et import complets (sessions, sections, réglages, extraits, macros, et clés et secrets du coffre) dans un paquet chiffré unique, ce qui facilite le changement de matériel sans tout refaire | Partiel : les sessions et les réglages s'exportent et s'importent dans deux fichiers JSON distincts, sans secrets (les extraits et les macros n'en font pas partie) | Un paquet `.mcfpkg` chiffré avec tout, secrets compris |
 | Langue de l'interface | Anglais | Anglais et français |
 | Apparence | Thème d'origine | Charte graphique McFlyConnect, thèmes sombre et clair |
 | Plateformes visées | Surtout testé sur macOS | Windows et Linux (les versions macOS viennent toujours du workflow hérité) |
 
-Merci à Othmane Blial et aux contributeurs de MobaRust. McFlyConnect ne cherche pas à remplacer le projet amont.
+McFlyConnect est un fork qui s'est complètement détaché des évolutions futures de MobaRust. Un grand merci à Othmane Blial et aux contributeurs de MobaRust pour le travail de base.
 
 ## Sécurité
 
@@ -114,12 +116,14 @@ Le [guide utilisateur](docs/user-guide/fr/index.md) couvre l’installation, les
 
 ## Soutenir le projet
 
-McFlyConnect est gratuit. S'il vous est utile et que vous souhaitez aider, vous pouvez contribuer sur [Ko-fi](https://ko-fi.com/mcflypartages) ou [Tipeee](https://fr.tipeee.com/mcflypartages). Merci.
+McFlyConnect est gratuit. S'il vous est utile et que vous souhaitez aider, vous pouvez le soutenir ici :
 
-**Suivre McFlyPartages** : [site](https://mcflypartages.fr/) · [Mastodon](https://mastodon.social/@McFlyPartages) · [Facebook](https://www.facebook.com/McFlyPartages) · [X](https://x.com/McFlyPartages)
+<a href="https://ko-fi.com/mcflypartages"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=3" alt="Soutenir sur Ko-fi" height="36" /></a> <a href="https://fr.tipeee.com/mcflypartages"><img src="docs/assets/support-tipeee.fr.svg" alt="Soutenir sur Tipeee" height="36" /></a>
+
+**Me suivre** : [site](https://mcflypartages.fr/) · [Mastodon](https://mastodon.social/@McFlyPartages) · [Facebook](https://www.facebook.com/McFlyPartages) · [X](https://x.com/McFlyPartages)
 
 ## Licence et attribution
 
-McFlyConnect est distribué sous [licence Apache 2.0](LICENSE). Il est basé sur [MobaRust](https://github.com/OthmaneBlial/MobaRust) d'Othmane Blial. Le fichier [NOTICE](NOTICE) conserve les mentions de droits d'auteur et d'attribution, y compris celles des bibliothèques `russh` et `russh-sftp` incluses dans le dépôt.
+McFlyConnect est distribué sous [licence Apache 2.0](LICENSE). Il est issu d'un fork de [MobaRust](https://github.com/OthmaneBlial/MobaRust) d'Othmane Blial. Le fichier [NOTICE](NOTICE) conserve les mentions de droits d'auteur et d'attribution, y compris celles des bibliothèques `russh` et `russh-sftp` incluses dans le dépôt.
 
 McFlyConnect est indépendant et n'est pas affilié à Mobatek ni à MobaXterm.
