@@ -25,7 +25,7 @@ mod package;
 pub use package::{
     ConflictKind, CredentialStoreKind, CredentialWrite, ImportConflict, ImportSummary, MergeOutcome,
     PACKAGE_SCHEMA_VERSION, PackageContents, PackageCredential, PackageError, Resolution,
-    Resolutions, merge as merge_package,
+    Resolutions, merge as merge_package, merge_library,
 };
 pub use mobaxterm::{
     ImportAction, ImportDecision, MobaXtermCandidate, MobaXtermPreview, decode_mobaxterm_bytes,
@@ -480,6 +480,19 @@ impl MacroStore {
         &self.macros
     }
 
+    /// Replaces the whole list in one durable write (package import).
+    pub fn replace_all(&mut self, macros: Vec<MacroRecord>) -> Result<(), StoreError> {
+        for record in &macros {
+            record.validate()?;
+        }
+        let previous = std::mem::replace(&mut self.macros, macros);
+        if let Err(error) = self.persist() {
+            self.macros = previous;
+            return Err(error);
+        }
+        Ok(())
+    }
+
     pub fn save(&mut self, record: MacroRecord) -> Result<MacroRecord, StoreError> {
         record.validate()?;
         let previous = self.macros.clone();
@@ -585,6 +598,19 @@ impl SnippetStore {
 
     pub fn list(&self) -> &[SnippetRecord] {
         &self.snippets
+    }
+
+    /// Replaces the whole list in one durable write (package import).
+    pub fn replace_all(&mut self, snippets: Vec<SnippetRecord>) -> Result<(), StoreError> {
+        for snippet in &snippets {
+            snippet.validate()?;
+        }
+        let previous = std::mem::replace(&mut self.snippets, snippets);
+        if let Err(error) = self.persist() {
+            self.snippets = previous;
+            return Err(error);
+        }
+        Ok(())
     }
 
     pub fn save(&mut self, snippet: SnippetRecord) -> Result<SnippetRecord, StoreError> {

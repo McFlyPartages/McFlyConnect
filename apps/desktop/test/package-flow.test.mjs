@@ -30,10 +30,13 @@ assert.deepEqual(conflictGroups([conflicts[2]]).map((group) => group.kind), ["cr
 
 // Messages.
 assert.match(exportResultMessage({ saved: true, sessions: 1, credentials: 2 }), /1 session and 2 secrets/);
-const none = { sessionsAdded: 0, sessionsReplaced: 0, sessionsKept: 0, sectionsAdded: 0, settingsReplaced: false, credentialsWritten: 0, credentialsKept: 0 };
+const none = { sessionsAdded: 0, sessionsReplaced: 0, sessionsKept: 0, sectionsAdded: 0, settingsReplaced: false, credentialsWritten: 0, credentialsKept: 0, snippetsAdded: 0, snippetsReplaced: 0, snippetsKept: 0, macrosAdded: 0, macrosReplaced: 0, macrosKept: 0 };
 assert.equal(importResultMessage(none), "Package imported: nothing needed to change.");
 assert.equal(importResultMessage({ ...none, sessionsAdded: 2, sectionsAdded: 1, credentialsWritten: 1, settingsReplaced: true }),
   "Package imported: 2 sessions added, 1 section added, settings replaced, 1 secret stored.");
+
+assert.equal(importResultMessage({ ...none, snippetsAdded: 2, snippetsReplaced: 1, macrosAdded: 1 }), "Package imported: 3 snippets imported, 1 macro imported.");
+assert.deepEqual(conflictGroups([{ key: "snippet:1", kind: "snippet", label: "df", detail: "" }, { key: "macro:1", kind: "macro", label: "m", detail: "" }]).map((group) => group.title), ["Snippets", "Macros"]);
 
 // The native side signals vault follow-ups with fixed codes.
 assert.equal(vaultFollowUp("VAULT_LOCKED"), "locked");
