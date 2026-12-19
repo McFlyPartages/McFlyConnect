@@ -1,81 +1,125 @@
+[English](README.md) · [Français](README.fr.md)
+
 <div align="center">
 
-<img src="apps/desktop/src-tauri/icons/icon.svg" alt="" width="88" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/banners/github-banner.png">
+  <img src="docs/branding/theme-clair/github/McFlyConnect-GitHub-banner-light.png" alt="McFlyConnect — Remote Access • System Management" width="100%" />
+</picture>
 
-# MobaRust
+**Remote Access • System Management**
 
-**Take your MobaXterm sessions to any computer.**
-
-A free, open-source app for SSH, remote files and tunnels on macOS, Windows and Linux.
-
-[**Download**](#download) · [**Watch the film (77 seconds)**](https://othmaneblial.github.io/MobaRust/#film) · [**Docs**](https://othmaneblial.github.io/MobaRust/docs.html)
-
-<a href="https://othmaneblial.github.io/MobaRust/#film"><img src="site/media/workspace-dark.webp" alt="MobaRust with a server list on the left, a terminal in the middle and remote files on the right" width="100%" /></a>
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+![Platforms: Windows, Linux](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-informational)
 
 </div>
 
-## Switch from MobaXterm
+McFlyConnect is a desktop client for remote access and system administration. It brings SSH, file transfer, remote desktop and serial access into one window, with a password-protected vault for your credentials and SSH keys.
 
-1. In MobaXterm, right-click your sessions folder and export it.
-2. In MobaRust, choose **Import → Import MobaXterm sessions** and open the file.
-3. Check the list, then import it. Your folders come along. Passwords are never read.
-4. Click a server. The first time, compare its fingerprint and choose **Trust and connect**.
+It is a fork of [MobaRust](https://github.com/OthmaneBlial/MobaRust) by Othmane Blial (see [McFlyConnect vs MobaRust](#mcflyconnect-vs-mobarust)).
 
-<img src="site/media/import.webp" alt="Import preview listing 27 sessions with their folders, addresses and keys" width="100%" />
+<img src="docs/screenshots/main-window-dark.png" alt="McFlyConnect main window in the dark theme: sections and sessions in the left sidebar, an SSH terminal in the centre and the remote file browser on the side" width="100%" />
 
-The [migration guide](docs/migration-from-mobaxterm.md) covers key files, gateways and common problems.
+## What it does
 
-## What you can do
+- **Protocols**: SSH (with X11 forwarding), SFTP, SCP, RDP, VNC, Telnet, serial, and local terminals. On Windows, WSL distributions can be opened too.
+- **Credential vault**: passwords and SSH private keys live in a vault protected by a password. Sessions refer to them by name; the interface never gets the secret back.
+- **Sections**: the sidebar groups sessions into collapsible sections (sub-sections with `/`, drag and drop, rename, delete).
+- **Encrypted package** (`.mcfpkg`): export and import sessions, sections, settings, snippets, macros and secrets as one encrypted file, to back up or move to another computer.
+- **Snippets and macros**: reusable commands, and macros made of typed actions that ask for your approval before they run.
+- **Themes and language**: dark and light themes, interface in English or French.
 
-| | |
+RDP is **experimental**. The RDP helper is not part of the normal packages: it is only included in a package you build yourself with `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (see [Install](#install)). VNC is experimental too.
+
+<img src="docs/screenshots/vault-light.png" alt="McFlyConnect in the light theme with the credential vault open, listing the stored references without ever showing their secrets" width="100%" />
+
+## McFlyConnect vs MobaRust
+
+McFlyConnect builds on the work of the MobaRust project, and most of what makes it useful comes from there. This table is meant to be an honest summary, not a ranking.
+
+| | MobaRust (upstream) | McFlyConnect |
+| --- | --- | --- |
+| SSH, SFTP, tunnels, X11 forwarding, Telnet, serial, VNC, local terminals | Yes | Inherited |
+| Known-hosts checking, MobaXterm and OpenSSH import | Yes | Inherited |
+| Credential vault | Platform keyring, plus an encrypted portable vault in portable mode | Encrypted vault available in a normal install; SSH private keys can be stored in it (`vault:<reference>`) |
+| RDP | Experimental, kept out of installers | Experimental; certificate pinning, and an opt-in to bundle the helper in local packages |
+| Sidebar sections | Folders | Collapsible sections with drag and drop and per-session icons |
+| Export and import of a full setup | Sessions and settings, without secrets | One encrypted `.mcfpkg` package, secrets included |
+| Interface language | English | English and French |
+| Look | Upstream theme | McFlyConnect graphic identity, dark and light themes |
+| Target platforms | Mainly tested on macOS | Windows and Linux (macOS builds still come from the inherited workflow) |
+
+Thanks to Othmane Blial and the contributors of MobaRust. McFlyConnect is not an attempt to replace the upstream project.
+
+## Security
+
+The full model is in the [threat model](docs/security/threat-model.md). In short:
+
+- **SSH host keys**: an unknown server is never trusted silently. You compare its fingerprint and choose to trust it; a changed key is refused.
+- **Vault**: the portable vault is encrypted with AES-256-GCM, with a key derived from your password by Argon2id.
+- **Encrypted package**: `.mcfpkg` files use the same scheme (Argon2id and AES-256-GCM), with their own password.
+- **No automatic update**: McFlyConnect never updates itself. You choose when to install a new version.
+- **Isolated helpers**: RDP and VNC run in separate helper processes. Secrets reach them through a native channel, not through the interface.
+
+### Known advisory: RUSTSEC-2023-0071
+
+The RDP helper depends on IronRDP, which pulls in `picky` and a pre-release of the `rsa` crate. That crate is affected by [RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071) (the "Marvin" attack): a timing leak when an RSA **private key** is used to decrypt.
+
+- The RDP client does not decrypt with a private key whose timing an attacker could measure, so we think the practical exposure is null or very low. This is our assessment, not a formal proof.
+- A fix exists upstream (stable `rsa` 0.10, through `picky` 7.0.1). Updating the helper is handled in a dedicated pull request.
+- Until the helper has been updated and audited again, RDP stays experimental and out of the normal packages.
+
+The up-to-date status is in [SECURITY.md](SECURITY.md) and in the [dependency audit](docs/security/dependency-audit.md). To report a vulnerability, follow [SECURITY.md](SECURITY.md).
+
+## Using the vault
+
+1. **Create the vault.** In Settings, open **Portable encrypted vault**, choose a passphrase and click **Create encrypted vault**. The vault is a single file protected by that passphrase; copy it to another computer to move it (same passphrase). The other option is the system keyring (Keychain, Credential Manager or Secret Service), which needs no passphrase but is tied to your account on that computer.
+2. **Add a secret.** Open **Credential vault** and store a password under a reference of your choice, for example `web-prod`. For an SSH key, use **Import key file into vault** and give it a reference such as `deploy-key`.
+3. **Use it in a session.** In the session editor, put the reference where the secret would go: `web-prod` as the password reference, or `vault:deploy-key` as the private key path.
+4. **Lock and unlock.** **Lock vault** releases the key from memory; **Unlock vault** asks for the passphrase again. Lock it when you leave the computer.
+5. **Back up.** Use **Export package…** (with a package password) to save sessions and secrets in a `.mcfpkg` file, and **Import package…** to restore them. Exporting needs an unlocked vault.
+
+## Install
+
+### Download
+
+Installers are published on the [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) when a version is released. The release workflow builds:
+
+| System | Format |
 | --- | --- |
-| **Open a whole folder** | Connect to every server in a folder with one click. Retry the ones that fail. |
-| **Edit remote files** | Files sit next to the terminal. Double-click one, change it and save it back. |
-| **Broadcast a command** | Pick several terminals and type once. Escape stops it. |
-| **Forward ports** | Local, remote and SOCKS5 tunnels, with jump hosts. |
-| **Use the keys you have** | RSA, Ed25519, ECDSA, cloud `.pem` files and PuTTY `.ppk` files. |
-| **Stay safe** | MobaRust refuses to connect when a known server's key changes. |
+| Windows, 64-bit | Installer (`.exe`, NSIS) |
+| Debian and Ubuntu, x64 | `.deb` |
+| Other Linux, x64 | AppImage |
 
-<img src="site/media/broadcast.webp" alt="Four terminals in a grid, each showing the result of the same command" width="100%" />
+An RPM (Fedora) can be built locally (below); the release workflow does not produce one. The installers are not signed, so your system may show a warning.
 
-## Can you delete MobaXterm?
+### Build from source
 
-If you mostly use SSH and file transfers, try MobaRust for a week. Keep MobaXterm for now if you need:
-
-- Remote Desktop, which is not in the installers yet, or more than experimental VNC
-- a built-in X server (MobaRust forwards X11 to one you install, such as XQuartz)
-- the Unix commands MobaXterm adds to Windows
-- servers that only offer an RSA host key
-
-MobaRust is a preview. Most hands-on testing so far has been on a Mac. The [test matrix](docs/TEST_MATRIX.md) lists what was checked on each system.
-
-## Download
-
-| Your computer | Version 0.3.0 |
-| --- | --- |
-| Mac with Apple silicon | [DMG](https://github.com/OthmaneBlial/MobaRust/releases/download/v0.3.0/MobaRust-0.3.0-macos-arm64.dmg) |
-| Mac with Intel | [DMG](https://github.com/OthmaneBlial/MobaRust/releases/download/v0.3.0/MobaRust-0.3.0-macos-x64.dmg) |
-| Windows, 64-bit | [Installer](https://github.com/OthmaneBlial/MobaRust/releases/download/v0.3.0/MobaRust-0.3.0-windows-x64.exe) |
-| Ubuntu or Debian, x64 | [DEB](https://github.com/OthmaneBlial/MobaRust/releases/download/v0.3.0/MobaRust-0.3.0-linux-x64.deb) |
-| Other Linux, x64 | [AppImage](https://github.com/OthmaneBlial/MobaRust/releases/download/v0.3.0/MobaRust-0.3.0-linux-x64.AppImage) |
-
-The installers are not signed, so your system may show a warning. [How to open them](docs/release/preview-notes.md)
-
-## Build from source
-
-You need Rust 1.90 or newer, Node.js 22, pnpm 10 and the [Tauri prerequisites](CONTRIBUTING.md).
+You need Rust 1.90 or newer, Node.js 22, pnpm 10 and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). On Debian and Ubuntu, the CI installs `libwebkit2gtk-4.1-dev`, `build-essential`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` and `patchelf`.
 
 ```bash
-git clone https://github.com/OthmaneBlial/MobaRust.git
-cd MobaRust
+git clone https://github.com/McFlyPartages/McFlyConnect.git
+cd McFlyConnect
 pnpm --dir apps/desktop install --frozen-lockfile
 pnpm --dir apps/desktop tauri dev
 ```
 
-Run `cargo xtask check` before sending a change. `./tools/local-protocol-lab.sh` tests against real SSH servers on your own machine. Neither touches your SSH keys or servers.
+To build a package, run `pnpm tauri build --bundles rpm` (or `deb`, `appimage`) from `apps/desktop`. To include the experimental RDP helper in that package, set `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` before the command.
 
-## More
+Run `cargo xtask check` before sending a change; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-[Keyboard shortcuts](docs/keyboard-shortcuts.md) · [Architecture](docs/architecture.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Report a problem](https://github.com/OthmaneBlial/MobaRust/issues/new/choose)
+## Documentation
 
-Licensed under [Apache 2.0](LICENSE). MobaRust is independent and not affiliated with Mobatek or MobaXterm.
+The user documentation is coming soon. In the meantime: [keyboard shortcuts](docs/keyboard-shortcuts.md), [architecture](docs/architecture.md), [roadmap](ROADMAP.md).
+
+## Support the project
+
+McFlyConnect is free. If it is useful to you and you wish to help, you can contribute on [Ko-fi](https://ko-fi.com/mcflypartages) or [Tipeee](https://fr.tipeee.com/mcflypartages). Thank you.
+
+<!-- TODO réseaux sociaux : liens à fournir par McFly -->
+
+## License and attribution
+
+McFlyConnect is licensed under the [Apache License 2.0](LICENSE). It is based on [MobaRust](https://github.com/OthmaneBlial/MobaRust) by Othmane Blial. The [NOTICE](NOTICE) file keeps the copyright and attribution notices, including those of the vendored `russh` and `russh-sftp`.
+
+McFlyConnect is independent and not affiliated with Mobatek or MobaXterm.

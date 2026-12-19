@@ -1,0 +1,125 @@
+[English](README.md) · [Français](README.fr.md)
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/banners/github-banner.png">
+  <img src="docs/branding/theme-clair/github/McFlyConnect-GitHub-banner-light.png" alt="McFlyConnect — Remote Access • System Management" width="100%" />
+</picture>
+
+**Remote Access • System Management**
+
+[![Licence : Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
+![Plateformes : Windows, Linux](https://img.shields.io/badge/plateformes-Windows%20%7C%20Linux-informational)
+
+</div>
+
+McFlyConnect est un client de bureau pour l'accès à distance et l'administration de systèmes. Il réunit dans une seule fenêtre SSH, transfert de fichiers, bureau à distance et accès série, avec un coffre protégé par mot de passe pour vos identifiants et vos clés SSH.
+
+C'est un fork de [MobaRust](https://github.com/OthmaneBlial/MobaRust) d'Othmane Blial (voir [McFlyConnect et MobaRust](#mcflyconnect-et-mobarust)).
+
+<img src="docs/screenshots/main-window-dark.png" alt="Fenêtre principale de McFlyConnect en thème sombre : sections et sessions dans la barre latérale gauche, terminal SSH au centre et navigateur de fichiers distants sur le côté" width="100%" />
+
+## Fonctions
+
+- **Protocoles** : SSH (avec transfert X11), SFTP, SCP, RDP, VNC, Telnet, série et terminaux locaux. Sous Windows, les distributions WSL peuvent aussi être ouvertes.
+- **Coffre d'identifiants** : mots de passe et clés privées SSH sont conservés dans un coffre protégé par un mot de passe. Les sessions y font référence par un nom ; l'interface ne récupère jamais le secret.
+- **Sections** : la barre latérale regroupe les sessions en sections repliables (sous-sections avec `/`, glisser-déposer, renommage, suppression).
+- **Paquet chiffré** (`.mcfpkg`) : export et import des sessions, sections, réglages, snippets, macros et secrets dans un seul fichier chiffré, pour sauvegarder ou changer d'ordinateur.
+- **Snippets et macros** : commandes réutilisables, et macros composées d'actions typées qui demandent votre accord avant de s'exécuter.
+- **Thèmes et langue** : thèmes sombre et clair, interface en anglais ou en français.
+
+RDP est **expérimental**. Le helper RDP ne fait pas partie des paquets habituels : il n'est inclus que dans un paquet que vous construisez vous-même avec `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (voir [Installation](#installation)). VNC est lui aussi expérimental.
+
+<img src="docs/screenshots/vault-light.png" alt="McFlyConnect en thème clair avec le coffre d'identifiants ouvert, qui liste les références enregistrées sans jamais afficher leurs secrets" width="100%" />
+
+## McFlyConnect et MobaRust
+
+McFlyConnect s'appuie sur le travail du projet MobaRust, et l'essentiel de ce qui le rend utile en vient. Ce tableau se veut un résumé honnête, pas un classement.
+
+| | MobaRust (amont) | McFlyConnect |
+| --- | --- | --- |
+| SSH, SFTP, tunnels, transfert X11, Telnet, série, VNC, terminaux locaux | Oui | Hérité |
+| Vérification des clés d'hôte, import MobaXterm et OpenSSH | Oui | Hérité |
+| Coffre d'identifiants | Trousseau du système, plus un coffre portable chiffré en mode portable | Coffre chiffré disponible en installation normale ; les clés privées SSH peuvent y être stockées (`vault:<référence>`) |
+| RDP | Expérimental, hors des installateurs | Expérimental ; épinglage du certificat, et option pour inclure le helper dans les paquets locaux |
+| Sections de la barre latérale | Dossiers | Sections repliables, glisser-déposer et icône par session |
+| Export et import d'une configuration complète | Sessions et réglages, sans secrets | Un paquet `.mcfpkg` chiffré, secrets compris |
+| Langue de l'interface | Anglais | Anglais et français |
+| Apparence | Thème d'origine | Charte graphique McFlyConnect, thèmes sombre et clair |
+| Plateformes visées | Surtout testé sur macOS | Windows et Linux (les versions macOS viennent toujours du workflow hérité) |
+
+Merci à Othmane Blial et aux contributeurs de MobaRust. McFlyConnect ne cherche pas à remplacer le projet amont.
+
+## Sécurité
+
+Le modèle complet est décrit dans le [modèle de menaces](docs/security/threat-model.md) (en anglais). En bref :
+
+- **Clés d'hôte SSH** : un serveur inconnu n'est jamais approuvé silencieusement. Vous comparez son empreinte et choisissez de lui faire confiance ; une clé modifiée est refusée.
+- **Coffre** : le coffre portable est chiffré en AES-256-GCM, avec une clé dérivée de votre mot de passe par Argon2id.
+- **Paquet chiffré** : les fichiers `.mcfpkg` utilisent le même schéma (Argon2id et AES-256-GCM), avec leur propre mot de passe.
+- **Pas de mise à jour automatique** : McFlyConnect ne se met jamais à jour tout seul. Vous choisissez quand installer une nouvelle version.
+- **Helpers isolés** : RDP et VNC tournent dans des processus séparés. Les secrets leur parviennent par un canal natif, pas par l'interface.
+
+### Avis connu : RUSTSEC-2023-0071
+
+Le helper RDP dépend d'IronRDP, qui embarque `picky` et une préversion de la bibliothèque `rsa`. Celle-ci est concernée par [RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071) (attaque « Marvin ») : une fuite d'information par le temps de calcul lors d'un déchiffrement RSA avec une **clé privée**.
+
+- Le client RDP ne déchiffre pas avec une clé privée dont un attaquant pourrait mesurer les temps de calcul ; nous estimons donc l'exposition pratique nulle ou très faible. C'est notre évaluation, pas une preuve formelle.
+- Un correctif existe en amont (`rsa` 0.10 stable, via `picky` 7.0.1). La mise à jour du helper est traitée dans une demande de fusion dédiée.
+- Tant que le helper n'a pas été mis à jour et audité de nouveau, RDP reste expérimental et hors des paquets habituels.
+
+L'état à jour figure dans [SECURITY.md](SECURITY.md) et dans l'[audit des dépendances](docs/security/dependency-audit.md) (en anglais). Pour signaler une faille, suivez [SECURITY.md](SECURITY.md).
+
+## Utiliser le coffre
+
+1. **Créer le coffre.** Dans les réglages, ouvrez **Coffre portable chiffré**, choisissez une phrase secrète et cliquez sur **Créer le coffre chiffré**. Le coffre est un seul fichier protégé par cette phrase secrète ; copiez-le sur un autre ordinateur pour le déplacer (même phrase secrète). L'autre option est le trousseau du système (Trousseau macOS, Gestionnaire d'identifiants Windows ou Secret Service), qui n'a pas besoin de phrase secrète mais reste lié à votre compte sur cet ordinateur.
+2. **Ajouter un secret.** Ouvrez **Coffre d'identifiants** et enregistrez un mot de passe sous une référence de votre choix, par exemple `web-prod`. Pour une clé SSH, utilisez **Importer un fichier de clé dans le coffre** et donnez-lui une référence comme `deploy-key`.
+3. **L'utiliser dans une session.** Dans l'éditeur de session, saisissez la référence à la place du secret : `web-prod` comme référence du mot de passe, ou `vault:deploy-key` comme chemin de la clé privée.
+4. **Verrouiller et déverrouiller.** **Verrouiller le coffre** retire la clé de la mémoire ; **Déverrouiller le coffre** redemande la phrase secrète. Verrouillez-le quand vous quittez l'ordinateur.
+5. **Sauvegarder.** Utilisez **Exporter un paquet…** (avec un mot de passe de paquet) pour enregistrer sessions et secrets dans un fichier `.mcfpkg`, et **Importer un paquet…** pour les restaurer. L'export demande un coffre déverrouillé.
+
+## Installation
+
+### Téléchargement
+
+Les installateurs sont publiés sur la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases) lorsqu'une version sort. Le workflow de publication construit :
+
+| Système | Format |
+| --- | --- |
+| Windows, 64 bits | Installateur (`.exe`, NSIS) |
+| Debian et Ubuntu, x64 | `.deb` |
+| Autres Linux, x64 | AppImage |
+
+Un RPM (Fedora) peut être construit en local (ci-dessous) ; le workflow de publication n'en produit pas. Les installateurs ne sont pas signés : votre système peut afficher un avertissement.
+
+### Compilation depuis les sources
+
+Il faut Rust 1.90 ou plus récent, Node.js 22, pnpm 10 et les [prérequis de Tauri](https://v2.tauri.app/start/prerequisites/). Sous Debian et Ubuntu, la CI installe `libwebkit2gtk-4.1-dev`, `build-essential`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` et `patchelf`.
+
+```bash
+git clone https://github.com/McFlyPartages/McFlyConnect.git
+cd McFlyConnect
+pnpm --dir apps/desktop install --frozen-lockfile
+pnpm --dir apps/desktop tauri dev
+```
+
+Pour construire un paquet, lancez `pnpm tauri build --bundles rpm` (ou `deb`, `appimage`) depuis `apps/desktop`. Pour y inclure le helper RDP expérimental, définissez `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` avant la commande.
+
+Lancez `cargo xtask check` avant de proposer une modification ; voir [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Documentation
+
+La documentation utilisateur arrive bientôt. En attendant : [raccourcis clavier](docs/keyboard-shortcuts.md), [architecture](docs/architecture.md), [feuille de route](ROADMAP.md) (en anglais).
+
+## Soutenir le projet
+
+McFlyConnect est gratuit. S'il vous est utile et que vous souhaitez aider, vous pouvez contribuer sur [Ko-fi](https://ko-fi.com/mcflypartages) ou [Tipeee](https://fr.tipeee.com/mcflypartages). Merci.
+
+<!-- TODO réseaux sociaux : liens à fournir par McFly -->
+
+## Licence et attribution
+
+McFlyConnect est distribué sous [licence Apache 2.0](LICENSE). Il est basé sur [MobaRust](https://github.com/OthmaneBlial/MobaRust) d'Othmane Blial. Le fichier [NOTICE](NOTICE) conserve les mentions de droits d'auteur et d'attribution, y compris celles des bibliothèques `russh` et `russh-sftp` incluses dans le dépôt.
+
+McFlyConnect est indépendant et n'est pas affilié à Mobatek ni à MobaXterm.
