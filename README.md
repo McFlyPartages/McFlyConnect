@@ -116,7 +116,7 @@ The user documentation is coming soon. In the meantime: [keyboard shortcuts](doc
 
 McFlyConnect is free. If it is useful to you and you wish to help, you can contribute on [Ko-fi](https://ko-fi.com/mcflypartages) or [Tipeee](https://fr.tipeee.com/mcflypartages). Thank you.
 
-<!-- TODO réseaux sociaux : liens à fournir par McFly -->
+**Follow McFlyPartages**: [website](https://mcflypartages.fr/) · [Mastodon](https://mastodon.social/@McFlyPartages) · [Facebook](https://www.facebook.com/McFlyPartages) · [X](https://x.com/McFlyPartages)
 
 ## License and attribution
 
