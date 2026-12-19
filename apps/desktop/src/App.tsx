@@ -5970,7 +5970,7 @@ function HelpModal({ keyboard, onClose }: { keyboard: AppSettings["keyboard"]; o
   return <Modal label={t("McFlyConnect help")} onClose={onClose}>
     <section className="help-modal">
       <div className="session-editor-heading">
-        <div><span className="eyebrow">{t("MOBA / HELP")}</span><h2>{t("Operate safely")}</h2><p>{t("Shortcuts, protocol boundaries, and the local-only testing posture.")}</p></div>
+        <div><span className="eyebrow">{t("MCFLYCONNECT / HELP")}</span><h2>{t("Operate safely")}</h2><p>{t("Shortcuts, protocol boundaries, and the local-only testing posture.")}</p></div>
         <button type="button" className="icon-button" aria-label={t("Close help")} onClick={onClose}><X size={17} /></button>
       </div>
       <div className="help-grid">
@@ -6860,7 +6860,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
       <form className="settings-modal" onSubmit={submit}>
         <div className="session-editor-heading">
           <div>
-            <span className="eyebrow">{t("MOBA / SETTINGS")}</span>
+            <span className="eyebrow">{t("MCFLYCONNECT / SETTINGS")}</span>
             <h2>{t("Workspace settings")}</h2>
             <p>{t("Typed, validated preferences. Secrets and credential material are not stored here.")}</p>
           </div>
