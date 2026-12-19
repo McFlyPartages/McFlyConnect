@@ -69,6 +69,8 @@ const RULES: Rule[] = [
   msg("The server denied file access. Check your account's permissions on the remote path."),
   msg("The SFTP connection was lost. Reconnect SSH before trying again."),
   msg("invalid SSH request: {detail}"),
+  msg("portable vault is locked"),
+  msg("portable vault has not been created"),
   msg("SFTP transfer cancelled"),
   msg("The local destination is out of space. Free some space or choose another folder."),
   msg("The local file could not be accessed. Check its permissions or choose another location."),

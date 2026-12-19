@@ -19,6 +19,9 @@ e interface) ; **manuel** = non automatisé ; **partiel** = la partie automatis�
 - [ ] Mauvais mot de passe refusé : **auto c**
 - [ ] Ajout d'un mot de passe / d'une clé, association `vault:`, suppression : **partiel** (b : une clé du coffre authentifie ; parcours dans l'interface : manuel)
 - [ ] Trousseau système réel : **auto c** (gnome-keyring jetable dans une session D-Bus privée, écriture/lecture/suppression, vérifié avec `secret-tool` ; ignoré avec la raison si les outils manquent)
+- [ ] Le coffre est le mode par défaut : le premier lancement propose de le créer (12 caractères, confirmation, « Plus tard » laisse l’application utilisable), le démarrage propose de le déverrouiller, le cadenas indique l’état : **partiel** (c : backend par défaut, erreurs coffre absent/verrouillé, création/déverrouillage ; dialogues : manuel)
+- [ ] Verrouillage automatique par inactivité (5/15/30/60/jamais) : efface la clé et garde les sessions connectées : **partiel** (c : minuteur à horloge injectée ; vraie attente dans l’application : manuel)
+- [ ] Migration trousseau vers coffre (noms seulement, copie vérifiée, suppression sur demande, ancien service) : **auto c** (faux trousseau et trousseau réel jetable)
 
 ## 3. Sessions et sections
 - [ ] Créer / modifier / supprimer une session, icône : **manuel**

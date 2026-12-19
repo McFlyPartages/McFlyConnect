@@ -8,30 +8,42 @@ Le coffre conserve vos mots de passe et vos clés privées SSH pour que vous n�
 
 ![La fenêtre Coffre d’identifiants.](../images/vault-dialog.fr.png)
 
-## Deux emplacements de stockage
+## Le coffre est le mode par défaut
 
-| Stockage | Fonctionnement | Convient pour |
+Les nouveaux secrets vont par défaut dans le **coffre chiffré** : un seul fichier (`vault.bin`) dans le dossier de données de l’application, protégé par une phrase secrète de votre choix (AES-256-GCM, clé dérivée avec Argon2id). Rien d’autre à activer.
+
+| Stockage | Fonctionnement | Statut |
 | --- | --- | --- |
-| **Coffre portable chiffré** | Un seul fichier (`vault.bin`) dans le dossier de données de l’application, protégé par une phrase secrète de votre choix (AES-256-GCM, clé dérivée avec Argon2id). Il faut le déverrouiller avant usage. | Tout garder sous votre contrôle, et déplacer le coffre sur un autre ordinateur en copiant le fichier. |
-| **Stockage sécurisé de la plateforme** | Le trousseau du système : Trousseau macOS, Gestionnaire d’identifiants Windows, Secret Service sous Linux. Pas de phrase secrète à saisir ; lié à votre session sur cet ordinateur. | La commodité sur un seul ordinateur. Les trousseaux système limitent la taille d’une entrée, ce qui compte pour les clés SSH. |
+| **Coffre chiffré** | Vous le déverrouillez avec votre phrase secrète ; il se verrouille tout seul après un temps d’inactivité. Vous pouvez le déplacer sur un autre ordinateur en copiant le fichier. | **Par défaut, recommandé.** |
+| **Trousseau du système** | Trousseau macOS, Gestionnaire d’identifiants Windows, Secret Service sous Linux. Pas de phrase secrète, mais lié à votre session sur cet ordinateur, taille d’entrée limitée (clés SSH) et absent des paquets de sauvegarde. | **Avancé, non recommandé** ; il sera supprimé dans une prochaine version. À choisir dans **Réglages → Où stocker les nouveaux secrets**. |
 
-Pour les clés SSH, préférez le coffre portable chiffré.
+Les secrets déjà enregistrés dans le trousseau continuent de fonctionner : quand une session en a besoin, McFlyConnect lit d’abord le coffre, puis le trousseau. Vous pouvez les déplacer avec [la migration](#migrer-vos-secrets-du-trousseau).
 
-Dans les **Réglages**, l’état du coffre portable affiche le nom du fichier ; survolez-le pour voir le chemin complet sur votre ordinateur. Évitez de publier ce chemin dans une capture d’écran : il révèle votre dossier de données.
+Dans les **Réglages**, l’état du coffre affiche le nom du fichier ; survolez-le pour voir le chemin complet sur votre ordinateur. Évitez de publier ce chemin dans une capture d’écran : il révèle votre dossier de données.
 
-## Créer le coffre portable
+## Créer le coffre
 
-1. Ouvrez les **Réglages** et allez à **Coffre portable chiffré**. L’état indique **Non créé**.
-2. Saisissez une phrase secrète dans **Phrase secrète de déverrouillage**. Elle doit comporter **au moins 12 caractères**. Choisissez-la longue et unique.
-3. Cliquez sur **Créer le coffre chiffré**. Le coffre est créé et déverrouillé.
+Au premier lancement (ou dès qu’un secret doit être enregistré alors qu’aucun coffre n’existe), McFlyConnect propose de le créer :
 
-**Notez votre phrase secrète en lieu sûr : McFlyConnect ne peut pas la récupérer.** Si vous l’oubliez, le contenu du coffre est perdu.
+1. Saisissez une phrase secrète d’**au moins 12 caractères** et confirmez-la.
+2. Cliquez sur **Créer le coffre**. Le coffre est créé et déverrouillé. **Plus tard** laisse l’application utilisable ; la fenêtre revient quand un secret doit être enregistré. Vous pouvez aussi cliquer sur le cadenas en haut.
+
+**Si vous perdez cette phrase secrète, vos secrets sont perdus : McFlyConnect ne peut pas la récupérer.** Exportez régulièrement un paquet de sauvegarde (voir plus bas).
 
 ## Déverrouiller et verrouiller
 
-- Un coffre qui existe mais qui est fermé affiche **Verrouillé** dans les Réglages. Saisissez la phrase secrète dans **Phrase secrète de déverrouillage** et cliquez sur **Déverrouiller**. L’état devient **Déverrouillé**.
-- Cliquez sur **Verrouiller le coffre** pour le fermer. La clé est retirée de la mémoire. Verrouillez le coffre dès que vous quittez l’ordinateur.
-- Tant que le coffre est verrouillé, les sessions qui en dépendent ne peuvent pas lire leur secret, et le stockage portable ne peut pas être choisi dans la fenêtre Coffre d’identifiants (**Coffre portable chiffré (à déverrouiller dans les Réglages)**).
+- Si le coffre existe et qu’il est verrouillé, McFlyConnect propose de le déverrouiller au démarrage, puis à nouveau quand vous ouvrez une session qui utilise un secret enregistré. **Plus tard** ferme la fenêtre.
+- Le cadenas en haut indique l’état (verrouillé ou déverrouillé) ; cliquez dessus pour verrouiller le coffre tout de suite, ou le déverrouiller. **Verrouiller le coffre** dans les Réglages fait la même chose. Le verrouillage retire la clé de la mémoire ; les sessions déjà connectées restent ouvertes.
+- **Verrouillage automatique :** après un temps d’inactivité dans l’application (**Réglages → Verrouiller le coffre après inactivité** : 5, 15 par défaut, 30 ou 60 minutes, ou jamais), le coffre se verrouille tout seul.
+
+## Migrer vos secrets du trousseau
+
+Si des sessions enregistrées pointent encore vers des secrets du trousseau du système, McFlyConnect propose de les migrer quand le coffre est déverrouillé ; le bouton **Migrer mes secrets du trousseau vers le coffre** du **Coffre d’identifiants** le fait à tout moment.
+
+- La fenêtre liste les **noms** des références concernées (jamais leurs valeurs).
+- Chaque secret est copié dans le coffre puis **relu pour vérifier la copie**. Un secret déjà présent dans le coffre n’est jamais écrasé. L’échec d’une référence n’arrête pas les autres ; le rapport indique combien ont été migrées, ignorées et en échec.
+- Le trousseau est **laissé intact** par défaut. Ensuite, **Supprimer du trousseau…** (après confirmation) efface les entrées dont la copie a été vérifiée.
+- Les secrets d’une ancienne installation sous l’ancien nom de l’application (MobaRust) sont recherchés aussi.
 
 ## Ajouter un mot de passe
 

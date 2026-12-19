@@ -19,6 +19,9 @@ e interface); **manual** = not automated; **partial** = the automated part is st
 - [ ] Wrong password refused: **auto c**
 - [ ] Add a password / a key, associate a `vault:` reference, delete: **partial** (c: key held in the vault authenticates, b; interface flow: manual)
 - [ ] Real system keyring: **auto c** (throw-away gnome-keyring in a private D-Bus session, write/read/delete, checked with `secret-tool`; skipped with a reason if the tools are missing)
+- [ ] Vault is the default backend: first launch offers to create it (12 characters, confirmation, "Later" keeps the app usable), start-up offers to unlock, the padlock shows the state: **partial** (c: default backend, locked/missing vault errors, create/unlock; dialogs: manual)
+- [ ] Idle auto-lock (5/15/30/60/never) wipes the key and keeps connected sessions: **partial** (c: timer with injected clock; real wait in the application: manual)
+- [ ] Keyring to vault migration (names only, verified copy, removal on request, pre-rename service): **auto c** (fake keyring and throw-away real keyring)
 
 ## 3. Sessions and sections
 - [ ] Create / edit / delete a session, icon: **manual**

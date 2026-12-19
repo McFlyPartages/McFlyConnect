@@ -319,6 +319,12 @@ button:not(:disabled) { cursor: pointer; }
 .settings-grid small { color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Ubuntu", "Cantarell", sans-serif; font-size: 10.5px; letter-spacing: 0; line-height: 1.4; text-transform: none; }
 .settings-check { flex-direction: row !important; align-items: center; align-self: end; min-height: 34px; gap: 8px !important; color: var(--text) !important; letter-spacing: 0 !important; text-transform: none !important; }
 /* Update notice: discreet strip under the top bar, colours from the charter variables only. */
+.vault-indicator.unlocked { color: var(--accent); }
+.vault-indicator.locked { color: var(--muted); }
+.vault-gate { max-width: 520px; }
+.vault-gate .quick-connect-grid { grid-template-columns: 1fr; }
+.vault-gate-warning { display: flex; gap: 8px; align-items: flex-start; color: var(--warn); font-size: 12px; }
+.vault-migration-list { margin: 8px 0; padding-left: 18px; max-height: 180px; overflow: auto; font-family: var(--mono); font-size: 12px; }
 .update-banner { display: flex; align-items: center; gap: 10px; padding: 6px 25px; border-bottom: 1px solid var(--line); background: var(--accent-soft); color: var(--text); font-size: 12px; }
 .update-banner-text { margin-right: auto; }
 .update-banner-date { color: var(--muted); font-family: var(--mono); font-size: 11px; }

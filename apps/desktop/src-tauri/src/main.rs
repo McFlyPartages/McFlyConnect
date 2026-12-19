@@ -11,6 +11,7 @@ mod ssh;
 mod telnet;
 mod terminal;
 mod updates;
+mod vault_service;
 
 use mcflyconnect_core::{
     AppSettings, AuditEvent, AuditEventKind, AuthMethod, JumpHostRecord, Protocol,
@@ -223,6 +224,9 @@ struct SshFingerprintRequest {
 struct VaultPutRequest {
     credential_id: String,
     secret: Zeroizing<String>,
+    /// Explicit choice (credential dialog); absent = the `general.secretBackend` setting.
+    #[serde(default)]
+    backend: Option<mcflyconnect_core::SecretBackend>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -294,6 +298,16 @@ struct PortableVaultState {
     enabled: bool,
     path: PathBuf,
     vault: Arc<Mutex<Option<PortableVault>>>,
+    /// Last user activity reported by the interface; drives the automatic lock.
+    last_activity: Arc<Mutex<std::time::Instant>>,
+}
+
+impl PortableVaultState {
+    fn touch(&self) {
+        if let Ok(mut last) = self.last_activity.lock() {
+            *last = std::time::Instant::now();
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -1112,16 +1126,35 @@ fn audit_clear(store: State<'_, Mutex<AuditStore>>) -> Result<(), String> {
 /// returned to the renderer and is owned by a zeroizing native wrapper while
 /// the platform keyring call is in progress.
 #[tauri::command]
-fn vault_put(vault: State<'_, PlatformVault>, payload: VaultPutRequest) -> Result<String, String> {
+fn vault_put(
+    vault: State<'_, PlatformVault>,
+    portable: State<'_, PortableVaultState>,
+    settings: State<'_, Mutex<SettingsStore>>,
+    payload: VaultPutRequest,
+) -> Result<String, String> {
     let credential_id =
         CredentialId::new(payload.credential_id).map_err(|error| error.to_string())?;
     if payload.secret.is_empty() {
         return Err("vault secret cannot be empty".into());
     }
-    let secret = SecretMaterial::from_zeroizing(payload.secret);
-    vault
-        .put(&credential_id, &secret)
-        .map_err(|error| error.to_string())?;
+    let backend = match payload.backend {
+        Some(chosen) => chosen,
+        None => settings
+            .lock()
+            .map_err(|_| "settings store lock poisoned".to_owned())?
+            .get()
+            .general
+            .secret_backend,
+    };
+    vault_service::store_secret(
+        backend,
+        &*vault,
+        &portable.vault,
+        portable.path.is_file(),
+        &credential_id,
+        SecretMaterial::from_zeroizing(payload.secret),
+    )?;
+    portable.touch();
     Ok(credential_id.to_string())
 }
 
@@ -1172,6 +1205,7 @@ fn vault_import_key_file(
 #[tauri::command]
 fn vault_presence(
     vault: State<'_, PlatformVault>,
+    portable: State<'_, PortableVaultState>,
     payload: VaultPresenceRequest,
 ) -> Result<Vec<VaultPresence>, String> {
     if payload.credential_ids.len() > 500 {
@@ -1183,7 +1217,7 @@ fn vault_presence(
         .map(|credential_id| {
             let present = CredentialId::new(credential_id.clone())
                 .ok()
-                .is_some_and(|id| vault.get(&id).is_ok());
+                .is_some_and(|id| vault_service::secret_present(&*vault, &portable.vault, &id));
             VaultPresence {
                 credential_id,
                 present,
@@ -1197,14 +1231,100 @@ fn vault_presence(
 #[tauri::command]
 fn vault_delete(
     vault: State<'_, PlatformVault>,
+    portable: State<'_, PortableVaultState>,
     payload: VaultCredentialRequest,
 ) -> Result<String, String> {
     let credential_id =
         CredentialId::new(payload.credential_id).map_err(|error| error.to_string())?;
-    vault
-        .delete(&credential_id)
-        .map_err(|error| error.to_string())?;
+    vault_service::delete_secret(&*vault, &portable.vault, &credential_id)?;
     Ok(credential_id.to_string())
+}
+
+/// The interface reports user activity (throttled) so that the vault can lock itself when idle.
+#[tauri::command]
+fn vault_touch(portable: State<'_, PortableVaultState>) {
+    portable.touch();
+}
+
+fn migration_ids(ids: &[String]) -> Result<(), String> {
+    if ids.len() > 500 {
+        return Err("too many credential references".into());
+    }
+    Ok(())
+}
+
+/// References (names only) that have a secret in the keyring (current or pre-rename service)
+/// and none in the unlocked vault.
+#[tauri::command]
+fn vault_migration_pending(
+    vault: State<'_, PlatformVault>,
+    portable: State<'_, PortableVaultState>,
+    credential_ids: Vec<String>,
+) -> Result<Vec<String>, String> {
+    migration_ids(&credential_ids)?;
+    let legacy = PlatformVault::legacy();
+    let guard = portable
+        .vault
+        .lock()
+        .map_err(|_| "portable vault state lock poisoned".to_owned())?;
+    let unlocked = guard.as_ref().ok_or(vault_service::VAULT_LOCKED)?;
+    Ok(mcflyconnect_vault::migration::pending(
+        &[&*vault, &legacy],
+        unlocked,
+        &credential_ids,
+    ))
+}
+
+/// Copies each listed secret from the keyring into the vault and verifies the copy.
+/// The keyring is left untouched: removing it is a separate, explicit action.
+#[tauri::command]
+fn vault_migrate(
+    vault: State<'_, PlatformVault>,
+    portable: State<'_, PortableVaultState>,
+    credential_ids: Vec<String>,
+) -> Result<mcflyconnect_vault::migration::MigrationReport, String> {
+    migration_ids(&credential_ids)?;
+    let legacy = PlatformVault::legacy();
+    let mut guard = portable
+        .vault
+        .lock()
+        .map_err(|_| "portable vault state lock poisoned".to_owned())?;
+    let unlocked = guard.as_mut().ok_or(vault_service::VAULT_LOCKED)?;
+    let report = mcflyconnect_vault::migration::migrate(
+        &[&*vault, &legacy],
+        unlocked,
+        &credential_ids,
+    );
+    drop(guard);
+    portable.touch();
+    tracing::info!(
+        event = "vault_migration",
+        migrated = report.migrated.len(),
+        skipped = report.skipped.len(),
+        failed = report.failed.len()
+    );
+    Ok(report)
+}
+
+/// Removes from the keyring the entries whose vault copy is present and identical.
+#[tauri::command]
+fn vault_migration_cleanup(
+    vault: State<'_, PlatformVault>,
+    portable: State<'_, PortableVaultState>,
+    credential_ids: Vec<String>,
+) -> Result<mcflyconnect_vault::migration::MigrationReport, String> {
+    migration_ids(&credential_ids)?;
+    let legacy = PlatformVault::legacy();
+    let guard = portable
+        .vault
+        .lock()
+        .map_err(|_| "portable vault state lock poisoned".to_owned())?;
+    let unlocked = guard.as_ref().ok_or(vault_service::VAULT_LOCKED)?;
+    Ok(mcflyconnect_vault::migration::remove_migrated(
+        &[&*vault, &legacy],
+        unlocked,
+        &credential_ids,
+    ))
 }
 
 fn portable_vault_status_for(state: &PortableVaultState) -> Result<PortableVaultStatus, String> {
@@ -1244,6 +1364,7 @@ fn portable_vault_create(
         .map_err(|_| "portable vault state lock poisoned".to_owned())?;
     *current = Some(vault);
     drop(current);
+    state.touch();
     portable_vault_status_for(state.inner())
 }
 
@@ -1263,6 +1384,7 @@ fn portable_vault_unlock(
         .map_err(|_| "portable vault state lock poisoned".to_owned())?;
     *current = Some(vault);
     drop(current);
+    state.touch();
     portable_vault_status_for(state.inner())
 }
 
@@ -2817,6 +2939,33 @@ fn main() {
                 enabled: true,
                 path: data_dir.join("vault.bin"),
                 vault: portable_vault,
+                last_activity: Arc::new(Mutex::new(std::time::Instant::now())),
+            });
+            // Automatic lock: every few seconds, lock the vault if the user has been idle for
+            // the configured delay. Connected sessions keep their own connections.
+            let idle_handle = app.handle().clone();
+            std::thread::spawn(move || {
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(10));
+                    let (Some(state), Some(settings)) = (
+                        idle_handle.try_state::<PortableVaultState>(),
+                        idle_handle.try_state::<Mutex<SettingsStore>>(),
+                    ) else {
+                        continue;
+                    };
+                    let minutes = settings
+                        .lock()
+                        .map(|store| store.get().general.vault_auto_lock_minutes)
+                        .unwrap_or(15);
+                    if vault_service::lock_if_idle(
+                        &state.vault,
+                        &state.last_activity,
+                        std::time::Instant::now(),
+                        minutes,
+                    ) {
+                        tracing::info!(event = "vault_auto_locked");
+                    }
+                }
             });
             let mut store = SessionStore::open_for_desktop(data_dir.join("sessions.json"));
             let settings = SettingsStore::open(data_dir.join("settings.json"))
@@ -2880,6 +3029,10 @@ fn main() {
             vault_presence,
             vault_import_key_file,
             portable_vault_status,
+            vault_touch,
+            vault_migration_pending,
+            vault_migrate,
+            vault_migration_cleanup,
             portable_vault_create,
             portable_vault_unlock,
             portable_vault_lock,

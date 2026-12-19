@@ -73,4 +73,4 @@ On macOS, `Ctrl` becomes `Cmd` for most of them (see the [full list](../../keybo
 
 - **Network diagnostics**: default timeout and scan concurrency.
 - **Support diagnostics**: **Export sanitized diagnostics** produces a report without sessions, hosts, commands, logs, paths or credentials, to attach to a support request.
-- **Portable encrypted vault** and **Backup package**: see [the vault](04-coffre.md) and [packages](06-export-import-paquet.md).
+- **Encrypted vault**: **Where new secrets are stored** (the vault, recommended, or the operating-system keyring, advanced and not recommended) and **Lock the vault after inactivity** (5, 15 by default, 30, 60 minutes or never). A padlock at the top shows whether the vault is locked. See [the vault](04-coffre.md) and [packages](06-export-import-paquet.md).

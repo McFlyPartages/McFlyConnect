@@ -26,7 +26,7 @@ pub use session::{
 };
 pub use settings::{
     AppSettings, AppearanceSettings, GeneralSettings, KeyboardSettings, NetworkSettings,
-    SettingsValidationError, SshSettings, TerminalSettings, ThemePreference,
+    SecretBackend, SettingsValidationError, SshSettings, TerminalSettings, ThemePreference,
 };
 pub use snippet::{SnippetRecord, SnippetValidationError};
 pub use terminal::{

@@ -40,6 +40,7 @@ import { parseTunnelPort } from "./tunnel-port";
 import { retainOperationHistory } from "./operation-history";
 import { findLayoutPath, layoutTerminalIds, neighborPane, paneBounds, removeLayoutNode, replaceLayoutNode, resizePane, swapWithNextPane, updateLayoutRatio, type ArrowDirection, type SplitPath, type TerminalLayoutNode } from "./terminal-layout";
 import { chooseOverwrite, confirmAction, confirmSessionStartup, promptText } from "./text-prompt";
+import { AUTO_LOCK_CHOICES, MIN_PASSPHRASE_CHARS, allCredentialRefs, migrationSummary, neededVaultAction, passphraseProblem, shouldOfferMigration, shouldReportActivity, startupVaultAction, vaultErrorKind, type MigrationReport, type VaultGateMode } from "./vault-gate";
 import { bannerOffer, updateErrorKind, type UpdateCheckResult, type UpdateOffer } from "./update-notice";
 import { PackageTransferDialog } from "./PackageTransferDialog";
 import { remoteSessionCloseError, remoteSessionCloseStatus, remoteSessionStateError, sanitizeTerminalErrorDetail } from "./terminal-session-close";
@@ -103,6 +104,8 @@ import {
   Gauge,
   History,
   KeyRound,
+  Lock,
+  LockOpen,
   LoaderCircle,
   Wrench,
   Maximize2,
@@ -141,6 +144,8 @@ type AppSettings = {
     theme: "dark" | "light" | "system";
     confirmMultilinePaste: boolean;
     checkUpdates: boolean;
+    secretBackend: "portable" | "platform";
+    vaultAutoLockMinutes: number;
     sections?: string[];
     language?: LanguagePreference;
   };
@@ -188,7 +193,7 @@ type PortableVaultStatus = {
 type VaultBackend = "platform" | "portable";
 
 const defaultSettings: AppSettings = {
-  general: { theme: "dark", confirmMultilinePaste: true, checkUpdates: true },
+  general: { theme: "dark", confirmMultilinePaste: true, checkUpdates: true, secretBackend: "portable", vaultAutoLockMinutes: 15 },
   appearance: { fontSize: 13 },
   terminal: { scrollbackLines: 5000, cursorBlink: true, copyOnSelect: false },
   keyboard: {
@@ -393,6 +398,21 @@ const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in windo
 /** The one way to open an external address: after the user's confirmation, without access to this window. */
 async function confirmExternalUrl(url: string): Promise<boolean> {
   return confirmAction(t("Open this external URL?\n\n{url}", { url }));
+}
+
+// The App registers how to ask the user to create or unlock the vault; secrets stored from anywhere
+// (session editor, credential dialog) use it when the vault is missing or locked.
+let vaultRequester: (() => Promise<boolean>) | null = null;
+
+/** Stores a secret in the configured backend (the vault by default); offers to create/unlock the vault when needed. */
+async function putSecret(credentialId: string, secret: string, backend?: VaultBackend): Promise<void> {
+  const request = () => invoke("vault_put", { payload: { credentialId, secret, ...(backend ? { backend } : {}) } });
+  try {
+    await request();
+  } catch (error) {
+    if (!vaultErrorKind(error) || !vaultRequester || !await vaultRequester()) throw error;
+    await request();
+  }
 }
 
 async function openExternalUrl(url: string): Promise<void> {
@@ -1546,6 +1566,9 @@ function App() {
   const [wslTerminalOpen, setWslTerminalOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [updateOffer, setUpdateOffer] = useState<UpdateOffer | null>(null);
+  const [settingsLoaded, setSettingsLoaded] = useState(!IS_TAURI);
+  const [vaultGate, setVaultGate] = useState<{ mode: VaultGateMode; resolve: ((ok: boolean) => void) | null } | null>(null);
+  const [migrationPending, setMigrationPending] = useState<string[] | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [packageDialog, setPackageDialog] = useState<"export" | "import" | null>(null);
@@ -2443,7 +2466,7 @@ function App() {
   const refreshSettings = useCallback(() => {
     if (!IS_TAURI) return;
     void invoke<AppSettings>("settings_get")
-      .then(setSettings)
+      .then((loaded) => { setSettings(loaded); setSettingsLoaded(true); })
       .catch((error) => setConnectionError(t("Settings could not be loaded: {error}", { error: nativeError(error) })));
   }, []);
 
@@ -2667,6 +2690,101 @@ function App() {
     }
   }, []);
 
+  // --- Encrypted vault: create / unlock dialog, migration from the keyring, activity ---
+  const portableStatusRef = useRef<PortableVaultStatus | null>(null);
+  const vaultGateRef = useRef(vaultGate);
+  useEffect(() => { portableStatusRef.current = portableVaultStatus; }, [portableVaultStatus]);
+  useEffect(() => { vaultGateRef.current = vaultGate; }, [vaultGate]);
+
+  /** Opens the create / unlock dialog when the vault is not ready; resolves true once it is, false if dismissed. */
+  const requestVault = useCallback(async (): Promise<boolean> => {
+    if (!IS_TAURI) return false;
+    let status = portableStatusRef.current;
+    try {
+      status = await invoke<PortableVaultStatus>("portable_vault_status");
+      setPortableVaultStatus(status);
+    } catch {
+      // keep the last known status
+    }
+    const mode = neededVaultAction(status);
+    if (!mode) return true;
+    return new Promise<boolean>((resolve) => setVaultGate({ mode, resolve }));
+  }, []);
+  useEffect(() => {
+    vaultRequester = requestVault;
+    return () => { vaultRequester = null; };
+  }, [requestVault]);
+
+  const closeVaultGate = useCallback((ok: boolean) => {
+    const gate = vaultGateRef.current;
+    setVaultGate(null);
+    gate?.resolve?.(ok);
+  }, []);
+
+  const submitVaultGate = useCallback(async (mode: VaultGateMode, passphrase: string): Promise<string | null> => {
+    try {
+      const status = await invoke<PortableVaultStatus>(mode === "create" ? "portable_vault_create" : "portable_vault_unlock", { payload: { passphrase } });
+      setPortableVaultStatus(status);
+      setConnectionError(null);
+      closeVaultGate(true);
+      return null;
+    } catch (error) {
+      return nativeError(error);
+    }
+  }, [closeVaultGate]);
+
+  const startupVaultRef = useRef(false);
+  useEffect(() => {
+    if (startupVaultRef.current || !settingsLoaded || !portableVaultStatus) return;
+    startupVaultRef.current = true;
+    const mode = startupVaultAction(portableVaultStatus, settings.general.secretBackend ?? "portable");
+    if (mode) setVaultGate({ mode, resolve: null });
+  }, [portableVaultStatus, settings.general.secretBackend, settingsLoaded]);
+
+  // The native side locks the vault when idle: follow its state.
+  useEffect(() => {
+    if (!IS_TAURI) return;
+    const timer = window.setInterval(refreshPortableVaultStatus, 15_000);
+    return () => window.clearInterval(timer);
+  }, [refreshPortableVaultStatus]);
+
+  // User activity (throttled) restarts the idle timer of the vault.
+  useEffect(() => {
+    if (!IS_TAURI || !portableVaultStatus?.unlocked) return;
+    let last: number | null = null;
+    const report = () => {
+      const now = Date.now();
+      if (!shouldReportActivity(last, now)) return;
+      last = now;
+      void invoke("vault_touch").catch(() => undefined);
+    };
+    const events = ["keydown", "pointerdown", "wheel"] as const;
+    for (const name of events) window.addEventListener(name, report, { passive: true });
+    return () => { for (const name of events) window.removeEventListener(name, report); };
+  }, [portableVaultStatus?.unlocked]);
+
+  const checkMigration = useCallback(async (manual: boolean) => {
+    if (!IS_TAURI) return;
+    if (manual && !await requestVault()) return;
+    const references = allCredentialRefs(savedSessions);
+    let pending: string[] = [];
+    if (references.length > 0) {
+      try {
+        pending = await invoke<string[]>("vault_migration_pending", { credentialIds: references });
+      } catch (error) {
+        if (manual) setConnectionError(t("Could not look for secrets to migrate: {error}", { error: nativeError(error) }));
+        return;
+      }
+    }
+    if (manual || shouldOfferMigration(settings.general.secretBackend ?? "portable", portableStatusRef.current, pending.length, false)) setMigrationPending(pending);
+  }, [requestVault, savedSessions, settings.general.secretBackend]);
+  const migrationCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!IS_TAURI || migrationCheckedRef.current || !settingsLoaded || !portableVaultStatus?.unlocked || !sessionsLoadedRef.current || savedSessions.length === 0) return;
+    migrationCheckedRef.current = true;
+    void checkMigration(false);
+  }, [checkMigration, portableVaultStatus?.unlocked, savedSessions.length, settingsLoaded]);
+
   const createPortableVault = useCallback(async (passphrase: string) => {
     if (!IS_TAURI) return;
     setSettingsError(null);
@@ -2712,11 +2830,10 @@ function App() {
       return;
     }
     try {
-      const savedId = await invoke<string>("vault_put", {
-        payload: { credentialId: credentialId.trim(), secret },
-      });
+      await putSecret(credentialId.trim(), secret, "platform");
+      const savedId = credentialId.trim();
       setCredentialsOpen(false);
-      setSessionNotice(t("Saved credential reference “{savedId}”. The secret remains in the native vault.", { savedId }));
+      setSessionNotice(t("Saved credential reference “{savedId}” in the operating-system keyring.", { savedId }));
       setConnectionError(null);
     } catch (error) {
       setConnectionError(t("Credential could not be saved: {error}", { error: nativeError(error) }));
@@ -2746,8 +2863,10 @@ function App() {
       return;
     }
     try {
-      const savedId = await invoke<string>("portable_vault_put", {
-        payload: { credentialId: credentialId.trim(), secret },
+      const put = () => invoke<string>("portable_vault_put", { payload: { credentialId: credentialId.trim(), secret } });
+      const savedId = await put().catch(async (error) => {
+        if (!vaultErrorKind(error) || !await requestVault()) throw error;
+        return put();
       });
       setCredentialsOpen(false);
       setSessionNotice(t("Saved credential reference “{savedId}” in the encrypted portable vault.", { savedId }));
@@ -2755,7 +2874,7 @@ function App() {
     } catch (error) {
       setConnectionError(t("Portable credential could not be saved: {error}", { error: nativeError(error) }));
     }
-  }, []);
+  }, [requestVault]);
 
   const deletePortableCredential = useCallback(async (credentialId: string) => {
     if (!IS_TAURI) {
@@ -2773,6 +2892,11 @@ function App() {
       setConnectionError(t("Portable credential could not be deleted: {error}", { error: nativeError(error) }));
     }
   }, []);
+
+  const toggleVaultLock = useCallback(async () => {
+    if (portableVaultStatus?.unlocked) await lockPortableVault();
+    else await requestVault();
+  }, [lockPortableVault, portableVaultStatus?.unlocked, requestVault]);
 
   // Resolves to null on success, or a failure used by direct and group opening.
   // shareFrom: native terminal id of an open SSH tab whose authenticated connection carries the new shell.
@@ -3171,6 +3295,8 @@ function App() {
     if (session.protocol === "LOCAL") {
       return openSavedLocalSession(session);
     }
+    // A session that uses saved secrets while the vault is locked: offer to unlock it (dismissible).
+    if (IS_TAURI && allCredentialRefs([session]).length > 0 && neededVaultAction(portableStatusRef.current) === "unlock") await requestVault();
     recordAudit("sessionOpened", session.protocol, session.id);
     touchSavedSession(session.id);
     if (session.protocol === "TELNET") {
@@ -3270,7 +3396,7 @@ function App() {
       if (!saved) return result;
       current = saved;
     }
-  }, [connectRemoteDesktop, connectSerial, connectSsh, connectTelnet, openSavedLocalSession, recordAudit, reviewSavedHostKeys, savedSessions, touchSavedSession]);
+  }, [connectRemoteDesktop, connectSerial, connectSsh, connectTelnet, openSavedLocalSession, recordAudit, requestVault, reviewSavedHostKeys, savedSessions, touchSavedSession]);
 
   const reopenSpec = useCallback((spec: ReopenSpec) => {
     if (spec.kind === "ssh") void connectSsh(spec.request, false, spec.label, spec.origin);
@@ -4959,6 +5085,9 @@ function App() {
             { label: t("Network diagnostics"), onSelect: () => setActiveView("diagnostics") },
             { label: t("Audit history"), onSelect: () => setActiveView("audit") },
           ]}><Wrench size={14} /> {t("Tools")} <ChevronDown size={12} /></MenuButton>
+          {IS_TAURI && portableVaultStatus && <button className={`icon-button vault-indicator ${portableVaultStatus.unlocked ? "unlocked" : "locked"}`} aria-label={portableVaultStatus.unlocked ? t("Vault unlocked: click to lock") : portableVaultStatus.exists ? t("Vault locked: click to unlock") : t("No vault yet: click to create it")} title={portableVaultStatus.unlocked ? t("Vault unlocked: click to lock") : portableVaultStatus.exists ? t("Vault locked: click to unlock") : t("No vault yet: click to create it")} onClick={() => void toggleVaultLock()}>
+            {portableVaultStatus.unlocked ? <LockOpen size={17} strokeWidth={1.7} /> : <Lock size={17} strokeWidth={1.7} />}
+          </button>}
           <button className="theme-toggle" aria-label={colorTheme === "dark" ? t("Switch to light mode") : t("Switch to dark mode")} title={colorTheme === "dark" ? t("Switch to light mode") : t("Switch to dark mode")} disabled={themeSaving} onClick={() => void toggleTheme()}>
             {colorTheme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
           </button>
@@ -5188,6 +5317,8 @@ function App() {
         { label: t("Reopen closed tab"), hint: formatShortcut("Mod+Shift+T"), icon: RefreshCw, run: reopenClosedTerminal },
         { label: t("Broadcast input"), hint: formatShortcut("Mod+Shift+D"), icon: Radio, run: () => { stopBroadcast(); setBroadcastOpen(true); } },
       ]} sessions={savedSessions.map((session) => ({ label: session.name, hint: session.protocol, icon: session.protocol === "LOCAL" ? TerminalIcon : Server, run: () => void connectSavedSession(session, true) }))} onClose={() => setPaletteOpen(false)} onNewTerminal={() => startNewTerminal()} onNewShell={startExplicitShell} onNewWslTerminal={openWslTerminalPicker} onQuickConnect={() => { setQuickConnectOpen(true); setPaletteOpen(false); }} onOpenFiles={openSftpView} onOpenSettings={() => { openSettings(); setPaletteOpen(false); }} onOpenCredentials={() => { setCredentialsOpen(true); setPaletteOpen(false); }} onOpenSnippets={() => { setSnippetsOpen(true); setPaletteOpen(false); }} onOpenMacros={() => { setMacrosOpen(true); setPaletteOpen(false); }} onOpenAudit={() => { setActiveView("audit"); setPaletteOpen(false); }} onToggleSidebar={() => { setSidebarOpen((open) => !open); setPaletteOpen(false); }} onFocusPane={focusPane} onSaveTerminalOutput={() => void saveTerminalOutput()} />}
+      {vaultGate && <VaultGateDialog mode={vaultGate.mode} onSubmit={submitVaultGate} onLater={() => closeVaultGate(false)} />}
+      {migrationPending && <VaultMigrationDialog pending={migrationPending} onClose={() => setMigrationPending(null)} onMigrate={(ids) => invoke<MigrationReport>("vault_migrate", { credentialIds: ids })} onCleanup={(ids) => invoke<MigrationReport>("vault_migration_cleanup", { credentialIds: ids })} />}
       {helpOpen && <HelpModal keyboard={settings.keyboard} onClose={() => setHelpOpen(false)} />}
       {dragSession && <div className="drag-ghost" role="presentation" style={{ left: dragSession.x + 14, top: dragSession.y + 10 }}>{dragSession.name}</div>}
       {quickConnectOpen && <QuickConnectDialog error={connectionError} onServiceIconChange={(icon) => { pendingServiceIcon.current = icon; }} onClose={() => { setQuickConnectOpen(false); setConnectionError(null); }} onConnectSsh={connectNewSsh} onConnectTelnet={connectTelnet} onConnectSerial={connectSerial} onConnectRemoteDesktop={connectRemoteDesktop} />}
@@ -5197,7 +5328,7 @@ function App() {
       {batchEditorOpen && <SessionBatchEditor sessions={savedSessions} onClose={closeBatchEditor} onSave={applyBatchSessionEdit} />}
       {packageDialog && <PackageTransferDialog mode={packageDialog} onClose={() => setPackageDialog(null)} onFinished={(message) => { setSessionNotice(message); setConnectionError(null); refreshSavedSessions(); refreshSettings(); refreshPortableVaultStatus(); }} />}
       {settingsOpen && <SettingsModal settings={settings} terminalAppearance={terminalAppearance} error={settingsError} portableVaultStatus={portableVaultStatus} onClose={() => setSettingsOpen(false)} onSave={saveSettings} onReset={resetSettings} onExport={exportSettings} onImport={importSettings} onExportDiagnostics={exportDiagnostics} onPortableCreate={createPortableVault} onPortableUnlock={unlockPortableVault} onPortableLock={lockPortableVault} onPackage={(mode) => { setSettingsOpen(false); setPackageDialog(mode); }} />}
-      {credentialsOpen && <CredentialVaultModal sessions={savedSessions} portableVaultStatus={portableVaultStatus} onClose={() => setCredentialsOpen(false)} onSave={saveCredential} onDelete={deleteCredential} onPortableSave={savePortableCredential} onPortableDelete={deletePortableCredential} />}
+      {credentialsOpen && <CredentialVaultModal sessions={savedSessions} portableVaultStatus={portableVaultStatus} defaultBackend={settings.general.secretBackend ?? "portable"} onMigrate={() => { setCredentialsOpen(false); void checkMigration(true); }} onClose={() => setCredentialsOpen(false)} onSave={saveCredential} onDelete={deleteCredential} onPortableSave={savePortableCredential} onPortableDelete={deletePortableCredential} />}
       {editingRemoteFile && <RemoteEditorModal key={`${editingRemoteFile.sessionId}:${editingRemoteFile.document.path}:${editingRemoteFile.document.revision}`} document={editingRemoteFile.document} quitBlocked={remoteEditorQuitBlocked} onClose={closeRemoteEditor} onReload={reloadRemoteTextFile} onSave={saveRemoteTextFile} onSaveAs={saveRemoteTextFileAs} />}
       {snippetsOpen && <SnippetsModal snippets={snippets} onClose={() => setSnippetsOpen(false)} onSave={saveSnippet} onDelete={deleteSnippet} onCopy={copySnippet} />}
       {macrosOpen && <MacrosModal key={recordedMacroDraft?.id ?? "macros"} initialDraft={recordedMacroDraft ?? undefined} macros={macros} terminals={terminalTabs} savedSessions={savedSessions} onClose={() => { setMacrosOpen(false); setRecordedMacroDraft(null); }} onSave={saveMacro} onDelete={deleteMacro} onRun={runMacro} />}
@@ -6157,11 +6288,96 @@ function WslTerminalDialog({ onClose, onSelect }: { onClose: () => void; onSelec
   </Modal>;
 }
 
-function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, onDelete, onPortableSave, onPortableDelete }: { sessions: SavedSession[]; portableVaultStatus: PortableVaultStatus | null; onClose: () => void; onSave: (credentialId: string, secret: string) => Promise<void>; onDelete: (credentialId: string) => Promise<void>; onPortableSave: (credentialId: string, secret: string) => Promise<void>; onPortableDelete: (credentialId: string) => Promise<void> }) {
+function VaultGateDialog({ mode, onSubmit, onLater }: { mode: VaultGateMode; onSubmit: (mode: VaultGateMode, passphrase: string) => Promise<string | null>; onLater: () => void }) {
+  const [passphrase, setPassphrase] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const creating = mode === "create";
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const issue = passphraseProblem(passphrase, creating ? confirmation : null);
+    if (issue === "empty") return setProblem(t("Enter the vault passphrase."));
+    if (creating && issue === "tooShort") return setProblem(t("The passphrase must have at least {min} characters.", { min: MIN_PASSPHRASE_CHARS }));
+    if (creating && issue === "mismatch") return setProblem(t("The two passphrases differ."));
+    setBusy(true);
+    setProblem(null);
+    const failure = await onSubmit(mode, passphrase);
+    setBusy(false);
+    if (failure) setProblem(failure);
+    else {
+      setPassphrase("");
+      setConfirmation("");
+    }
+  };
+  return <Modal labelledBy="vault-gate-title" onClose={onLater}>
+    <form className="quick-connect vault-gate" onSubmit={(event) => void submit(event)}>
+      <div className="session-editor-heading"><div><span className="eyebrow">{t("ENCRYPTED VAULT")}</span><h2 id="vault-gate-title">{creating ? t("Create your encrypted vault") : t("Unlock your vault")}</h2><p>{creating ? t("Your passwords and key passphrases are kept in an encrypted vault (Argon2id and AES-256-GCM) protected by a passphrase that only you know.") : t("Enter your vault passphrase to use your saved passwords and keys. It stays on this computer.")}</p></div></div>
+      <div className="quick-connect-grid">
+        <label>{t("Vault passphrase")}<input data-initial-focus type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="new-password" />{creating && <small>{t("At least {min} characters.", { min: MIN_PASSPHRASE_CHARS })}</small>}</label>
+        {creating && <label>{t("Confirm the passphrase")}<input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" /></label>}
+      </div>
+      {creating && <p className="vault-gate-warning" role="note"><ShieldAlert size={14} /> {t("If you lose this passphrase, your secrets are lost. Export a backup package regularly.")}</p>}
+      {problem && <p role="alert" className="connection-error">{problem}</p>}
+      <div className="session-editor-footer"><span>{t("You can do this later from the padlock at the top.")}</span><div><button type="button" className="outline-button" disabled={busy} onClick={onLater}>{t("Later")}</button><button type="submit" className="primary-button" disabled={busy}>{creating ? t("Create vault") : t("Unlock")}</button></div></div>
+    </form>
+  </Modal>;
+}
+
+function VaultMigrationDialog({ pending, onClose, onMigrate, onCleanup }: { pending: string[]; onClose: () => void; onMigrate: (ids: string[]) => Promise<MigrationReport>; onCleanup: (ids: string[]) => Promise<MigrationReport> }) {
+  const [report, setReport] = useState<MigrationReport | null>(null);
+  const [removed, setRemoved] = useState<MigrationReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const reasonText = (reason: string) => reason === "invalidReference" ? t("invalid reference") : reason === "writeFailed" ? t("could not be written to the vault") : reason === "verifyFailed" ? t("the copy could not be verified") : t("could not be read");
+  const run = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      setReport(await onMigrate(pending));
+    } catch (error) {
+      setProblem(nativeError(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const cleanup = async () => {
+    if (!report || report.migrated.length === 0) return;
+    if (!await confirmAction(t("Remove {count, plural, one {# secret} other {# secrets}} from the operating-system keyring? The copies in the vault were verified. This cannot be undone.", { count: report.migrated.length }))) return;
+    setBusy(true);
+    try {
+      setRemoved(await onCleanup(report.migrated));
+    } catch (error) {
+      setProblem(nativeError(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const summary = report ? migrationSummary(report) : null;
+  return <Modal labelledBy="vault-migration-title" onClose={onClose}>
+    <section className="quick-connect vault-gate">
+      <div className="session-editor-heading"><div><span className="eyebrow">{t("ENCRYPTED VAULT")}</span><h2 id="vault-migration-title">{t("Migrate your secrets to the vault")}</h2><p>{t("These references still have their secret in the operating-system keyring. Copying them into the encrypted vault verifies each copy and leaves the keyring untouched unless you choose to remove it.")}</p></div></div>
+      {pending.length === 0 && !report ? <p>{t("Nothing to migrate: no reference used by a saved session has a secret in the keyring.")}</p> : !report && <ul className="vault-migration-list" aria-label={t("References to migrate")}>{pending.map((name) => <li key={name}>{name}</li>)}</ul>}
+      {summary && report && <div role="status">
+        <p>{t("{migrated} migrated, {skipped} skipped, {failed} failed.", summary)}</p>
+        {report.failed.length > 0 && <ul className="vault-migration-list">{report.failed.map((entry) => <li key={entry.id}>{entry.id}: {reasonText(entry.reason)}</li>)}</ul>}
+        {removed && <p>{t("{count, plural, one {# secret removed from the keyring.} other {# secrets removed from the keyring.}}", { count: removed.migrated.length })}</p>}
+      </div>}
+      {problem && <p role="alert" className="connection-error">{problem}</p>}
+      <div className="session-editor-footer"><span>{report && report.migrated.length > 0 && !removed ? t("The keyring entries were kept.") : ""}</span><div>
+        {report && report.migrated.length > 0 && !removed && <button type="button" className="outline-button danger-button" disabled={busy} onClick={() => void cleanup()}>{t("Remove from the keyring…")}</button>}
+        <button type="button" className="outline-button" disabled={busy} onClick={onClose}>{report ? t("Close") : t("Not now")}</button>
+        {!report && pending.length > 0 && <button type="button" className="primary-button" disabled={busy} data-initial-focus onClick={() => void run()}>{busy ? t("Migrating…") : t("Migrate")}</button>}
+      </div></div>
+    </section>
+  </Modal>;
+}
+
+function CredentialVaultModal({ sessions, portableVaultStatus, defaultBackend, onMigrate, onClose, onSave, onDelete, onPortableSave, onPortableDelete }: { sessions: SavedSession[]; portableVaultStatus: PortableVaultStatus | null; defaultBackend: VaultBackend; onMigrate: () => void; onClose: () => void; onSave: (credentialId: string, secret: string) => Promise<void>; onDelete: (credentialId: string) => Promise<void>; onPortableSave: (credentialId: string, secret: string) => Promise<void>; onPortableDelete: (credentialId: string) => Promise<void> }) {
   const [credentialId, setCredentialId] = useState("");
   const [secret, setSecret] = useState("");
   const [showSecret, setShowSecret] = useState(false);
-  const [backend, setBackend] = useState<VaultBackend>("platform");
+  const [backend, setBackend] = useState<VaultBackend>(defaultBackend);
   const [busy, setBusy] = useState(false);
   const portableReady = portableVaultStatus?.enabled && portableVaultStatus.unlocked;
   const secretRef = useRef<HTMLInputElement>(null);
@@ -6209,10 +6425,10 @@ function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, 
     return {
       id,
       users: usedBy.get(id) ?? [],
-      stored: inPlatform ? t("Stored · platform") : inPortable ? t("Stored · portable") : null,
-      backend: (inPortable && !inPlatform ? "portable" : "platform") as VaultBackend,
+      stored: inPortable ? t("Stored · vault") : inPlatform ? t("Stored · keyring") : null,
+      backend: (inPortable ? "portable" : inPlatform ? "platform" : defaultBackend) as VaultBackend,
     };
-  }), [usedBy, portableIds, presence]);
+  }), [usedBy, portableIds, presence, defaultBackend]);
 
   const importKeyFile = async () => {
     const reference = credentialId.trim();
@@ -6284,7 +6500,8 @@ function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, 
     <div className="credential-modal-body">
       <label>{t("Credential reference")}<input required data-initial-focus value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder="prod-bastion-password" autoComplete="off" /><small>{t("Letters, numbers, dots, dashes, and underscores only.")}</small></label>
       <label>{t("Secret")}<input ref={secretRef} required type={showSecret ? "text" : "password"} value={secret} onChange={(event) => setSecret(event.target.value)} placeholder={t("Enter only for this explicit save")} autoComplete="new-password" /><button type="button" className="outline-button" onClick={() => setShowSecret((visible) => !visible)}>{showSecret ? t("Hide while typing") : t("Show while typing")}</button><small>{t("The field is cleared after the native operation. It is not persisted in app state.")}</small></label>
-      <label>{t("Storage backend")}<select value={backend} onChange={(event) => setBackend(event.target.value as VaultBackend)}><option value="platform">{t("Platform secure store")}</option><option value="portable" disabled={!portableReady}>{portableReady ? t("Encrypted portable vault") : t("Encrypted portable vault (unlock in Settings)")}</option></select></label>
+      <label>{t("Storage backend")}<select value={backend} onChange={(event) => setBackend(event.target.value as VaultBackend)}><option value="portable">{portableReady ? t("Encrypted vault (recommended)") : t("Encrypted vault (recommended; will ask to unlock it)")}</option><option value="platform">{t("Operating-system keyring (advanced, not recommended)")}</option></select></label>
+      <div><button type="button" className="outline-button" onClick={onMigrate}>{t("Migrate my secrets from the keyring to the vault")}</button></div>
     </div>
     <div className="credential-modal-body">
       <label>{t("SSH private key file")} <span className="optional">{t("optional · import into the reference above")}</span>
@@ -6294,7 +6511,7 @@ function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, 
       <div><button type="button" className="outline-button" onClick={() => void importKeyFile()} disabled={busy || !credentialId.trim() || !keyFilePath.trim() || (backend === "portable" && !portableReady)}><KeyRound size={13} /> {t("Import key file into vault")}</button></div>
       {importNotice && <small role="status">{importNotice}</small>}
     </div>
-    <div className="credential-modal-note"><KeyRound size={14} /><span>{backend === "portable" ? t("Encrypted portable storage uses the explicit unlock passphrase and is kept separate from the platform keyring.") : t("Uses macOS Keychain, Windows Credential Manager, or Linux Secret Service through Rust.")} {t("No vault operation runs until you confirm.")}</span></div>
+    <div className="credential-modal-note"><KeyRound size={14} /><span>{backend === "portable" ? t("The encrypted vault is unlocked with your passphrase and locks itself after a period of inactivity.") : t("Uses macOS Keychain, Windows Credential Manager, or Linux Secret Service through Rust. Not recommended: the vault is the default way to keep secrets.")} {backend === "portable" && !portableReady ? t("Unlock the vault (padlock at the top) to import a key or delete a reference.") : ""} {t("No vault operation runs until you confirm.")}</span></div>
     <div className="session-editor-footer"><button type="button" className="outline-button danger-button" onClick={() => void remove()} disabled={busy || !credentialId.trim() || (backend === "portable" && !portableReady)}><Trash2 size={14} /> {t("Delete reference")}</button><div><button type="button" className="outline-button" onClick={close} disabled={busy}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={busy || !credentialId.trim() || !secret || (backend === "portable" && !portableReady)}>{busy ? t("Saving…") : entries.some((entry) => entry.id === credentialId.trim() && entry.stored) ? t("Replace secret") : t("Save secret")}</button></div></div>
   </form></Modal>;
 }
@@ -6547,7 +6764,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
   const replaceVaultSecret = async () => {
     const reference = credentialRef.trim();
     if (!reference || !IS_TAURI) return;
-    const typed = await promptText(t("New secret for “{reference}” (platform vault; replaces the stored one)", { reference }), "", { secret: true });
+    const typed = await promptText(t("New secret for “{reference}” (replaces the stored one)", { reference }), "", { secret: true });
     if (!typed) return;
     const again = await promptText(t("Type it again to confirm"), "", { secret: true });
     if (again !== typed) {
@@ -6556,9 +6773,9 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
       return;
     }
     try {
-      await invoke("vault_put", { payload: { credentialId: reference, secret: typed } });
+      await putSecret(reference, typed);
       setAuthError(null);
-      setSecretNotice(t("Secret for “{reference}” replaced in the platform vault.", { reference }));
+      setSecretNotice(t("Secret for “{reference}” replaced.", { reference }));
     } catch (error) {
       setSecretNotice("");
       setAuthError(t("Could not store the secret: {error}", { error: nativeError(error) }));
@@ -6890,6 +7107,8 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
   const [languagePreference, setLanguagePreference] = useState<LanguagePreference>(settings.general.language ?? "system");
   const [confirmMultilinePaste, setConfirmMultilinePaste] = useState(settings.general.confirmMultilinePaste);
   const [checkUpdates, setCheckUpdates] = useState(settings.general.checkUpdates ?? true);
+  const [secretBackend, setSecretBackend] = useState(settings.general.secretBackend ?? "portable");
+  const [vaultAutoLock, setVaultAutoLock] = useState(settings.general.vaultAutoLockMinutes ?? 15);
   const [updateCheck, setUpdateCheck] = useState<{ state: "idle" | "busy" } | { state: "done"; result: UpdateCheckResult } | { state: "error"; kind: ReturnType<typeof updateErrorKind> }>({ state: "idle" });
   const checkForUpdates = () => {
     if (!IS_TAURI) return;
@@ -6934,7 +7153,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSave({
-      general: { ...settings.general, theme, confirmMultilinePaste, checkUpdates, language: languagePreference === "system" ? undefined : languagePreference },
+      general: { ...settings.general, theme, confirmMultilinePaste, checkUpdates, secretBackend, vaultAutoLockMinutes: vaultAutoLock, language: languagePreference === "system" ? undefined : languagePreference },
       appearance: { fontSize: Number(fontSize) },
       terminal: { scrollbackLines: Number(scrollbackLines), cursorBlink, copyOnSelect },
       keyboard,
@@ -7032,6 +7251,11 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
 
         <div className="settings-section">
           <span className="settings-section-label">{t("Portable encrypted vault")}</span>
+          <div className="settings-grid">
+            <label>{t("Where new secrets are stored")}<select value={secretBackend} onChange={(event) => setSecretBackend(event.target.value as AppSettings["general"]["secretBackend"])}><option value="portable">{t("Encrypted vault (recommended)")}</option><option value="platform">{t("Operating-system keyring (advanced, not recommended)")}</option></select></label>
+            <label>{t("Lock the vault after inactivity")}<select value={vaultAutoLock} onChange={(event) => setVaultAutoLock(Number(event.target.value))}>{AUTO_LOCK_CHOICES.map((minutes) => <option key={minutes} value={minutes}>{minutes === 0 ? t("Never") : minutes === 60 ? t("1 hour") : t("{minutes} minutes", { minutes })}</option>)}</select><small>{t("Locking releases the key from memory; sessions that are already connected stay open.")}</small></label>
+          </div>
+          {secretBackend === "platform" && <p className="settings-section-note vault-gate-warning" role="note">{t("The operating-system keyring is not recommended: it depends on your system session, limits the size of an entry and is not part of backup packages. It will be removed in a later version. Secrets already in it keep working.")}</p>}
           <div className="settings-grid settings-vault-grid">
             <div className="settings-vault-status"><strong>{portableVaultStatus?.enabled ? portableVaultStatus.unlocked ? t("Unlocked") : portableVaultStatus.exists ? t("Locked") : t("Not created") : t("Unavailable")}</strong><small title={portableVaultStatus?.enabled ? portableVaultStatus.path : undefined}>{portableVaultStatus?.enabled ? t("File: {path} · copy this file to another computer to move your vault (same passphrase)", { path: portableVaultStatus.path.split(/[\\/]/).pop() || portableVaultStatus.path }) : t("Portable mode activates only when portable.flag is beside the executable.")}</small></div>
             <label>{t("Unlock passphrase")}<input type="password" value={portablePassphrase} onChange={(event) => setPortablePassphrase(event.target.value)} autoComplete="new-password" placeholder={t("Required for this action")} /><small>{t("Cleared after the native operation; never returned to React.")}{portableVaultStatus?.enabled && !portableVaultStatus.exists ? ` ${t("At least {min} characters.", { min: MIN_VAULT_PASSPHRASE_LENGTH })}` : ""}</small></label>

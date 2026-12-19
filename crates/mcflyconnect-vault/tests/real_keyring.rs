@@ -2,7 +2,8 @@
 //! `--ignored` inside a private D-Bus session and a throw-away
 //! gnome-keyring-daemon (see tools/release-check-keyring.sh). It refuses to run
 //! unless that isolation is announced, so it can never touch a user's keyring.
-use mcflyconnect_vault::{CredentialId, PlatformVault, SecretMaterial};
+use mcflyconnect_vault::migration::{migrate, pending, remove_migrated};
+use mcflyconnect_vault::{CredentialId, CredentialStore, PlatformVault, PortableVault, SecretMaterial};
 use std::process::Command;
 
 const SECRET: &str = "SENTINEL-keyring-secret-2c41d9";
@@ -56,4 +57,41 @@ fn platform_vault_round_trips_through_a_real_secret_service_keyring() {
         !after.contains(SECRET),
         "secret-tool still sees the deleted secret: {after}"
     );
+}
+
+#[test]
+#[ignore = "needs an isolated gnome-keyring session; run by cargo xtask release-check"]
+fn keyring_secrets_migrate_into_the_vault_and_are_removed_only_when_asked() {
+    assert_eq!(
+        std::env::var("MCFLYCONNECT_ISOLATED_KEYRING").as_deref(),
+        Ok("1"),
+        "refusing to run outside the throw-away keyring session"
+    );
+    // A secret of an old installation sits under the pre-rename service name, a recent one under the
+    // current name (here: a throw-away service, so nothing but this session's keyring is involved).
+    let current = PlatformVault::new(format!("mcflyconnect-release-check-migrate-{}", std::process::id()));
+    let legacy = PlatformVault::legacy();
+    let recent = CredentialId::new("migrate-recent").unwrap();
+    let old = CredentialId::new("migrate-old").unwrap();
+    current.put(&recent, &SecretMaterial::new(SECRET)).expect("write recent");
+    legacy.put(&old, &SecretMaterial::new("SENTINEL-legacy-secret-77aa")).expect("write legacy");
+
+    let dir = std::env::temp_dir().join(format!("mcflyconnect-migrate-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut vault = PortableVault::create(dir.join("vault.bin"), &SecretMaterial::new("a long enough passphrase")).unwrap();
+    let ids = vec!["migrate-recent".to_owned(), "migrate-old".to_owned()];
+    let sources: [&dyn CredentialStore; 2] = [&current, &legacy];
+
+    assert_eq!(pending(&sources, &vault, &ids), ids);
+    let report = migrate(&sources, &mut vault, &ids);
+    assert_eq!(report.migrated, ids, "{report:?}");
+    assert_eq!(vault.get(&recent).unwrap().as_str(), SECRET);
+    assert_eq!(vault.get(&old).unwrap().as_str(), "SENTINEL-legacy-secret-77aa");
+    assert!(current.get(&recent).is_ok() && legacy.get(&old).is_ok(), "keyring kept by default");
+
+    let removed = remove_migrated(&sources, &vault, &ids);
+    assert_eq!(removed.migrated, ids, "{removed:?}");
+    assert!(current.get(&recent).is_err() && legacy.get(&old).is_err());
+    assert!(vault.get(&recent).is_ok() && vault.get(&old).is_ok(), "the vault keeps its copies");
+    let _ = std::fs::remove_dir_all(&dir);
 }

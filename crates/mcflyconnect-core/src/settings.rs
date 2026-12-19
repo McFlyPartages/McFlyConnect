@@ -12,6 +12,25 @@ pub enum ThemePreference {
     System,
 }
 
+/// Where new secrets are stored. The encrypted vault (`vault.bin`, Argon2id + AES-256-GCM) is the
+/// default; the operating-system keyring stays available as an advanced, not recommended option.
+/// Secrets already stored in the other backend keep being read.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SecretBackend {
+    #[default]
+    Portable,
+    Platform,
+}
+
+/// Minutes of inactivity before the vault locks itself; 0 means never.
+pub const VAULT_AUTO_LOCK_CHOICES: [u32; 5] = [0, 5, 15, 30, 60];
+pub const DEFAULT_VAULT_AUTO_LOCK_MINUTES: u32 = 15;
+
+fn default_vault_auto_lock() -> u32 {
+    DEFAULT_VAULT_AUTO_LOCK_MINUTES
+}
+
 /// Interface language chosen by the user. `System` follows the operating system language
 /// (English when it is not supported); the setting is optional so older files stay valid.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +60,12 @@ pub struct GeneralSettings {
     /// (notification only: nothing is downloaded). Absent in older files means "on".
     #[serde(default = "default_true")]
     pub check_updates: bool,
+    /// Backend for new secrets (`portable` = encrypted vault, the default).
+    #[serde(default)]
+    pub secret_backend: SecretBackend,
+    /// Idle minutes before the vault locks (0, 5, 15, 30 or 60; 0 = never). Absent = 15.
+    #[serde(default = "default_vault_auto_lock")]
+    pub vault_auto_lock_minutes: u32,
 }
 
 /// Upper bound on declared sections.
@@ -68,6 +93,8 @@ impl Default for GeneralSettings {
             sections: Vec::new(),
             language: None,
             check_updates: true,
+            secret_backend: SecretBackend::Portable,
+            vault_auto_lock_minutes: DEFAULT_VAULT_AUTO_LOCK_MINUTES,
         }
     }
 }
@@ -220,6 +247,8 @@ pub struct AppSettings {
 pub enum SettingsValidationError {
     #[error("the declared sections are invalid")]
     InvalidSections,
+    #[error("the vault auto-lock delay must be 0 (never), 5, 15, 30 or 60 minutes")]
+    InvalidVaultAutoLock,
     #[error("terminal font size must be between 8 and 32")]
     InvalidFontSize,
     #[error("terminal scrollback must be between 100 and 100000 lines")]
@@ -244,6 +273,9 @@ impl AppSettings {
             || !self.general.sections.iter().all(|section| is_valid_section_path(section))
         {
             return Err(SettingsValidationError::InvalidSections);
+        }
+        if !VAULT_AUTO_LOCK_CHOICES.contains(&self.general.vault_auto_lock_minutes) {
+            return Err(SettingsValidationError::InvalidVaultAutoLock);
         }
         if !(8..=32).contains(&self.appearance.font_size) {
             return Err(SettingsValidationError::InvalidFontSize);
@@ -422,6 +454,7 @@ fn default_shortcut_emergency_broadcast_disable() -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::SecretBackend;
     use super::{AppSettings, LanguagePreference, SettingsValidationError, is_valid_section_path};
 
     #[test]
@@ -447,6 +480,29 @@ mod tests {
         assert_eq!(settings.validate(), Err(SettingsValidationError::InvalidSections));
         settings.general.sections = (0..201).map(|n| format!("S{n}")).collect();
         assert_eq!(settings.validate(), Err(SettingsValidationError::InvalidSections));
+    }
+
+    #[test]
+    fn the_vault_is_the_default_backend_and_old_files_stay_valid() {
+        let old = r#"{"general":{"theme":"dark","confirmMultilinePaste":true}}"#;
+        let settings: AppSettings = serde_json::from_str(old).expect("old file");
+        assert_eq!(settings.general.secret_backend, SecretBackend::Portable);
+        assert_eq!(settings.general.vault_auto_lock_minutes, 15);
+        assert!(settings.validate().is_ok());
+        let advanced: AppSettings = serde_json::from_str(
+            r#"{"general":{"secretBackend":"platform","vaultAutoLockMinutes":0}}"#,
+        )
+        .expect("advanced");
+        assert_eq!(advanced.general.secret_backend, SecretBackend::Platform);
+        assert!(advanced.validate().is_ok(), "0 means never");
+        let json = serde_json::to_string(&advanced).expect("json");
+        assert!(json.contains(r#""secretBackend":"platform""#) && json.contains(r#""vaultAutoLockMinutes":0"#), "{json}");
+        for bad in [1, 14, 120] {
+            let mut invalid = AppSettings::default();
+            invalid.general.vault_auto_lock_minutes = bad;
+            assert_eq!(invalid.validate(), Err(SettingsValidationError::InvalidVaultAutoLock));
+        }
+        assert!(serde_json::from_str::<AppSettings>(r#"{"general":{"secretBackend":"cloud"}}"#).is_err());
     }
 
     #[test]
