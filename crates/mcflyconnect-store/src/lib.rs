@@ -892,6 +892,51 @@ impl SessionStore {
         self.save(edited)
     }
 
+    /// Renames a session folder and every sub-folder under it in a single atomic write.
+    /// An empty `to` takes the sessions out of any folder. Returns how many sessions changed.
+    /// Matching is by whole path segment: renaming `A` never touches `AB`.
+    pub fn rename_folder(&mut self, from: &str, to: &str) -> Result<usize, StoreError> {
+        self.check_available()?;
+        let from = normalize_folder_path(from);
+        let to = normalize_folder_path(to);
+        if from.is_empty() || from == to {
+            return Ok(0);
+        }
+        let previous = self.sessions.clone();
+        let prefix = format!("{from}/");
+        let mut changed = 0;
+        for session in &mut self.sessions {
+            let current = normalize_folder_path(session.folder.as_deref().unwrap_or(""));
+            let rest = if current == from {
+                ""
+            } else if let Some(rest) = current.strip_prefix(&prefix) {
+                rest
+            } else {
+                continue;
+            };
+            let joined = match (to.is_empty(), rest.is_empty()) {
+                (true, true) => String::new(),
+                (true, false) => rest.to_owned(),
+                (false, true) => to.clone(),
+                (false, false) => format!("{to}/{rest}"),
+            };
+            session.folder = (!joined.is_empty()).then_some(joined);
+            changed += 1;
+        }
+        if changed == 0 {
+            return Ok(0);
+        }
+        if let Some(error) = self.sessions.iter().find_map(|session| session.validate().err()) {
+            self.sessions = previous;
+            return Err(error.into());
+        }
+        if let Err(error) = self.persist() {
+            self.sessions = previous;
+            return Err(error);
+        }
+        Ok(changed)
+    }
+
     pub fn delete(&mut self, id: SessionId) -> Result<bool, StoreError> {
         self.check_available()?;
         let previous = self.sessions.clone();
@@ -1323,6 +1368,15 @@ fn session_catalog_revision(bytes: &[u8]) -> [u8; 32] {
     Sha256::digest(bytes).into()
 }
 
+fn normalize_folder_path(value: &str) -> String {
+    value
+        .split('/')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
 struct SessionCatalogLock(fs::File);
 
 impl Drop for SessionCatalogLock {
@@ -1739,6 +1793,67 @@ impl SessionStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn folder_of(store: &SessionStore, name: &str) -> Option<String> {
+        store.list().iter().find(|s| s.name == name).unwrap().folder.clone()
+    }
+
+    #[test]
+    fn renaming_a_folder_moves_its_sub_folders_atomically_and_respects_segments() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("sessions.json");
+        let mut store = SessionStore::open(&path).unwrap();
+        for (name, folder) in [
+            ("in-a", Some("A")),
+            ("in-a-b", Some("A/B")),
+            ("in-a-b-c", Some("A/B/C")),
+            ("in-ab", Some("AB")),
+            ("in-other", Some("Other")),
+            ("unfiled", None),
+        ] {
+            let mut session = SessionRecord::local_terminal(name);
+            session.folder = folder.map(str::to_owned);
+            store.save(session).unwrap();
+        }
+
+        // Whole path segments only: AB is not under A.
+        assert_eq!(store.rename_folder("A", "X/Y").unwrap(), 3);
+        assert_eq!(folder_of(&store, "in-a").as_deref(), Some("X/Y"));
+        assert_eq!(folder_of(&store, "in-a-b").as_deref(), Some("X/Y/B"));
+        assert_eq!(folder_of(&store, "in-a-b-c").as_deref(), Some("X/Y/B/C"));
+        assert_eq!(folder_of(&store, "in-ab").as_deref(), Some("AB"));
+        assert_eq!(folder_of(&store, "in-other").as_deref(), Some("Other"));
+        assert_eq!(folder_of(&store, "unfiled"), None);
+
+        // Deleting a level: its sessions go to the parent, its children are promoted.
+        assert_eq!(store.rename_folder("X/Y", "X").unwrap(), 3);
+        assert_eq!(folder_of(&store, "in-a").as_deref(), Some("X"));
+        assert_eq!(folder_of(&store, "in-a-b").as_deref(), Some("X/B"));
+        // A top-level section removed: sessions are unfiled, children become top level.
+        assert_eq!(store.rename_folder("X", "").unwrap(), 3);
+        assert_eq!(folder_of(&store, "in-a"), None);
+        assert_eq!(folder_of(&store, "in-a-b").as_deref(), Some("B"));
+        assert_eq!(folder_of(&store, "in-a-b-c").as_deref(), Some("B/C"));
+
+        // The change is on disk, and a reopened store sees it.
+        let reopened = SessionStore::open(&path).unwrap();
+        assert_eq!(folder_of(&reopened, "in-a-b").as_deref(), Some("B"));
+    }
+
+    #[test]
+    fn renaming_a_folder_that_matches_nothing_does_not_touch_the_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("sessions.json");
+        let mut store = SessionStore::open(&path).unwrap();
+        let mut session = SessionRecord::local_terminal("one");
+        session.folder = Some("Lab".into());
+        store.save(session).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        assert_eq!(store.rename_folder("Nothing", "Else").unwrap(), 0);
+        assert_eq!(store.rename_folder("", "Else").unwrap(), 0);
+        assert_eq!(store.rename_folder("Lab", " Lab ").unwrap(), 0, "same normalised path is a no-op");
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
     use mcflyconnect_core::{
         AuthMethod, JumpHostRecord, MacroAction, MacroKey, MacroRecord, Protocol,
         RdpGatewayProfile, RemoteDesktopProfile, SessionRecord, SnippetRecord, TelnetProfile,

@@ -45,7 +45,7 @@ import { dropHitsPanel, MAX_DROPPED_UPLOADS, normalizeDroppedUploadPaths } from 
 import desktopPackage from "../package.json";
 import brandIconUrl from "./assets/brand/mcflyconnect-app-icon.svg";
 import { ServiceIcon, ServiceIconPicker } from "./ServiceIcon";
-import { broadcastTargetLabels, clampSidebarWidth, clampSftpDockWidth, folderTree, inFolder, normalizeFolder, pushClosed, readUiPref, resolveGroupName, runBounded, sshSessionIdsByFolder, writeUiPref, groupHue, parsePinnedGroups, parseRestoredTabs, SFTP_DOCK_DEFAULT, SFTP_DOCK_MAX, SFTP_DOCK_MIN, parseSessionAccents, sessionAccentOptions, type SessionAccent, preapproveStartup, startupPreapproved } from "./workspace-layout";
+import { broadcastTargetLabels, clampSidebarWidth, clampSftpDockWidth, folderTree, inFolder, normalizeFolder, isValidSectionPath, parentSection, addSection, renameSectionPaths, pushClosed, readUiPref, resolveGroupName, runBounded, sshSessionIdsByFolder, writeUiPref, groupHue, parsePinnedGroups, parseRestoredTabs, SFTP_DOCK_DEFAULT, SFTP_DOCK_MAX, SFTP_DOCK_MIN, parseSessionAccents, sessionAccentOptions, type SessionAccent, preapproveStartup, startupPreapproved } from "./workspace-layout";
 import { MobaXtermImportDialog } from "./MobaXtermImportDialog";
 import { Modal } from "./Modal";
 import {
@@ -79,6 +79,8 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   CircleHelp,
   CircleX,
   Command,
@@ -130,6 +132,7 @@ type AppSettings = {
   general: {
     theme: "dark" | "light" | "system";
     confirmMultilinePaste: boolean;
+    sections?: string[];
   };
   appearance: {
     fontSize: number;
@@ -1586,6 +1589,11 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [sessionNotice]);
   useEffect(() => writeUiPref("collapsedFolders", JSON.stringify([...collapsedFolders])), [collapsedFolders]);
+  const [serversCollapsed, setServersCollapsed] = useState(() => readUiPref("serversCollapsed") === "1");
+  useEffect(() => writeUiPref("serversCollapsed", serversCollapsed ? "1" : "0"), [serversCollapsed]);
+  const [dragSession, setDragSession] = useState<{ id: string; name: string; x: number; y: number } | null>(null);
+  const [dropSection, setDropSection] = useState<string | null>(null);
+  useEffect(() => { document.body.classList.toggle("dragging-session", dragSession !== null); }, [dragSession]);
   const [pinnedGroups, setPinnedGroups] = useState<string[]>(() => parsePinnedGroups(readUiPref("pinnedGroups")));
   const togglePinnedGroup = useCallback((path: string) => setPinnedGroups((current) => {
     const next = current.includes(path) ? current.filter((item) => item !== path) : [...current, path];
@@ -4634,9 +4642,119 @@ function App() {
   const localSessionCount = filteredSessions.filter((session) => session.type === "LOCAL").length;
   const remoteSessionCount = filteredSessions.filter((session) => session.type !== "LOCAL").length;
   // The session tree can hold thousands of imported rows: rebuild it only when its data changes, not on every app render.
-  const sessionActionsRef = useRef({ savedSessions, connectSavedSession, openSavedLocalSession, startNewTerminal, deleteSavedSession, toggleFavorite, openSessionGroup });
+  // ---- Sections: user-declared session folders (may be empty), rename/delete, drag and drop ----
+  const declaredSections = useMemo(() => settings.general.sections ?? [], [settings.general.sections]);
+  const sectionNameError = "This section name is not valid: use up to 8 levels of at most 64 characters, separated by /.";
+  const saveSections = useCallback(async (next: string[]): Promise<boolean> => {
+    const current = settingsRef.current;
+    const updated: AppSettings = { ...current, general: { ...current.general, sections: next } };
+    try {
+      const saved = IS_TAURI ? await invoke<AppSettings>("settings_save", { settings: updated }) : updated;
+      setSettings(saved);
+      return true;
+    } catch (error) {
+      setConnectionError(`Sections could not be saved: ${String(error)}`);
+      return false;
+    }
+  }, []);
+  const createSection = useCallback(async () => {
+    const name = await promptText("New section (use / for a sub-section, for example Production/Web)", "");
+    const path = normalizeFolder(name, "");
+    if (!path) return;
+    if (!isValidSectionPath(path)) { setConnectionError(sectionNameError); return; }
+    if (await saveSections(addSection(settingsRef.current.general.sections ?? [], path))) {
+      // Make sure the new section (and its parents) is visible.
+      setCollapsedFolders((current) => {
+        const next = new Set(current);
+        const parts = path.split("/");
+        for (let depth = 1; depth <= parts.length; depth += 1) next.delete(parts.slice(0, depth).join("/"));
+        return next;
+      });
+      setServersCollapsed(false);
+      setSessionNotice(`Section “${path}” created.`);
+    }
+  }, [saveSections]);
+  const renameSection = useCallback(async (path: string) => {
+    const answer = await promptText(`Rename section “${path}” (use / to change its place in the tree)`, path);
+    const target = normalizeFolder(answer, "");
+    if (!target || target === path) return;
+    if (!isValidSectionPath(target)) { setConnectionError(sectionNameError); return; }
+    try {
+      if (IS_TAURI) await invoke<number>("session_rename_folder", { payload: { from: path, to: target } });
+      await saveSections(renameSectionPaths(settingsRef.current.general.sections ?? [], path, target));
+      refreshSavedSessions();
+      setSessionNotice(`Section renamed to “${target}”.`);
+    } catch (error) {
+      setConnectionError(`The section could not be renamed: ${String(error)}`);
+    }
+  }, [refreshSavedSessions, saveSections]);
+  const deleteSection = useCallback(async (path: string, sessionCount: number) => {
+    const parent = parentSection(path);
+    const destination = parent || "Unfiled";
+    const question = sessionCount > 0
+      ? `Delete section “${path}”?\n\nIts ${sessionCount} session${sessionCount === 1 ? "" : "s"} (and sub-sections) are kept and moved up to “${destination}”.`
+      : `Delete the empty section “${path}”?`;
+    if (!await confirmAction(question)) return;
+    try {
+      if (IS_TAURI && sessionCount > 0) await invoke<number>("session_rename_folder", { payload: { from: path, to: parent } });
+      await saveSections(renameSectionPaths(settingsRef.current.general.sections ?? [], path, parent));
+      refreshSavedSessions();
+      setSessionNotice(`Section “${path}” deleted.`);
+    } catch (error) {
+      setConnectionError(`The section could not be deleted: ${String(error)}`);
+    }
+  }, [refreshSavedSessions, saveSections]);
+  const moveSessionToSection = useCallback(async (id: string, path: string) => {
+    const saved = savedSessions.find((item) => item.id === id);
+    if (!saved) return;
+    const folder = path === "Unfiled" ? null : path;
+    if ((saved.folder ?? null) === folder) return;
+    try {
+      await invoke<SavedSession>("session_save", { session: { ...saved, folder }, original: saved });
+      refreshSavedSessions();
+      setSessionNotice(`Moved “${saved.name}” to “${path}”.`);
+    } catch (error) {
+      setConnectionError(`The session could not be moved: ${String(error)}`);
+    }
+  }, [refreshSavedSessions, savedSessions]);
+  const startSessionDrag = useCallback((event: ReactPointerEvent<HTMLElement>, id: string, name: string) => {
+    if (event.button !== 0) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let dragging = false;
+    let target: string | null = null;
+    const update = (move: PointerEvent) => {
+      if (!dragging && Math.hypot(move.clientX - startX, move.clientY - startY) < 6) return;
+      dragging = true;
+      setDragSession({ id, name, x: move.clientX, y: move.clientY });
+      target = document.elementFromPoint(move.clientX, move.clientY)?.closest<HTMLElement>("[data-section-path]")?.dataset.sectionPath ?? null;
+      setDropSection(target);
+    };
+    const finish = () => {
+      window.removeEventListener("pointermove", update);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      if (dragging) {
+        // The click that ends a drag must not open the session.
+        window.addEventListener("click", (click) => { click.stopPropagation(); click.preventDefault(); }, { capture: true, once: true });
+        if (target) void moveSessionToSection(id, target);
+      }
+      setDragSession(null);
+      setDropSection(null);
+    };
+    window.addEventListener("pointermove", update);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+  }, [moveSessionToSection]);
+  const collapseAllSections = useCallback(() => {
+    const folders = savedSessions.filter((session) => ["SSH", "TELNET", "SERIAL", "RDP", "VNC"].includes(session.protocol)).map((session) => normalizeFolder(session.folder, "Unfiled"));
+    setCollapsedFolders(new Set(folderTree(folders, declaredSections).map((node) => node.path)));
+  }, [declaredSections, savedSessions]);
+  const expandAllSections = useCallback(() => { setCollapsedFolders(new Set()); setServersCollapsed(false); }, []);
+
+  const sessionActionsRef = useRef({ savedSessions, connectSavedSession, openSavedLocalSession, startNewTerminal, deleteSavedSession, toggleFavorite, openSessionGroup, renameSection, deleteSection, startSessionDrag });
   useEffect(() => {
-    sessionActionsRef.current = { savedSessions, connectSavedSession, openSavedLocalSession, startNewTerminal, deleteSavedSession, toggleFavorite, openSessionGroup };
+    sessionActionsRef.current = { savedSessions, connectSavedSession, openSavedLocalSession, startNewTerminal, deleteSavedSession, toggleFavorite, openSessionGroup, renameSection, deleteSection, startSessionDrag };
   });
   const groupRunning = Boolean(groupRun?.running);
   const activeSavedId = activeTerminal?.savedId ?? activeTerminal?.profileId;
@@ -4655,11 +4773,14 @@ function App() {
                 if (saved) void sessionActionsRef.current.deleteSavedSession(saved);
               } : undefined} onToggleFavorite={() => void sessionActionsRef.current.toggleFavorite(session)} />
             ))}
-            {remoteSessionCount > 0 && <div className="folder-heading muted-folder"><ChevronDown size={13} /> Servers <span>{remoteSessionCount}</span></div>}
+            {(remoteSessionCount > 0 || (declaredSections.length > 0 && !search && !recentOnly && !favoritesOnly)) && <button type="button" className="folder-heading muted-folder servers-toggle" aria-expanded={!serversCollapsed} title={serversCollapsed ? "Show the servers" : "Hide the servers"} onClick={() => setServersCollapsed((current) => !current)}>{serversCollapsed && !search ? <ChevronRight size={13} /> : <ChevronDown size={13} />} Servers <span>{remoteSessionCount}</span></button>}
             {(() => {
               const remoteRows = filteredSessions.filter((session) => session.type === "SSH" || session.type === "TELNET" || session.type === "SERIAL" || session.type === "RDP" || session.type === "VNC");
               const grouped = new Map(groupSessionsByFolder(remoteRows).map(([folder, sessions]) => [normalizeFolder(folder, "Unfiled"), sessions] as const));
-              const nodes = folderTree(remoteRows.map((session) => normalizeFolder(session.folder, "Unfiled")));
+              const showDeclared = !search && !recentOnly && !favoritesOnly;
+              const allNodes = folderTree(remoteRows.map((session) => normalizeFolder(session.folder, "Unfiled")), showDeclared ? declaredSections : []);
+              const nodes = serversCollapsed && !search ? [] : allNodes;
+              const realSections = new Set(folderTree(savedSessions.map((session) => normalizeFolder(session.folder, "")).filter(Boolean), declaredSections).map((node) => node.path));
               const sshIdsByFolder = sshSessionIdsByFolder(remoteRows);
               const folded = search ? new Set<string>() : collapsedFolders;
               const hidden = (path: string) => [...folded].some((collapsed) => path !== collapsed && inFolder(path, collapsed));
@@ -4671,17 +4792,21 @@ function App() {
                 const ids = sshIdsByFolder.get(node.path) ?? [];
                 const sshCount = ids.length;
                 items.push({ key: `folder:${node.path}`, height: FOLDER_ITEM_HEIGHT, depth: node.depth, node: (
-                <div className="folder-heading nested-folder" style={{ "--folder-hue": groupHue(node.path) } as CSSProperties}>
+                <div className={`folder-heading nested-folder${dropSection === node.path ? " drop-target" : ""}`} data-section-path={node.path} style={{ "--folder-hue": groupHue(node.path) } as CSSProperties}>
                   <button type="button" className="folder-toggle" aria-expanded={!collapsed} title={node.path} onClick={() => setCollapsedFolders((current) => { const next = new Set(current); if (next.has(node.path)) next.delete(node.path); else next.add(node.path); return next; })}>
                     {collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}<Folder size={12} /> <span className="folder-name">{node.name}</span>
                   </button>
                   {sshCount > 0 && <button type="button" className="folder-open-all" aria-label={`Open all ${sshCount} SSH sessions in ${node.path}`} title={`Open all ${sshCount} SSH session${sshCount === 1 ? "" : "s"} (${GROUP_OPEN_CONCURRENCY} at a time)`} disabled={groupRunning} onClick={() => void sessionActionsRef.current.openSessionGroup(node.path, ids)}><Play size={11} /></button>}
                   {sshCount > 1 && <button type="button" className="folder-open-all" aria-label={`Choose sessions to open in ${node.path}`} title="Choose sessions to open" disabled={groupRunning} onClick={() => setGroupPickScope({ path: node.path, ids })}><ListChecks size={11} /></button>}
                   <button type="button" className={`folder-open-all folder-pin ${pinnedGroups.includes(node.path) ? "selected" : ""}`} aria-pressed={pinnedGroups.includes(node.path)} aria-label={`${pinnedGroups.includes(node.path) ? "Unpin" : "Pin"} group ${node.path}`} title={pinnedGroups.includes(node.path) ? "Unpin group" : "Pin group to the top"} onClick={() => togglePinnedGroup(node.path)}><Star size={11} fill={pinnedGroups.includes(node.path) ? "currentColor" : "none"} /></button>
+                  {realSections.has(node.path) && <>
+                    <button type="button" className="folder-open-all folder-manage" aria-label={`Rename section ${node.path}`} title="Rename this section" onClick={() => void sessionActionsRef.current.renameSection(node.path)}><Pencil size={11} /></button>
+                    <button type="button" className="folder-open-all folder-manage" aria-label={`Delete section ${node.path}`} title="Delete this section (its sessions are kept)" onClick={() => void sessionActionsRef.current.deleteSection(node.path, node.total)}><Trash2 size={11} /></button>
+                  </>}
                   <span>{node.total}</span>
                 </div>) });
                 for (const session of sessions) items.push({ key: `session:${session.id ?? session.name}`, height: SESSION_ITEM_HEIGHT, depth: node.depth, node: (
-                  <SessionRow {...session} active={session.id === activeSavedId} accent={sessionAccents.get(session.id ?? "")} onSelect={() => {
+                  <SessionRow {...session} active={session.id === activeSavedId} accent={sessionAccents.get(session.id ?? "")} onDragStart={session.id ? (event) => sessionActionsRef.current.startSessionDrag(event, session.id as string, session.name) : undefined} onSelect={() => {
                     const saved = sessionActionsRef.current.savedSessions.find((item) => item.id === session.id);
                     if (saved) void sessionActionsRef.current.connectSavedSession(saved, true);
                   }} onEdit={session.id ? () => {
@@ -4692,7 +4817,7 @@ function App() {
                     if (saved) void sessionActionsRef.current.deleteSavedSession(saved);
                   } : undefined} onToggleFavorite={() => void sessionActionsRef.current.toggleFavorite(session)} />) });
               }
-              const pinned = pinnedGroups.filter((path) => nodes.some((node) => node.path === path));
+              const pinned = pinnedGroups.filter((path) => allNodes.some((node) => node.path === path));
               return <>
                 {pinned.length > 0 && <div className="pinned-groups" aria-label="Pinned groups">{pinned.map((path) => {
                   const ids = sshIdsByFolder.get(path) ?? [];
@@ -4707,7 +4832,7 @@ function App() {
                 <VirtualRows items={items} />
               </>;
             })()}
-  </>, [activeSavedId, collapsedFolders, filteredSessions, groupRunning, localSessionCount, pinnedGroups, remoteSessionCount, search, sessionAccents, togglePinnedGroup]);
+  </>, [activeSavedId, collapsedFolders, declaredSections, dropSection, favoritesOnly, filteredSessions, recentOnly, savedSessions, serversCollapsed, groupRunning, localSessionCount, pinnedGroups, remoteSessionCount, search, sessionAccents, togglePinnedGroup]);
   const activeTransferCount = transfers.filter((transfer) => !["completed", "cancelled", "failed"].includes(transfer.state)).length;
   const activeTunnelCount = tunnels.filter((tunnel) => !["stopped", "failed"].includes(tunnel.state)).length;
   const isDesktopTab = remoteProtocol === "rdp" || remoteProtocol === "vnc";
@@ -4806,7 +4931,11 @@ function App() {
           </div>
 
           <div className="session-list">
-            <div className="list-heading"><span>{recentOnly ? "Recent sessions" : favoritesOnly ? "Favorite sessions" : "Sessions"}</span><MenuButton buttonRef={batchEditorButtonRef} className="session-menu-button" label="Import and manage sessions" items={[
+            <div className="list-heading"><span>{recentOnly ? "Recent sessions" : favoritesOnly ? "Favorite sessions" : "Sessions"}</span><span className="section-actions">
+              <button type="button" className="section-action" aria-label="New section" title="New section" onClick={() => void createSection()}><FolderPlus size={14} /></button>
+              <button type="button" className="section-action" aria-label="Collapse all sections" title="Collapse all sections" onClick={collapseAllSections}><ChevronsDownUp size={14} /></button>
+              <button type="button" className="section-action" aria-label="Expand all sections" title="Expand all sections" onClick={expandAllSections}><ChevronsUpDown size={14} /></button>
+            </span><MenuButton buttonRef={batchEditorButtonRef} className="session-menu-button" label="Import and manage sessions" items={[
               { label: "Import from MobaXterm…", disabled: !!sessionListError, onSelect: () => setMobaXtermImportOpen(true) },
               { label: "Import OpenSSH config…", disabled: !!sessionListError, onSelect: importOpenSshConfig },
               { label: "Import McFlyConnect export…", disabled: !!sessionListError, onSelect: importSessions },
@@ -4981,6 +5110,7 @@ function App() {
         { label: "Broadcast input", hint: formatShortcut("Mod+Shift+D"), icon: Radio, run: () => { stopBroadcast(); setBroadcastOpen(true); } },
       ]} sessions={savedSessions.map((session) => ({ label: session.name, hint: session.protocol, icon: session.protocol === "LOCAL" ? TerminalIcon : Server, run: () => void connectSavedSession(session, true) }))} onClose={() => setPaletteOpen(false)} onNewTerminal={() => startNewTerminal()} onNewShell={startExplicitShell} onNewWslTerminal={openWslTerminalPicker} onQuickConnect={() => { setQuickConnectOpen(true); setPaletteOpen(false); }} onOpenFiles={openSftpView} onOpenSettings={() => { openSettings(); setPaletteOpen(false); }} onOpenCredentials={() => { setCredentialsOpen(true); setPaletteOpen(false); }} onOpenSnippets={() => { setSnippetsOpen(true); setPaletteOpen(false); }} onOpenMacros={() => { setMacrosOpen(true); setPaletteOpen(false); }} onOpenAudit={() => { setActiveView("audit"); setPaletteOpen(false); }} onToggleSidebar={() => { setSidebarOpen((open) => !open); setPaletteOpen(false); }} onFocusPane={focusPane} onSaveTerminalOutput={() => void saveTerminalOutput()} />}
       {helpOpen && <HelpModal keyboard={settings.keyboard} onClose={() => setHelpOpen(false)} />}
+      {dragSession && <div className="drag-ghost" role="presentation" style={{ left: dragSession.x + 14, top: dragSession.y + 10 }}>{dragSession.name}</div>}
       {quickConnectOpen && <QuickConnectDialog error={connectionError} onServiceIconChange={(icon) => { pendingServiceIcon.current = icon; }} onClose={() => { setQuickConnectOpen(false); setConnectionError(null); }} onConnectSsh={connectNewSsh} onConnectTelnet={connectTelnet} onConnectSerial={connectSerial} onConnectRemoteDesktop={connectRemoteDesktop} />}
       {tunnelDraft && <TunnelDialog kind={tunnelDraft.kind} onClose={() => setTunnelDraft(null)} onStart={startTunnel} />}
       {wslTerminalOpen && <WslTerminalDialog onClose={() => setWslTerminalOpen(false)} onSelect={startWslTerminal} />}
@@ -5285,9 +5415,9 @@ function SessionBatchEditor({ sessions, onClose, onSave }: {
   </Modal>;
 }
 
-function SessionRow({ name, detail, type, icon, active, favorite, accent = "default", onSelect, onEdit, onDelete, onToggleFavorite }: SessionListItem & { accent?: SessionAccent; onSelect: () => void; onEdit?: () => void; onDelete?: () => void; onToggleFavorite: () => void }) {
+function SessionRow({ name, detail, type, icon, active, favorite, accent = "default", onSelect, onDragStart, onEdit, onDelete, onToggleFavorite }: SessionListItem & { accent?: SessionAccent; onSelect: () => void; onDragStart?: (event: ReactPointerEvent<HTMLButtonElement>) => void; onEdit?: () => void; onDelete?: () => void; onToggleFavorite: () => void }) {
   const { hue, label } = sessionAccentOptions[accent];
-  return <div className={`session-row ${active ? "active" : ""}`} style={hue ? { "--session-accent": hue } as CSSProperties : undefined} title={hue ? `${name} · ${detail} · ${label}` : `${name} · ${detail}`}><button className="session-row-main" onClick={onSelect}><span className={`session-icon ${type === "LOCAL" ? "local" : "remote"}`}><ServiceIcon id={icon} protocol={type} size={18} fallback={type === "LOCAL" ? <TerminalIcon size={14} /> : <Server size={14} />} /></span><span className="session-copy"><strong>{name}</strong><small>{detail}</small></span>{type !== "SSH" && type !== "LOCAL" && <span className="session-type">{type}</span>}</button><div className="session-row-actions">{onEdit && <button className="session-action" onClick={onEdit} aria-label={`Edit ${name}`} title="Edit session"><Pencil size={12} /></button>}{onDelete && <button className="session-action danger" onClick={onDelete} aria-label={`Delete ${name}`} title="Delete session"><Trash2 size={12} /></button>}<button className={`session-favorite ${favorite ? "selected" : ""}`} onClick={onToggleFavorite} aria-label={`${favorite ? "Remove" : "Add"} ${name} ${favorite ? "from" : "to"} favorites`} title={favorite ? "Remove from favorites" : "Add to favorites"}><Star size={13} fill={favorite ? "currentColor" : "none"} /></button></div></div>;
+  return <div className={`session-row ${active ? "active" : ""}`} style={hue ? { "--session-accent": hue } as CSSProperties : undefined} title={hue ? `${name} · ${detail} · ${label}` : `${name} · ${detail}`}><button className="session-row-main" onClick={onSelect} onPointerDown={onDragStart}><span className={`session-icon ${type === "LOCAL" ? "local" : "remote"}`}><ServiceIcon id={icon} protocol={type} size={18} fallback={type === "LOCAL" ? <TerminalIcon size={14} /> : <Server size={14} />} /></span><span className="session-copy"><strong>{name}</strong><small>{detail}</small></span>{type !== "SSH" && type !== "LOCAL" && <span className="session-type">{type}</span>}</button><div className="session-row-actions">{onEdit && <button className="session-action" onClick={onEdit} aria-label={`Edit ${name}`} title="Edit session"><Pencil size={12} /></button>}{onDelete && <button className="session-action danger" onClick={onDelete} aria-label={`Delete ${name}`} title="Delete session"><Trash2 size={12} /></button>}<button className={`session-favorite ${favorite ? "selected" : ""}`} onClick={onToggleFavorite} aria-label={`${favorite ? "Remove" : "Add"} ${name} ${favorite ? "from" : "to"} favorites`} title={favorite ? "Remove from favorites" : "Add to favorites"}><Star size={13} fill={favorite ? "currentColor" : "none"} /></button></div></div>;
 }
 
 function SftpDock({ panelRef, children }: { panelRef: RefObject<HTMLDivElement | null>; children: ReactNode }) {

@@ -239,6 +239,13 @@ struct VaultImportKeyRequest {
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct RenameFolderRequest {
+    from: String,
+    to: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct VaultPresenceRequest {
     credential_ids: Vec<String>,
 }
@@ -619,6 +626,18 @@ fn session_edit_many(
 ) -> Result<usize, String> {
     let mut store = store.lock().map_err(|_| "session store lock poisoned")?;
     edit_saved_sessions(&mut store, edit)
+}
+
+/// Renames a section (session folder) and its sub-sections atomically; an empty `to` unfiles.
+#[tauri::command]
+fn session_rename_folder(
+    store: State<'_, Mutex<SessionStore>>,
+    payload: RenameFolderRequest,
+) -> Result<usize, String> {
+    let mut store = store.lock().map_err(|_| "session store lock poisoned")?;
+    store
+        .rename_folder(&payload.from, &payload.to)
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -2768,6 +2787,7 @@ fn main() {
             diagnostic_export,
             session_list,
             session_edit_many,
+            session_rename_folder,
             session_save,
             session_pin_host_key,
             session_import_openssh,

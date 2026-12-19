@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import console from "node:console";
 import { setTimeout } from "node:timers";
 import { terminalAppearanceFromPrefs } from "../src/theme.ts";
-import { broadcastTargetLabels, clampSidebarWidth, clampSftpDockWidth, folderTree, inFolder, normalizeFolder, parseSessionAccents, pushClosed, resolveGroupName, runBounded, sshSessionIdsByFolder, groupHue, parsePinnedGroups, parseRestoredTabs } from "../src/workspace-layout.ts";
+import { broadcastTargetLabels, clampSidebarWidth, clampSftpDockWidth, folderTree, inFolder, normalizeFolder, parseSessionAccents, pushClosed, resolveGroupName, runBounded, sshSessionIdsByFolder, groupHue, parsePinnedGroups, parseRestoredTabs, isValidSectionPath, parentSection, addSection, renameSectionPaths } from "../src/workspace-layout.ts";
 
 assert.equal(clampSidebarWidth(50), 200);
 assert.equal(clampSidebarWidth(9999), 480);
@@ -103,3 +103,18 @@ assert.equal(started.length + skipped.length, 14);
 assert.ok(started.length <= 4);
 
 console.log("workspace layout: prefs, closed tabs, folder tree, group resolution and bounded opening passed");
+
+// Sections: declared (possibly empty) folders, renaming and deletion of a level.
+assert.deepEqual(folderTree(["Lab"], ["Empty", "Lab/New/Deep"]).map((node) => [node.path, node.total]),
+  [["Empty", 0], ["Lab", 1], ["Lab/New", 0], ["Lab/New/Deep", 0]]);
+assert.deepEqual(folderTree(["Lab"]).map((node) => node.path), ["Lab"], "no declared section: unchanged behaviour");
+assert.equal(isValidSectionPath("Production/Web"), true);
+for (const bad of ["", "/", "A//B", " A", "A /B", "A/B/", "a\nb", "x".repeat(65), "1/2/3/4/5/6/7/8/9"]) assert.equal(isValidSectionPath(bad), false, JSON.stringify(bad));
+assert.equal(parentSection("A/B/C"), "A/B");
+assert.equal(parentSection("A"), "");
+assert.deepEqual(addSection(["A"], "B"), ["A", "B"]);
+assert.deepEqual(addSection(["A"], "A"), ["A"]);
+assert.deepEqual(renameSectionPaths(["A", "A/B", "AB", "C"], "A", "X"), ["X", "X/B", "AB", "C"], "whole segments only");
+assert.deepEqual(renameSectionPaths(["A", "A/B"], "A", ""), ["B"], "deleting a top level promotes its children");
+assert.deepEqual(renameSectionPaths(["A/B", "A/B/C"], "A/B", "A"), ["A", "A/C"], "deleting a level moves it up to its parent");
+console.log("Section helper checks passed");

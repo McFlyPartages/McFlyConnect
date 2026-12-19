@@ -72,13 +72,21 @@ export function pushClosed<T>(stack: T[], item: T): T[] {
 export type FolderNode = { path: string; name: string; depth: number; total: number };
 
 /** Every folder path (including ancestors of "A/B/C") with its subtree size. */
-export function folderTree(folders: string[]): FolderNode[] {
+export function folderTree(folders: string[], declared: string[] = []): FolderNode[] {
   const totals = new Map<string, number>();
   for (const folder of folders) {
     const parts = folder.split("/").map((part) => part.trim()).filter(Boolean);
     for (let index = 1; index <= parts.length; index += 1) {
       const path = parts.slice(0, index).join("/");
       totals.set(path, (totals.get(path) ?? 0) + 1);
+    }
+  }
+  // Sections declared by the user exist even when they hold no session (total 0).
+  for (const section of declared) {
+    const parts = section.split("/").map((part) => part.trim()).filter(Boolean);
+    for (let index = 1; index <= parts.length; index += 1) {
+      const path = parts.slice(0, index).join("/");
+      if (!totals.has(path)) totals.set(path, 0);
     }
   }
   return [...totals.entries()]
@@ -251,4 +259,41 @@ export function migrateLegacyStorage(storage: Pick<Storage, "length" | "key" | "
     }
   }
   return copied;
+}
+
+// ---- Sections (session folders declared by the user) ----
+
+export const MAX_SECTIONS = 200;
+
+/** Same rule as `is_valid_section_path` in the Rust settings: 1 to 8 clean segments of at most 64 characters. */
+export function isValidSectionPath(value: string): boolean {
+  const segments = value.split("/");
+  return segments.length >= 1 && segments.length <= 8 && segments.every((segment) =>
+    segment.length > 0 && [...segment].length <= 64 && segment === segment.trim() && ![...segment].some((character) => {
+      const code = character.codePointAt(0) ?? 0;
+      return code < 32 || (code >= 127 && code <= 159);
+    }));
+}
+
+/** "A/B/C" -> "A/B"; a top-level section has no parent ("" = unfiled). */
+export function parentSection(path: string): string {
+  const index = path.lastIndexOf("/");
+  return index < 0 ? "" : path.slice(0, index);
+}
+
+export function addSection(sections: string[], path: string): string[] {
+  return sections.includes(path) ? sections : [...sections, path];
+}
+
+/** Maps declared sections after renaming `from` to `to` (an empty `to` removes that level and promotes its children). */
+export function renameSectionPaths(sections: string[], from: string, to: string): string[] {
+  const mapped: string[] = [];
+  for (const section of sections) {
+    let next: string;
+    if (section === from) next = to;
+    else if (section.startsWith(`${from}/`)) next = to ? `${to}/${section.slice(from.length + 1)}` : section.slice(from.length + 1);
+    else next = section;
+    if (next && !mapped.includes(next)) mapped.push(next);
+  }
+  return mapped;
 }
