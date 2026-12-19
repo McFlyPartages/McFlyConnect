@@ -1,5 +1,52 @@
 # Dependency audit record
 
+## Security hardening audit -- 2026-12-19
+
+An external read-only review of the code base led to a hardening batch
+(branch `feat/securite-durcissement`). Summary of the dependency findings and
+of what changed:
+
+| Lockfile | Before | After this batch |
+|---|---|---|
+| `Cargo.lock` (shipping workspace) | 0 vulnerabilities, 4 *unmaintained* warnings (`chrono`, `zbus_names`, `zvariant`, `zvariant_derive`) | unchanged |
+| `tools/vnc-helper/Cargo.lock` | clean | unchanged |
+| `fuzz/Cargo.lock` | 3 `serde_json` advisories (`RUSTSEC-2026-0649/0650/0659`) and a `tokio` one (`RUSTSEC-2026-0386`) | `serde_json` 1.0.157, `tokio` 1.54.2: no vulnerability (only *yanked* notices remain) |
+| `tools/rdp-helper/Cargo.lock` | `RUSTSEC-2023-0071` (`rsa 0.10.0-rc.18`), `RUSTSEC-2026-0620` (`curve25519-dalek 5.0.0-rc.1`) + unmaintained/unsound notices (`heapless`, `atomic-polyfill`, `pin-utils`, `rustls-pemfile`) | **still present** here; ignored explicitly and temporarily in `tools/rdp-helper/.cargo/audit.toml` until the IronRDP upgrade (branch `fix/rdp-helper-ironrdp`) is merged -- then delete that file's ignore list |
+| `apps/desktop/pnpm-lock.yaml` | `pnpm audit`: 20 findings, all in development tooling (vite, eslint chain: `cross-spawn`, `brace-expansion`, `semver`, `minimatch`, `source-map-js`); `pnpm audit --prod`: none | vite 7.3.8, eslint 9.39, typescript-eslint 8.76, plus `pnpm.overrides` for `cross-spawn`, `brace-expansion@1`, `semver@6`: `pnpm audit` clean, `--prod` clean |
+
+Other changes of the batch that bear on the audit:
+
+* `.github/workflows/security.yml` runs `cargo audit` on the four lockfiles,
+  `cargo deny check licenses sources bans` (`deny.toml`) and `pnpm audit --prod`
+  on every push, pull request, weekly and on demand. `release.yml` now has an
+  `audit` job that blocks a release on known vulnerabilities in what is shipped
+  (not on *unmaintained* notices).
+* All workflow actions are pinned to commit SHAs (tag in a comment).
+* The release CSP no longer allows `connect-src http://localhost:1420` (dev
+  server only). `style-src 'unsafe-inline'` is kept on purpose: `@xterm/xterm`
+  creates `<style>` elements at run time and the interface uses React `style`
+  attributes; `script-src` stays `'self'` without `unsafe-inline`/`unsafe-eval`.
+* Export package and new portable-vault passwords: 12 characters minimum,
+  enforced in Rust; Argon2 memory lower bound (19 MiB) when reading a package.
+
+### Blind spot: vendored SSH crates
+
+`vendor/russh`, `vendor/russh-sftp` and `vendor/ssh-key` are local forks used
+through path dependencies and excluded from the Cargo workspace. They have no
+registry source in `Cargo.lock`, so `cargo audit` cannot match them against
+RustSec advisories, and their own transitive dependencies are only audited
+through the versions the main `Cargo.lock` resolves. This is a gap in the
+automated checks, closed **by hand**:
+
+* Track upstream releases and advisories for the vendored versions:
+  **russh 0.63.3** (see `vendor/russh/MCFLYCONNECT_PATCH.md`),
+  **russh-sftp 2.4.0** and **ssh-key 0.7.0-rc.11** (a release candidate: watch
+  for the stable release).
+* On each release preparation, compare the vendored versions with upstream,
+  read the upstream changelogs/advisories, and record the result in this file.
+* When a fix is released upstream, rebase the McFlyConnect patch on it rather
+  than patching around it.
+
 ## v0.1.30 release preparation audit — 2026-10-03
 
 The refreshed RustSec database remains at
