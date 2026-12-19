@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import console from "node:console";
+import {
+  MIN_PACKAGE_PASSWORD_LENGTH, buildResolutions, conflictGroups, errorText, exportResultMessage, importResultMessage,
+  uniformChoices, validateExportPassword, vaultFollowUp,
+} from "../src/package-flow.ts";
+
+// Export password: long enough and confirmed.
+assert.equal(validateExportPassword("longenough", "longenough"), null);
+assert.match(validateExportPassword("short", "short"), new RegExp(`at least ${MIN_PACKAGE_PASSWORD_LENGTH}`));
+assert.match(validateExportPassword("longenough", "different1"), /do not match/);
+assert.match(validateExportPassword("", ""), /at least/);
+
+const conflicts = [
+  { key: "session:1", kind: "session", label: "Lab/web", detail: "same id" },
+  { key: "settings", kind: "settings", label: "Application settings", detail: "differ" },
+  { key: "credential:portable:k", kind: "credential", label: "k", detail: "vault" },
+  { key: "session:2", kind: "session", label: "db", detail: "same name" },
+];
+
+// Resolutions never overwrite unless the user said so.
+assert.deepEqual(buildResolutions(conflicts, {}), { default: "keep", overrides: {} });
+assert.deepEqual(buildResolutions(conflicts, { "session:1": "replace", settings: "keep" }), { default: "keep", overrides: { "session:1": "replace" } });
+assert.deepEqual(buildResolutions(conflicts, uniformChoices(conflicts, "replace")).overrides, uniformChoices(conflicts, "replace"));
+assert.deepEqual(buildResolutions([], { ghost: "replace" }), { default: "keep", overrides: {} });
+
+// Grouping keeps a stable order and drops empty groups.
+assert.deepEqual(conflictGroups(conflicts).map((group) => [group.title, group.items.length]), [["Sessions", 2], ["Settings", 1], ["Secrets", 1]]);
+assert.deepEqual(conflictGroups([conflicts[2]]).map((group) => group.kind), ["credential"]);
+
+// Messages.
+assert.match(exportResultMessage({ saved: true, sessions: 1, credentials: 2 }), /1 session and 2 secrets/);
+const none = { sessionsAdded: 0, sessionsReplaced: 0, sessionsKept: 0, sectionsAdded: 0, settingsReplaced: false, credentialsWritten: 0, credentialsKept: 0 };
+assert.equal(importResultMessage(none), "Package imported: nothing needed to change.");
+assert.equal(importResultMessage({ ...none, sessionsAdded: 2, sectionsAdded: 1, credentialsWritten: 1, settingsReplaced: true }),
+  "Package imported: 2 sessions added, 1 section added, settings replaced, 1 secret stored.");
+
+// The native side signals vault follow-ups with fixed codes.
+assert.equal(vaultFollowUp("VAULT_LOCKED"), "locked");
+assert.equal(vaultFollowUp(new Error("VAULT_MISSING")), "missing");
+assert.equal(vaultFollowUp("Wrong password"), null);
+assert.equal(errorText(new Error("boom")), "boom");
+
+console.log("package-flow tests passed");

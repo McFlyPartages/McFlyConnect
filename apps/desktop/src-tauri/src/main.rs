@@ -4,6 +4,7 @@ mod logging;
 #[cfg(target_os = "macos")]
 mod macos_quit;
 mod network;
+mod package_io;
 mod remote_desktop;
 mod serial;
 mod ssh;
@@ -2745,6 +2746,7 @@ fn main() {
             let platform_vault = PlatformVault::default();
             let portable_vault = Arc::new(Mutex::new(None));
             app.manage(platform_vault.clone());
+            app.manage(package_io::PackageImportState::default());
             app.manage(CredentialResolver {
                 platform: platform_vault,
                 portable: Arc::clone(&portable_vault),
@@ -2818,6 +2820,13 @@ fn main() {
             portable_vault_list,
             portable_vault_put,
             portable_vault_delete,
+            package_io::package_export,
+            package_io::package_import_pick,
+            package_io::package_import_open,
+            package_io::package_import_preview,
+            package_io::package_import_apply,
+            package_io::package_import_cancel,
+            package_io::package_vault_state,
             snippet_list,
             snippet_save,
             snippet_delete,

@@ -822,3 +822,17 @@ body.dragging-session, body.dragging-session * { cursor: grabbing !important; us
 .nested-folder .folder-manage svg { color: var(--muted); }
 .nested-folder .folder-manage:hover svg, .nested-folder .folder-manage:focus-visible svg { color: var(--accent-strong); }
 
+
+/* Export / import package dialog */
+.package-dialog { display: grid; gap: 12px; max-height: calc(100vh - 60px); overflow: auto; }
+.package-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.package-warning { color: var(--warn); }
+.package-fields { display: grid; gap: 10px; }
+.package-field { display: grid; gap: 6px; color: var(--muted); font-size: 11px; }
+.package-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+.package-conflicts { display: grid; gap: 10px; max-height: 320px; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); }
+.package-conflicts h3 { margin: 4px 0 6px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.package-conflict { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.package-conflict-copy { display: grid; min-width: 0; gap: 2px; }
+.package-conflict-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.package-conflict-copy small { color: var(--muted); font-size: 10px; }

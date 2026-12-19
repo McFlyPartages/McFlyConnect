@@ -1,0 +1,881 @@
+//! Export and import of a whole McFlyConnect setup as one encrypted file.
+//!
+//! The file format lives in `mcflyconnect_vault::sealed`; the content model and
+//! merge rules in `mcflyconnect_store`. This module wires them to the live
+//! stores and to the credential backends, and guarantees that an import is
+//! all-or-nothing. Nothing here logs a password or a secret, and secrets never
+//! reach the interface: it only sees names and counts.
+
+use std::sync::Mutex;
+
+use mcflyconnect_core::{AuthMethod, SessionRecord};
+use mcflyconnect_store::{
+    CredentialStoreKind, ImportConflict, ImportSummary, PackageContents, PackageCredential,
+    Resolutions, SessionStore, SettingsStore, merge_package,
+};
+use mcflyconnect_vault::sealed::{open_package, seal_package, PACKAGE_MAX_BYTES};
+use mcflyconnect_vault::{
+    CredentialId, PlatformVault, PortableVault, SecretMaterial, VaultError,
+};
+use serde::Serialize;
+use tauri::{Manager, State};
+use zeroize::Zeroizing;
+
+use crate::PortableVaultState;
+
+/// Error strings the interface recognises to start a follow-up action.
+pub const VAULT_LOCKED: &str = "VAULT_LOCKED";
+pub const VAULT_MISSING: &str = "VAULT_MISSING";
+const NO_PENDING: &str = "No package is open. Choose a package file first.";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum VaultState {
+    Unlocked,
+    Locked,
+    Missing,
+}
+
+/// Where credentials live, abstracted so the logic can be tested without a keyring.
+pub trait CredentialBackend {
+    fn get(&self, kind: CredentialStoreKind, id: &str) -> Option<Zeroizing<String>>;
+    fn put(&mut self, kind: CredentialStoreKind, id: &str, secret: &str) -> Result<(), String>;
+    fn remove(&mut self, kind: CredentialStoreKind, id: &str) -> Result<(), String>;
+    fn portable_ids(&self) -> Vec<String>;
+    fn vault_state(&self) -> VaultState;
+}
+
+fn push_auth_refs(auth: &AuthMethod, refs: &mut Vec<String>) {
+    match auth {
+        AuthMethod::Password { credential_ref }
+        | AuthMethod::KeyboardInteractive { credential_ref } => refs.push(credential_ref.clone()),
+        AuthMethod::PrivateKey {
+            key_ref,
+            credential_ref,
+        } => {
+            if let Some(reference) = key_ref.trim().strip_prefix("vault:") {
+                refs.push(reference.to_owned());
+            }
+            if let Some(reference) = credential_ref {
+                refs.push(reference.clone());
+            }
+        }
+        AuthMethod::None | AuthMethod::Agent | AuthMethod::KeyboardInteractivePrompt => {}
+    }
+}
+
+fn referenced_credentials(sessions: &[SessionRecord]) -> Vec<String> {
+    let mut refs = Vec::new();
+    for session in sessions {
+        push_auth_refs(&session.auth, &mut refs);
+        for jump in &session.jump_host_profiles {
+            push_auth_refs(&jump.auth, &mut refs);
+        }
+        if let Some(gateway) = session
+            .remote_desktop_profile
+            .as_ref()
+            .and_then(|profile| profile.gateway.as_ref())
+        {
+            refs.push(gateway.credential_ref.clone());
+        }
+    }
+    refs
+}
+
+/// Gathers sessions, settings and the secrets they need: every entry of the
+/// encrypted vault, plus the keyring entries that sessions refer to.
+pub fn build_package(
+    sessions: &SessionStore,
+    settings: &SettingsStore,
+    credentials: &dyn CredentialBackend,
+) -> Result<PackageContents, String> {
+    if credentials.vault_state() == VaultState::Locked {
+        return Err(VAULT_LOCKED.into());
+    }
+    let mut entries: Vec<PackageCredential> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for id in credentials.portable_ids() {
+        if let Some(secret) = credentials.get(CredentialStoreKind::Portable, &id)
+            && seen.insert((CredentialStoreKind::Portable, id.clone()))
+        {
+            entries.push(PackageCredential {
+                store: CredentialStoreKind::Portable,
+                id,
+                secret,
+            });
+        }
+    }
+    for id in referenced_credentials(sessions.list()) {
+        if seen.contains(&(CredentialStoreKind::Portable, id.clone())) {
+            continue;
+        }
+        if let Some(secret) = credentials.get(CredentialStoreKind::Platform, &id)
+            && seen.insert((CredentialStoreKind::Platform, id.clone()))
+        {
+            entries.push(PackageCredential {
+                store: CredentialStoreKind::Platform,
+                id,
+                secret,
+            });
+        }
+    }
+    Ok(PackageContents::new(
+        sessions.list().to_vec(),
+        settings.get().clone(),
+        entries,
+    ))
+}
+
+/// What the interface shows before the user settles conflicts. No secrets.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportPreview {
+    pub conflicts: Vec<ImportConflict>,
+    pub summary: ImportSummary,
+    pub vault: VaultState,
+    pub needs_vault: bool,
+}
+
+fn needs_portable(contents: &PackageContents) -> bool {
+    contents
+        .credentials
+        .iter()
+        .any(|credential| credential.store == CredentialStoreKind::Portable)
+}
+
+pub fn preview_import(
+    contents: &PackageContents,
+    sessions: &SessionStore,
+    settings: &SettingsStore,
+    credentials: &dyn CredentialBackend,
+) -> Result<ImportPreview, String> {
+    let lookup = |kind, id: &str| credentials.get(kind, id);
+    let outcome = merge_package(contents, sessions.list(), settings.get(), &lookup, None)
+        .map_err(|error| error.to_string())?;
+    let vault = credentials.vault_state();
+    Ok(ImportPreview {
+        conflicts: outcome.conflicts,
+        summary: outcome.summary,
+        vault,
+        needs_vault: needs_portable(contents) && vault != VaultState::Unlocked,
+    })
+}
+
+/// Applies the merge all-or-nothing: everything is computed and validated
+/// first, then written, and any failure puts the previous state back.
+pub fn apply_import(
+    contents: &PackageContents,
+    resolutions: &Resolutions,
+    sessions: &mut SessionStore,
+    settings: &mut SettingsStore,
+    credentials: &mut dyn CredentialBackend,
+) -> Result<ImportSummary, String> {
+    if needs_portable(contents) {
+        match credentials.vault_state() {
+            VaultState::Unlocked => {}
+            VaultState::Locked => return Err(VAULT_LOCKED.into()),
+            VaultState::Missing => return Err(VAULT_MISSING.into()),
+        }
+    }
+    let outcome = {
+        let lookup = |kind, id: &str| credentials.get(kind, id);
+        merge_package(
+            contents,
+            sessions.list(),
+            settings.get(),
+            &lookup,
+            Some(resolutions),
+        )
+        .map_err(|error| error.to_string())?
+    };
+    for session in &outcome.sessions {
+        session.validate().map_err(|error| error.to_string())?;
+    }
+    outcome
+        .settings
+        .validate()
+        .map_err(|error| error.to_string())?;
+
+    let previous_sessions = sessions.list().to_vec();
+    let previous_settings = settings.get().clone();
+    let sessions_changed = outcome.sessions != previous_sessions;
+    let settings_changed = outcome.settings != previous_settings;
+
+    if sessions_changed {
+        sessions
+            .replace_all(outcome.sessions)
+            .map_err(|error| error.to_string())?;
+    }
+    if settings_changed && let Err(error) = settings.save(outcome.settings) {
+        if sessions_changed {
+            let _ = sessions.replace_all(previous_sessions);
+        }
+        return Err(error.to_string());
+    }
+
+    let mut written: Vec<(CredentialStoreKind, String, Option<Zeroizing<String>>)> = Vec::new();
+    for write in &outcome.credential_writes {
+        let before = credentials.get(write.store, &write.id);
+        if let Err(error) = credentials.put(write.store, &write.id, &write.secret) {
+            for (kind, id, before) in written.into_iter().rev() {
+                let _ = match before {
+                    Some(secret) => credentials.put(kind, &id, &secret),
+                    None => credentials.remove(kind, &id),
+                };
+            }
+            if settings_changed {
+                let _ = settings.save(previous_settings);
+            }
+            if sessions_changed {
+                let _ = sessions.replace_all(previous_sessions);
+            }
+            return Err(error);
+        }
+        written.push((write.store, write.id.clone(), before));
+    }
+    Ok(outcome.summary)
+}
+
+pub fn friendly_open_error(error: &VaultError) -> String {
+    match error {
+        VaultError::PortableAuthenticationFailed => {
+            "Wrong password, or the file was modified or is corrupted. Nothing was imported."
+                .into()
+        }
+        VaultError::PackageFormat(_) => {
+            "This file is not a valid McFlyConnect package. Nothing was imported.".into()
+        }
+        VaultError::PackageUnsupportedVersion(_) => {
+            "This package was created by a newer version of McFlyConnect. Update the application to import it."
+                .into()
+        }
+        VaultError::EmptyPassphrase => "Enter the package password.".into(),
+        VaultError::PortableFileTooLarge => "This file is too large to be a package.".into(),
+        _ => "The package could not be opened.".into(),
+    }
+}
+
+// ---- Live backend and Tauri commands -------------------------------------
+
+struct LiveCredentials<'a> {
+    platform: &'a PlatformVault,
+    portable: &'a mut Option<PortableVault>,
+    vault_file_exists: bool,
+}
+
+impl CredentialBackend for LiveCredentials<'_> {
+    fn get(&self, kind: CredentialStoreKind, id: &str) -> Option<Zeroizing<String>> {
+        let id = CredentialId::new(id).ok()?;
+        let secret = match kind {
+            CredentialStoreKind::Portable => self.portable.as_ref()?.get(&id).ok()?,
+            CredentialStoreKind::Platform => self.platform.get(&id).ok()?,
+        };
+        Some(Zeroizing::new(secret.as_str().to_owned()))
+    }
+
+    fn put(&mut self, kind: CredentialStoreKind, id: &str, secret: &str) -> Result<(), String> {
+        let id = CredentialId::new(id).map_err(|error| error.to_string())?;
+        let secret = SecretMaterial::new(secret);
+        match kind {
+            CredentialStoreKind::Portable => self
+                .portable
+                .as_mut()
+                .ok_or_else(|| VAULT_LOCKED.to_owned())?
+                .put(&id, secret)
+                .map_err(|error| error.to_string()),
+            CredentialStoreKind::Platform => self
+                .platform
+                .put(&id, &secret)
+                .map_err(|error| error.to_string()),
+        }
+    }
+
+    fn remove(&mut self, kind: CredentialStoreKind, id: &str) -> Result<(), String> {
+        let id = CredentialId::new(id).map_err(|error| error.to_string())?;
+        match kind {
+            CredentialStoreKind::Portable => self
+                .portable
+                .as_mut()
+                .ok_or_else(|| VAULT_LOCKED.to_owned())?
+                .delete(&id)
+                .map(|_| ())
+                .map_err(|error| error.to_string()),
+            CredentialStoreKind::Platform => self
+                .platform
+                .delete(&id)
+                .map_err(|error| error.to_string()),
+        }
+    }
+
+    fn portable_ids(&self) -> Vec<String> {
+        self.portable
+            .as_ref()
+            .map(PortableVault::list_ids)
+            .unwrap_or_default()
+    }
+
+    fn vault_state(&self) -> VaultState {
+        if self.portable.is_some() {
+            VaultState::Unlocked
+        } else if self.vault_file_exists {
+            VaultState::Locked
+        } else {
+            VaultState::Missing
+        }
+    }
+}
+
+/// A package waiting between the steps of an import. Secrets stay in native
+/// memory (zeroized on drop); the interface never receives them.
+enum Pending {
+    Sealed(Vec<u8>),
+    Opened(Box<PackageContents>),
+}
+
+#[derive(Default)]
+pub struct PackageImportState(Mutex<Option<Pending>>);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackageExportReport {
+    pub saved: bool,
+    pub sessions: usize,
+    pub credentials: usize,
+}
+
+/// Runs `action` with the session store, settings store and live credentials locked.
+fn with_live<T>(
+    app: &tauri::AppHandle,
+    action: impl FnOnce(
+        &mut SessionStore,
+        &mut SettingsStore,
+        &mut LiveCredentials<'_>,
+    ) -> Result<T, String>,
+) -> Result<T, String> {
+    let sessions_state = app.state::<Mutex<SessionStore>>();
+    let settings_state = app.state::<Mutex<SettingsStore>>();
+    let portable_state = app.state::<PortableVaultState>();
+    let platform = app.state::<PlatformVault>();
+    let mut sessions = sessions_state
+        .lock()
+        .map_err(|_| "session store lock poisoned".to_owned())?;
+    let mut settings = settings_state
+        .lock()
+        .map_err(|_| "settings store lock poisoned".to_owned())?;
+    let mut portable = portable_state
+        .vault
+        .lock()
+        .map_err(|_| "portable vault state lock poisoned".to_owned())?;
+    let mut live = LiveCredentials {
+        platform: platform.inner(),
+        portable: &mut *portable,
+        vault_file_exists: portable_state.path.is_file(),
+    };
+    action(&mut sessions, &mut settings, &mut live)
+}
+
+fn write_package_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let parent = path
+        .parent()
+        .ok_or("Choose a local destination folder.")?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(|_| {
+        "Could not create a file in that folder. Check its permissions and free space."
+    })?;
+    temporary
+        .write_all(bytes)
+        .and_then(|()| temporary.as_file().sync_all())
+        .map_err(|_| "Could not finish saving the package. Check available disk space.")?;
+    temporary
+        .persist(path)
+        .map_err(|_| "Could not save the package at that location.")?;
+    Ok(())
+}
+
+/// Exports the whole setup. The interface must have unlocked the vault first
+/// when one exists (`VAULT_LOCKED` otherwise).
+#[tauri::command]
+pub async fn package_export(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    password: Zeroizing<String>,
+) -> Result<PackageExportReport, String> {
+    if password.is_empty() {
+        return Err("Enter a password for the package.".into());
+    }
+    // Check the vault and collect the content before asking where to save.
+    let handle = app.clone();
+    let contents = tauri::async_runtime::spawn_blocking(move || {
+        with_live(&handle, |sessions, settings, credentials| {
+            build_package(sessions, settings, credentials)
+        })
+    })
+    .await
+    .map_err(|_| "The export could not finish.".to_owned())??;
+    let report_sessions = contents.sessions.len();
+    let report_credentials = contents.credentials.len();
+
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_parent(&window)
+        .set_title("Save the McFlyConnect package")
+        .set_file_name("mcflyconnect.mcfpkg")
+        .add_filter("McFlyConnect package", &["mcfpkg"])
+        .save_file()
+        .await
+    else {
+        return Ok(PackageExportReport {
+            saved: false,
+            sessions: 0,
+            credentials: 0,
+        });
+    };
+    let path = file.path().to_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        let plaintext = contents.to_json_bytes().map_err(|error| error.to_string())?;
+        let sealed = seal_package(&SecretMaterial::from_zeroizing(password), &plaintext)
+            .map_err(|error| friendly_open_error(&error))?;
+        write_package_file(&path, &sealed)
+    })
+    .await
+    .map_err(|_| "The export could not finish.".to_owned())??;
+    Ok(PackageExportReport {
+        saved: true,
+        sessions: report_sessions,
+        credentials: report_credentials,
+    })
+}
+
+/// Lets the user choose a package and holds its (still encrypted) bytes.
+/// Returns the file name, or `None` when the dialog was cancelled.
+#[tauri::command]
+pub async fn package_import_pick(
+    window: tauri::Window,
+    state: State<'_, PackageImportState>,
+) -> Result<Option<String>, String> {
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_parent(&window)
+        .set_title("Choose a McFlyConnect package")
+        .add_filter("McFlyConnect package", &["mcfpkg"])
+        .pick_file()
+        .await
+    else {
+        return Ok(None);
+    };
+    let path = file.path().to_owned();
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let bytes = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, String> {
+        use std::io::Read;
+        let reader = std::fs::File::open(&path)
+            .map_err(|_| "The package file could not be read.".to_owned())?;
+        let mut bytes = Vec::new();
+        reader
+            .take(PACKAGE_MAX_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| "The package file could not be read.".to_owned())?;
+        if bytes.len() > PACKAGE_MAX_BYTES {
+            return Err("This file is too large to be a package.".into());
+        }
+        Ok(bytes)
+    })
+    .await
+    .map_err(|_| "The package file could not be read.".to_owned())??;
+    *state
+        .0
+        .lock()
+        .map_err(|_| "package state lock poisoned".to_owned())? = Some(Pending::Sealed(bytes));
+    Ok(Some(name))
+}
+
+/// Decrypts the chosen package. A wrong password keeps the file selected so
+/// the user can retry; nothing is written.
+#[tauri::command]
+pub async fn package_import_open(
+    app: tauri::AppHandle,
+    password: Zeroizing<String>,
+) -> Result<ImportPreview, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<PackageImportState>();
+        let sealed = {
+            let pending = state
+                .0
+                .lock()
+                .map_err(|_| "package state lock poisoned".to_owned())?;
+            match pending.as_ref() {
+                Some(Pending::Sealed(bytes)) => bytes.clone(),
+                Some(Pending::Opened(_)) => {
+                    return Err("This package is already open.".to_owned());
+                }
+                None => return Err(NO_PENDING.to_owned()),
+            }
+        };
+        let plaintext = open_package(&SecretMaterial::from_zeroizing(password), &sealed)
+            .map_err(|error| friendly_open_error(&error))?;
+        let contents = PackageContents::from_json_bytes(&plaintext)
+            .map_err(|_| "The package content is not valid. Nothing was imported.".to_owned())?;
+        let preview = with_live(&app, |sessions, settings, credentials| {
+            preview_import(&contents, sessions, settings, credentials)
+        })?;
+        *state
+            .0
+            .lock()
+            .map_err(|_| "package state lock poisoned".to_owned())? =
+            Some(Pending::Opened(Box::new(contents)));
+        Ok(preview)
+    })
+    .await
+    .map_err(|_| "The package could not be opened.".to_owned())?
+}
+
+/// Recomputes the preview, for example after the vault was unlocked.
+#[tauri::command]
+pub async fn package_import_preview(app: tauri::AppHandle) -> Result<ImportPreview, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<PackageImportState>();
+        let pending = state
+            .0
+            .lock()
+            .map_err(|_| "package state lock poisoned".to_owned())?;
+        let Some(Pending::Opened(contents)) = pending.as_ref() else {
+            return Err(NO_PENDING.to_owned());
+        };
+        with_live(&app, |sessions, settings, credentials| {
+            preview_import(contents, sessions, settings, credentials)
+        })
+    })
+    .await
+    .map_err(|_| "The package could not be read.".to_owned())?
+}
+
+#[tauri::command]
+pub async fn package_import_apply(
+    app: tauri::AppHandle,
+    resolutions: Resolutions,
+) -> Result<ImportSummary, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<PackageImportState>();
+        let mut pending = state
+            .0
+            .lock()
+            .map_err(|_| "package state lock poisoned".to_owned())?;
+        let Some(Pending::Opened(contents)) = pending.as_ref() else {
+            return Err(NO_PENDING.to_owned());
+        };
+        let summary = with_live(&app, |sessions, settings, credentials| {
+            apply_import(contents, &resolutions, sessions, settings, credentials)
+        })?;
+        *pending = None;
+        Ok(summary)
+    })
+    .await
+    .map_err(|_| "The import could not finish.".to_owned())?
+}
+
+#[tauri::command]
+pub fn package_import_cancel(state: State<'_, PackageImportState>) -> Result<(), String> {
+    *state
+        .0
+        .lock()
+        .map_err(|_| "package state lock poisoned".to_owned())? = None;
+    Ok(())
+}
+
+/// Used by the export dialog to decide whether to ask for the vault first.
+#[tauri::command]
+pub fn package_vault_state(app: tauri::AppHandle) -> Result<VaultState, String> {
+    with_live(&app, |_, _, credentials| Ok(credentials.vault_state()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mcflyconnect_store::Resolution;
+    use std::collections::BTreeMap;
+
+    #[derive(Default)]
+    struct Fake {
+        portable: BTreeMap<String, String>,
+        platform: BTreeMap<String, String>,
+        state: Option<VaultState>,
+        fail_on: Option<String>,
+    }
+
+    impl CredentialBackend for Fake {
+        fn get(&self, kind: CredentialStoreKind, id: &str) -> Option<Zeroizing<String>> {
+            let map = match kind {
+                CredentialStoreKind::Portable => &self.portable,
+                CredentialStoreKind::Platform => &self.platform,
+            };
+            map.get(id).map(|value| Zeroizing::new(value.clone()))
+        }
+        fn put(&mut self, kind: CredentialStoreKind, id: &str, secret: &str) -> Result<(), String> {
+            if self.fail_on.as_deref() == Some(id) {
+                return Err("keyring unavailable".into());
+            }
+            let map = match kind {
+                CredentialStoreKind::Portable => &mut self.portable,
+                CredentialStoreKind::Platform => &mut self.platform,
+            };
+            map.insert(id.into(), secret.into());
+            Ok(())
+        }
+        fn remove(&mut self, kind: CredentialStoreKind, id: &str) -> Result<(), String> {
+            let map = match kind {
+                CredentialStoreKind::Portable => &mut self.portable,
+                CredentialStoreKind::Platform => &mut self.platform,
+            };
+            map.remove(id);
+            Ok(())
+        }
+        fn portable_ids(&self) -> Vec<String> {
+            self.portable.keys().cloned().collect()
+        }
+        fn vault_state(&self) -> VaultState {
+            self.state.unwrap_or(VaultState::Unlocked)
+        }
+    }
+
+    fn stores(dir: &std::path::Path) -> (SessionStore, SettingsStore) {
+        (
+            SessionStore::open(dir.join("sessions.json")).unwrap(),
+            SettingsStore::open(dir.join("settings.json")).unwrap(),
+        )
+    }
+
+    fn password_session(name: &str, reference: &str) -> SessionRecord {
+        let mut session = SessionRecord::local_terminal(name);
+        session.auth = AuthMethod::Password {
+            credential_ref: reference.into(),
+        };
+        session
+    }
+
+    /// Exports `source` and returns the sealed package as the file would hold it.
+    fn export_bytes(
+        sessions: &SessionStore,
+        settings: &SettingsStore,
+        credentials: &Fake,
+        password: &str,
+    ) -> Vec<u8> {
+        let contents = build_package(sessions, settings, credentials).unwrap();
+        seal_package(
+            &SecretMaterial::new(password),
+            &contents.to_json_bytes().unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn open_bytes(bytes: &[u8], password: &str) -> Result<PackageContents, String> {
+        let plaintext = open_package(&SecretMaterial::new(password), bytes)
+            .map_err(|error| friendly_open_error(&error))?;
+        PackageContents::from_json_bytes(&plaintext).map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn export_then_import_round_trips_sessions_settings_and_secrets() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings) = stores(source_dir.path());
+        sessions.save(password_session("web", "web-pw")).unwrap();
+        let mut key_session = SessionRecord::local_terminal("db");
+        key_session.auth = AuthMethod::PrivateKey {
+            key_ref: "vault:db-key".into(),
+            credential_ref: None,
+        };
+        sessions.save(key_session).unwrap();
+        let mut changed = settings.get().clone();
+        changed.general.sections = vec!["Lab".into(), "Lab/VMs".into()];
+        changed.general.confirm_multiline_paste = false;
+        settings.save(changed).unwrap();
+        let mut credentials = Fake::default();
+        credentials.platform.insert("web-pw".into(), "pw-secret".into());
+        credentials.portable.insert("db-key".into(), "PRIVATE-KEY-TEXT".into());
+        credentials.platform.insert("unrelated".into(), "not exported".into());
+
+        let file = export_bytes(&sessions, &settings, &credentials, "export-password");
+        assert!(!file.windows(9).any(|w| w == b"pw-secret"));
+        assert!(!file.windows(7).any(|w| w == b"web-pw"), "references are encrypted too");
+
+        let target_dir = tempfile::tempdir().unwrap();
+        let (mut sessions2, mut settings2) = stores(target_dir.path());
+        let mut credentials2 = Fake::default();
+        let contents = open_bytes(&file, "export-password").unwrap();
+        let summary = apply_import(
+            &contents,
+            &Resolutions::all(Resolution::Replace),
+            &mut sessions2,
+            &mut settings2,
+            &mut credentials2,
+        )
+        .unwrap();
+        assert_eq!(summary.sessions_added, 2);
+        assert_eq!(sessions2.list(), sessions.list());
+        assert_eq!(settings2.get(), settings.get());
+        assert_eq!(credentials2.platform.get("web-pw").map(String::as_str), Some("pw-secret"));
+        assert_eq!(credentials2.portable.get("db-key").map(String::as_str), Some("PRIVATE-KEY-TEXT"));
+        assert!(!credentials2.platform.contains_key("unrelated"));
+
+        // The result is on disk, not only in memory.
+        let (reopened, reopened_settings) = stores(target_dir.path());
+        assert_eq!(reopened.list(), sessions.list());
+        assert_eq!(reopened_settings.get(), settings.get());
+    }
+
+    #[test]
+    fn wrong_password_and_altered_file_import_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, settings) = stores(dir.path());
+        sessions.save(password_session("web", "web-pw")).unwrap();
+        let mut credentials = Fake::default();
+        credentials.platform.insert("web-pw".into(), "pw-secret".into());
+        let file = export_bytes(&sessions, &settings, &credentials, "right");
+
+        let wrong = open_bytes(&file, "wrong").unwrap_err();
+        assert!(wrong.contains("Wrong password"), "{wrong}");
+        let mut altered = file.clone();
+        let last = altered.len() - 1;
+        altered[last] ^= 1;
+        let tampered = open_bytes(&altered, "right").unwrap_err();
+        assert!(tampered.contains("Wrong password, or the file was modified"), "{tampered}");
+        let foreign = open_bytes(b"just some text file, not a package at all", "right").unwrap_err();
+        assert!(foreign.contains("not a valid McFlyConnect package"), "{foreign}");
+    }
+
+    #[test]
+    fn a_newer_package_version_gets_a_clear_message() {
+        let dir = tempfile::tempdir().unwrap();
+        let (sessions, settings) = stores(dir.path());
+        let mut file = export_bytes(&sessions, &settings, &Fake::default(), "pw");
+        file[9] = 7;
+        let message = open_bytes(&file, "pw").unwrap_err();
+        assert!(message.contains("newer version"), "{message}");
+    }
+
+    #[test]
+    fn conflicts_follow_the_user_choice_and_merge_with_existing_data() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let (mut source, source_settings) = stores(source_dir.path());
+        let shared = password_session("shared", "shared-pw");
+        source.save(shared.clone()).unwrap();
+        source.save(password_session("only-imported", "imp-pw")).unwrap();
+        let mut source_credentials = Fake::default();
+        source_credentials.platform.insert("shared-pw".into(), "imported-secret".into());
+        source_credentials.platform.insert("imp-pw".into(), "imp-secret".into());
+        let file = export_bytes(&source, &source_settings, &source_credentials, "pw");
+
+        let make_target = |dir: &std::path::Path| {
+            let (mut sessions, settings) = stores(dir);
+            let mut local = shared.clone();
+            local.notes = Some("local version".into());
+            sessions.save(local).unwrap();
+            sessions.save(password_session("only-local", "loc-pw")).unwrap();
+            let mut credentials = Fake::default();
+            credentials.platform.insert("shared-pw".into(), "local-secret".into());
+            (sessions, settings, credentials)
+        };
+        let contents = open_bytes(&file, "pw").unwrap();
+
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings, mut credentials) = make_target(dir.path());
+        let preview = preview_import(&contents, &sessions, &settings, &credentials).unwrap();
+        assert_eq!(preview.conflicts.len(), 2, "the session and its vault entry");
+        apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions, &mut settings, &mut credentials).unwrap();
+        assert_eq!(sessions.list().len(), 3);
+        assert_eq!(
+            sessions.list().iter().find(|s| s.name == "shared").unwrap().notes.as_deref(),
+            Some("local version")
+        );
+        assert_eq!(credentials.platform["shared-pw"], "local-secret");
+        assert_eq!(credentials.platform["imp-pw"], "imp-secret");
+
+        let dir2 = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings, mut credentials) = make_target(dir2.path());
+        apply_import(&contents, &Resolutions::all(Resolution::Replace), &mut sessions, &mut settings, &mut credentials).unwrap();
+        assert_eq!(sessions.list().len(), 3);
+        assert_eq!(
+            sessions.list().iter().find(|s| s.name == "shared").unwrap().notes,
+            None
+        );
+        assert_eq!(credentials.platform["shared-pw"], "imported-secret");
+    }
+
+    #[test]
+    fn a_failing_secret_write_rolls_back_sessions_settings_and_earlier_secrets() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let (mut source, mut source_settings) = stores(source_dir.path());
+        source.save(password_session("new", "a-pw")).unwrap();
+        let mut changed = source_settings.get().clone();
+        changed.general.sections = vec!["Imported".into()];
+        source_settings.save(changed).unwrap();
+        let mut source_credentials = Fake::default();
+        source_credentials.platform.insert("a-pw".into(), "a".into());
+        source_credentials.platform.insert("z-pw".into(), "z".into());
+        let mut contents = open_bytes(
+            &export_bytes(&source, &source_settings, &source_credentials, "pw"),
+            "pw",
+        )
+        .unwrap();
+        contents.sessions[0] = password_session("new", "z-pw");
+        contents.credentials.push(PackageCredential {
+            store: CredentialStoreKind::Platform,
+            id: "z-pw".into(),
+            secret: Zeroizing::new("z".into()),
+        });
+
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings) = stores(dir.path());
+        sessions.save(password_session("existing", "e-pw")).unwrap();
+        let before_sessions = sessions.list().to_vec();
+        let before_settings = settings.get().clone();
+        let mut credentials = Fake {
+            fail_on: Some("z-pw".into()),
+            ..Fake::default()
+        };
+        let error = apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions, &mut settings, &mut credentials).unwrap_err();
+        assert!(error.contains("keyring unavailable"));
+        assert_eq!(sessions.list(), before_sessions);
+        assert_eq!(settings.get(), &before_settings);
+        assert!(credentials.platform.is_empty(), "the first secret was removed again");
+        let (reopened, reopened_settings) = stores(dir.path());
+        assert_eq!(reopened.list(), before_sessions);
+        assert_eq!(reopened_settings.get(), &before_settings);
+    }
+
+    #[test]
+    fn export_requires_an_unlocked_vault_and_import_asks_for_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (sessions, settings) = stores(dir.path());
+        let locked = Fake {
+            state: Some(VaultState::Locked),
+            ..Fake::default()
+        };
+        assert_eq!(build_package(&sessions, &settings, &locked).unwrap_err(), VAULT_LOCKED);
+
+        let mut unlocked = Fake::default();
+        unlocked.portable.insert("k".into(), "secret".into());
+        let contents = open_bytes(&export_bytes(&sessions, &settings, &unlocked, "pw"), "pw").unwrap();
+
+        let target = tempfile::tempdir().unwrap();
+        let (mut sessions2, mut settings2) = stores(target.path());
+        for (state, code) in [(VaultState::Locked, VAULT_LOCKED), (VaultState::Missing, VAULT_MISSING)] {
+            let mut backend = Fake { state: Some(state), ..Fake::default() };
+            let preview = preview_import(&contents, &sessions2, &settings2, &backend).unwrap();
+            assert!(preview.needs_vault);
+            let error = apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions2, &mut settings2, &mut backend).unwrap_err();
+            assert_eq!(error, code);
+            assert!(backend.portable.is_empty());
+        }
+    }
+
+    #[test]
+    fn referenced_credentials_cover_keys_jump_hosts_and_gateways() {
+        let mut session = SessionRecord::local_terminal("x");
+        session.auth = AuthMethod::PrivateKey {
+            key_ref: "vault:k1".into(),
+            credential_ref: Some("k1-pass".into()),
+        };
+        let refs = referenced_credentials(&[session]);
+        assert_eq!(refs, vec!["k1".to_owned(), "k1-pass".to_owned()]);
+    }
+}
