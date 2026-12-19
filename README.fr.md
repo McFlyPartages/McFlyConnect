@@ -18,7 +18,7 @@ McFlyConnect est un client de bureau pour l'accès à distance et l'administrati
 
 C'est un fork de [MobaRust](https://github.com/OthmaneBlial/MobaRust) d'Othmane Blial (voir [McFlyConnect et MobaRust](#mcflyconnect-et-mobarust)).
 
-<img src="docs/screenshots/main-window-dark.png" alt="Fenêtre principale de McFlyConnect en thème sombre : sections et sessions dans la barre latérale gauche, terminal SSH au centre et navigateur de fichiers distants sur le côté" width="100%" />
+\1Fenêtre principale de McFlyConnect en thème sombre : sections repliables (Homelab, Lab, Network, Production dépliées, Storage repliée) avec des sessions SSH, RDP et VNC et leurs icônes de service dans la barre latérale gauche, et un terminal local à droite" width="100%" />
 
 ## Fonctions
 
@@ -31,7 +31,7 @@ C'est un fork de [MobaRust](https://github.com/OthmaneBlial/MobaRust) d'Othmane 
 
 RDP est **expérimental**. Le helper RDP ne fait pas partie des paquets habituels : il n'est inclus que dans un paquet que vous construisez vous-même avec `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (voir [Installation](#installation)). VNC est lui aussi expérimental.
 
-<img src="docs/screenshots/vault-light.png" alt="McFlyConnect en thème clair avec le coffre d'identifiants ouvert, qui liste les références enregistrées sans jamais afficher leurs secrets" width="100%" />
+\1McFlyConnect en thème clair avec le dialogue « Coffre d\'identifiants » ouvert : référence d\'identifiant, secret masqué, coffre portable chiffré comme stockage, et import d\'une clé privée SSH" width="100%" />
 
 ## McFlyConnect et MobaRust
 
@@ -74,8 +74,8 @@ L'état à jour figure dans [SECURITY.md](SECURITY.md) et dans l'[audit des dép
 ## Utiliser le coffre
 
 1. **Créer le coffre.** Dans les réglages, ouvrez **Coffre portable chiffré**, choisissez une phrase secrète et cliquez sur **Créer le coffre chiffré**. Le coffre est un seul fichier protégé par cette phrase secrète ; copiez-le sur un autre ordinateur pour le déplacer (même phrase secrète). L'autre option est le trousseau du système (Trousseau macOS, Gestionnaire d'identifiants Windows ou Secret Service), qui n'a pas besoin de phrase secrète mais reste lié à votre compte sur cet ordinateur.
-2. **Ajouter un secret.** Ouvrez **Coffre d'identifiants** et enregistrez un mot de passe sous une référence de votre choix, par exemple `web-prod`. Pour une clé SSH, utilisez **Importer un fichier de clé dans le coffre** et donnez-lui une référence comme `deploy-key`.
-3. **L'utiliser dans une session.** Dans l'éditeur de session, saisissez la référence à la place du secret : `web-prod` comme référence du mot de passe, ou `vault:deploy-key` comme chemin de la clé privée.
+2. **Ajouter un secret.** Ouvrez **Coffre d'identifiants**. Saisissez une référence de votre choix (lettres, chiffres, points, tirets et tirets bas), par exemple `web-prod`, saisissez le secret, choisissez le **stockage des secrets** (**Coffre portable chiffré**) et cliquez sur **Enregistrer le secret**. Les secrets sont en écriture seule : les valeurs enregistrées ne sont jamais réaffichées, on peut seulement les remplacer ou utiliser **Supprimer la référence**. Pour une clé SSH, indiquez le chemin du fichier sous **Fichier de clé privée SSH** et cliquez sur **Importer un fichier de clé dans le coffre** ; elle est stockée sous la référence saisie plus haut.
+3. **L'utiliser dans une session.** Pour une clé, indiquez `vault:<référence>` comme chemin de la clé privée de la session, par exemple `vault:deploy-key`. Pour un mot de passe, saisissez la référence comme référence du mot de passe du coffre.
 4. **Verrouiller et déverrouiller.** **Verrouiller le coffre** retire la clé de la mémoire ; **Déverrouiller le coffre** redemande la phrase secrète. Verrouillez-le quand vous quittez l'ordinateur.
 5. **Sauvegarder.** Utilisez **Exporter un paquet…** (avec un mot de passe de paquet) pour enregistrer sessions et secrets dans un fichier `.mcfpkg`, et **Importer un paquet…** pour les restaurer. L'export demande un coffre déverrouillé.
 

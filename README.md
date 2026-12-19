@@ -18,7 +18,7 @@ McFlyConnect is a desktop client for remote access and system administration. It
 
 It is a fork of [MobaRust](https://github.com/OthmaneBlial/MobaRust) by Othmane Blial (see [McFlyConnect vs MobaRust](#mcflyconnect-vs-mobarust)).
 
-<img src="docs/screenshots/main-window-dark.png" alt="McFlyConnect main window in the dark theme: sections and sessions in the left sidebar, an SSH terminal in the centre and the remote file browser on the side" width="100%" />
+\1McFlyConnect main window in the dark theme: collapsible sections (Homelab, Lab, Network, Production open, Storage collapsed) with SSH, RDP and VNC sessions and service icons in the left sidebar, and a local terminal on the right" width="100%" />
 
 ## What it does
 
@@ -31,7 +31,7 @@ It is a fork of [MobaRust](https://github.com/OthmaneBlial/MobaRust) by Othmane 
 
 RDP is **experimental**. The RDP helper is not part of the normal packages: it is only included in a package you build yourself with `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (see [Install](#install)). VNC is experimental too.
 
-<img src="docs/screenshots/vault-light.png" alt="McFlyConnect in the light theme with the credential vault open, listing the stored references without ever showing their secrets" width="100%" />
+\1McFlyConnect in the light theme with the Credential vault dialog open: credential reference, masked secret, Encrypted portable vault as storage backend, and SSH private key import" width="100%" />
 
 ## McFlyConnect vs MobaRust
 
@@ -74,8 +74,8 @@ The up-to-date status is in [SECURITY.md](SECURITY.md) and in the [dependency au
 ## Using the vault
 
 1. **Create the vault.** In Settings, open **Portable encrypted vault**, choose a passphrase and click **Create encrypted vault**. The vault is a single file protected by that passphrase; copy it to another computer to move it (same passphrase). The other option is the system keyring (Keychain, Credential Manager or Secret Service), which needs no passphrase but is tied to your account on that computer.
-2. **Add a secret.** Open **Credential vault** and store a password under a reference of your choice, for example `web-prod`. For an SSH key, use **Import key file into vault** and give it a reference such as `deploy-key`.
-3. **Use it in a session.** In the session editor, put the reference where the secret would go: `web-prod` as the password reference, or `vault:deploy-key` as the private key path.
+2. **Add a secret.** Open **Credential vault**. Type a reference of your choice (letters, numbers, dots, dashes and underscores), for example `web-prod`, type the secret, pick the **Storage backend** (**Encrypted portable vault**) and click **Save secret**. Secrets are write-only: stored values are never shown again, you can only replace them or use **Delete reference**. For an SSH key, give the key file path under **SSH private key file** and click **Import key file into vault**; it is stored under the reference above.
+3. **Use it in a session.** For a key, set the session's private key path to `vault:<reference>`, for example `vault:deploy-key`. For a password, enter the reference as the vault password reference.
 4. **Lock and unlock.** **Lock vault** releases the key from memory; **Unlock vault** asks for the passphrase again. Lock it when you leave the computer.
 5. **Back up.** Use **Export package…** (with a package password) to save sessions and secrets in a `.mcfpkg` file, and **Import package…** to restore them. Exporting needs an unlocked vault.
 
