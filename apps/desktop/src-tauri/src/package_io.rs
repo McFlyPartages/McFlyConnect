@@ -10,12 +10,12 @@ use std::sync::Mutex;
 
 use mcflyconnect_core::{AuthMethod, SessionRecord};
 use mcflyconnect_store::{
-    CredentialStoreKind, ImportConflict, ImportSummary, PackageContents, PackageCredential,
+    CredentialStoreKind, CredentialWrite, ImportConflict, ImportSummary, PackageContents, PackageCredential,
     MacroStore, Resolutions, SessionStore, SettingsStore, SnippetStore, merge_library, merge_package,
 };
 use mcflyconnect_vault::sealed::{open_package, seal_package, PACKAGE_MAX_BYTES};
 use mcflyconnect_vault::{
-    CredentialId, PlatformVault, PortableVault, SecretMaterial, VaultError,
+    MIN_NEW_PASSPHRASE_CHARS, CredentialId, PlatformVault, PortableVault, SecretMaterial, VaultError,
 };
 use serde::Serialize;
 use tauri::{Manager, State};
@@ -26,6 +26,8 @@ use crate::PortableVaultState;
 /// Error strings the interface recognises to start a follow-up action.
 pub const VAULT_LOCKED: &str = "VAULT_LOCKED";
 pub const VAULT_MISSING: &str = "VAULT_MISSING";
+pub const PASSPHRASES_DIFFER: &str = "The two passphrases do not match.";
+pub const VAULT_EXISTS: &str = "A vault already exists on this computer: unlock it instead.";
 const NO_PENDING: &str = "No package is open. Choose a package file first.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -43,6 +45,12 @@ pub trait CredentialBackend {
     fn remove(&mut self, kind: CredentialStoreKind, id: &str) -> Result<(), String>;
     fn portable_ids(&self) -> Vec<String>;
     fn vault_state(&self) -> VaultState;
+    /// Creates and unlocks the portable vault (it must not exist yet), with the
+    /// existing creation rules of the vault itself.
+    fn create_vault(&mut self, passphrase: &str) -> Result<(), String>;
+    /// Locks and removes a vault that [`create_vault`](Self::create_vault) just
+    /// created, after a failed import. Only ever called on that new vault.
+    fn discard_created_vault(&mut self) -> Result<(), String>;
 }
 
 fn push_auth_refs(auth: &AuthMethod, refs: &mut Vec<String>) {
@@ -137,6 +145,18 @@ pub struct ImportPreview {
     pub summary: ImportSummary,
     pub vault: VaultState,
     pub needs_vault: bool,
+    /// How many secrets the package carries (a number only, never a value).
+    pub secret_count: usize,
+}
+
+/// What an import changed. The secrets that were deliberately not stored are
+/// listed by reference name only: a reference is not a secret.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportResult {
+    #[serde(flatten)]
+    pub summary: ImportSummary,
+    pub skipped_secrets: Vec<String>,
 }
 
 fn needs_portable(contents: &PackageContents) -> bool {
@@ -178,6 +198,7 @@ pub fn preview_import(
         summary: with_library_counts(outcome.summary, &library.summary),
         vault,
         needs_vault: needs_portable(contents) && vault != VaultState::Unlocked,
+        secret_count: contents.credentials.len(),
     })
 }
 
@@ -192,7 +213,26 @@ pub fn apply_import(
     macros: &mut MacroStore,
     credentials: &mut dyn CredentialBackend,
 ) -> Result<ImportSummary, String> {
-    if needs_portable(contents) {
+    apply_import_with(contents, resolutions, false, sessions, settings, snippets, macros, credentials)
+        .map(|result| result.summary)
+}
+
+/// Same as [`apply_import`], but with `skip_secrets` the user explicitly
+/// chooses to import everything except the package's secrets: the vault is not
+/// required, no secret is written, and the references that were left out are
+/// reported. Sessions keep their vault references untouched.
+#[allow(clippy::too_many_arguments)]
+pub fn apply_import_with(
+    contents: &PackageContents,
+    resolutions: &Resolutions,
+    skip_secrets: bool,
+    sessions: &mut SessionStore,
+    settings: &mut SettingsStore,
+    snippets: &mut SnippetStore,
+    macros: &mut MacroStore,
+    credentials: &mut dyn CredentialBackend,
+) -> Result<ImportResult, String> {
+    if needs_portable(contents) && !skip_secrets {
         match credentials.vault_state() {
             VaultState::Unlocked => {}
             VaultState::Locked => return Err(VAULT_LOCKED.into()),
@@ -211,6 +251,16 @@ pub fn apply_import(
         .map_err(|error| error.to_string())?
     };
     let library = merge_library(contents, snippets.list(), macros.list(), Some(resolutions));
+    // Reference names only; the secret values stay in `outcome` until dropped (zeroized).
+    let skipped_secrets: Vec<String> = if skip_secrets {
+        let mut ids: Vec<String> = outcome.credential_writes.iter().map(|write| write.id.clone()).collect();
+        ids.sort();
+        ids.dedup();
+        ids
+    } else {
+        Vec::new()
+    };
+    let writes: &[CredentialWrite] = if skip_secrets { &[] } else { &outcome.credential_writes };
     for session in &outcome.sessions {
         session.validate().map_err(|error| error.to_string())?;
     }
@@ -269,7 +319,7 @@ pub fn apply_import(
     }
 
     let mut written: Vec<(CredentialStoreKind, String, Option<Zeroizing<String>>)> = Vec::new();
-    for write in &outcome.credential_writes {
+    for write in writes {
         let before = credentials.get(write.store, &write.id);
         if let Err(error) = credentials.put(write.store, &write.id, &write.secret) {
             for (kind, id, before) in written.into_iter().rev() {
@@ -294,7 +344,53 @@ pub fn apply_import(
         }
         written.push((write.store, write.id.clone(), before));
     }
-    Ok(with_library_counts(outcome.summary, &library.summary))
+    let mut summary = with_library_counts(outcome.summary, &library.summary);
+    if skip_secrets {
+        summary.credentials_written = 0;
+    }
+    Ok(ImportResult { summary, skipped_secrets })
+}
+
+/// Import with the package's secrets into a vault created on the spot.
+///
+/// The passphrase and its confirmation are checked first. If the vault is
+/// created but the import then fails, the new vault (empty: every write is
+/// undone by the import itself) is locked and deleted, so a failed import
+/// leaves exactly the state it found. If that cleanup itself fails, the
+/// error says so and the vault stays, which is reported rather than hidden.
+#[allow(clippy::too_many_arguments)]
+pub fn import_creating_vault(
+    contents: &PackageContents,
+    resolutions: &Resolutions,
+    passphrase: &str,
+    confirmation: &str,
+    sessions: &mut SessionStore,
+    settings: &mut SettingsStore,
+    snippets: &mut SnippetStore,
+    macros: &mut MacroStore,
+    credentials: &mut dyn CredentialBackend,
+) -> Result<ImportResult, String> {
+    if passphrase != confirmation {
+        return Err(PASSPHRASES_DIFFER.into());
+    }
+    if passphrase.chars().count() < MIN_NEW_PASSPHRASE_CHARS {
+        return Err(format!(
+            "passphrase is too short: use at least {MIN_NEW_PASSPHRASE_CHARS} characters"
+        ));
+    }
+    if credentials.vault_state() != VaultState::Missing {
+        return Err(VAULT_EXISTS.into());
+    }
+    credentials.create_vault(passphrase)?;
+    match apply_import_with(contents, resolutions, false, sessions, settings, snippets, macros, credentials) {
+        Ok(result) => Ok(result),
+        Err(error) => match credentials.discard_created_vault() {
+            Ok(()) => Err(error),
+            Err(cleanup) => Err(format!(
+                "{error} The new vault could not be removed ({cleanup}); it exists and is empty."
+            )),
+        },
+    }
 }
 
 pub fn friendly_open_error(error: &VaultError) -> String {
@@ -325,6 +421,8 @@ struct LiveCredentials<'a> {
     platform: &'a PlatformVault,
     portable: &'a mut Option<PortableVault>,
     vault_file_exists: bool,
+    vault_path: std::path::PathBuf,
+    portable_enabled: bool,
 }
 
 impl CredentialBackend for LiveCredentials<'_> {
@@ -376,6 +474,27 @@ impl CredentialBackend for LiveCredentials<'_> {
             .as_ref()
             .map(PortableVault::list_ids)
             .unwrap_or_default()
+    }
+
+    fn create_vault(&mut self, passphrase: &str) -> Result<(), String> {
+        if !self.portable_enabled {
+            return Err("portable mode is disabled; place portable.flag beside the executable".into());
+        }
+        let secret = SecretMaterial::new(passphrase);
+        let vault = PortableVault::create(&self.vault_path, &secret).map_err(|error| error.to_string())?;
+        *self.portable = Some(vault);
+        self.vault_file_exists = true;
+        Ok(())
+    }
+
+    fn discard_created_vault(&mut self) -> Result<(), String> {
+        *self.portable = None;
+        self.vault_file_exists = false;
+        match std::fs::remove_file(&self.vault_path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(_) => Err("file could not be deleted".into()),
+        }
     }
 
     fn vault_state(&self) -> VaultState {
@@ -444,6 +563,8 @@ fn with_live<T>(
         platform: platform.inner(),
         portable: &mut *portable,
         vault_file_exists: portable_state.path.is_file(),
+        vault_path: portable_state.path.clone(),
+        portable_enabled: portable_state.enabled,
     };
     action(&mut sessions, &mut settings, &mut snippets, &mut macros, &mut live)
 }
@@ -627,7 +748,10 @@ pub async fn package_import_preview(app: tauri::AppHandle) -> Result<ImportPrevi
 pub async fn package_import_apply(
     app: tauri::AppHandle,
     resolutions: Resolutions,
-) -> Result<ImportSummary, String> {
+    skip_secrets: Option<bool>,
+    vault_passphrase: Option<Zeroizing<String>>,
+    vault_confirmation: Option<Zeroizing<String>>,
+) -> Result<ImportResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<PackageImportState>();
         let mut pending = state
@@ -637,11 +761,18 @@ pub async fn package_import_apply(
         let Some(Pending::Opened(contents)) = pending.as_ref() else {
             return Err(NO_PENDING.to_owned());
         };
-        let summary = with_live(&app, |sessions, settings, snippets, macros, credentials| {
-            apply_import(contents, &resolutions, sessions, settings, snippets, macros, credentials)
+        let skip_secrets = skip_secrets.unwrap_or(false);
+        let result = with_live(&app, |sessions, settings, snippets, macros, credentials| {
+            match (&vault_passphrase, &vault_confirmation) {
+                (Some(passphrase), Some(confirmation)) if !skip_secrets => import_creating_vault(
+                    contents, &resolutions, passphrase, confirmation, sessions, settings, snippets, macros, credentials,
+                ),
+                (Some(_), None) | (None, Some(_)) => Err(PASSPHRASES_DIFFER.to_owned()),
+                _ => apply_import_with(contents, &resolutions, skip_secrets, sessions, settings, snippets, macros, credentials),
+            }
         })?;
         *pending = None;
-        Ok(summary)
+        Ok(result)
     })
     .await
     .map_err(|_| "The import could not finish.".to_owned())?
@@ -674,6 +805,8 @@ mod tests {
         platform: BTreeMap<String, String>,
         state: Option<VaultState>,
         fail_on: Option<String>,
+        fail_create: bool,
+        created: bool,
     }
 
     impl CredentialBackend for Fake {
@@ -708,6 +841,20 @@ mod tests {
         }
         fn vault_state(&self) -> VaultState {
             self.state.unwrap_or(VaultState::Unlocked)
+        }
+        fn create_vault(&mut self, _passphrase: &str) -> Result<(), String> {
+            if self.fail_create {
+                return Err("disk full".into());
+            }
+            self.state = Some(VaultState::Unlocked);
+            self.created = true;
+            Ok(())
+        }
+        fn discard_created_vault(&mut self) -> Result<(), String> {
+            self.state = Some(VaultState::Missing);
+            self.created = false;
+            self.portable.clear();
+            Ok(())
         }
     }
 
@@ -1027,5 +1174,198 @@ mod tests {
         };
         let refs = referenced_credentials(&[session]);
         assert_eq!(refs, vec!["k1".to_owned(), "k1-pass".to_owned()]);
+    }
+
+    /// A package as a fresh export would hold it: two sessions, sections, a
+    /// platform (keyring) secret and a portable (vault) secret.
+    fn homelab_contents() -> PackageContents {
+        let source_dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings) = stores(source_dir.path());
+        sessions.save(password_session("web", "web-pw")).unwrap();
+        let mut key_session = SessionRecord::local_terminal("db");
+        key_session.auth = AuthMethod::PrivateKey {
+            key_ref: "vault:db-key".into(),
+            credential_ref: None,
+        };
+        sessions.save(key_session).unwrap();
+        let mut changed = settings.get().clone();
+        changed.general.sections = vec!["Lab".into()];
+        settings.save(changed).unwrap();
+        let mut credentials = Fake::default();
+        credentials.platform.insert("web-pw".into(), "SENTINEL-pw".into());
+        credentials.portable.insert("db-key".into(), "SENTINEL-key".into());
+        open_bytes(&export_bytes(&sessions, &settings, &credentials, "export-password"), "export-password").unwrap()
+    }
+
+    fn missing_vault() -> Fake {
+        Fake {
+            state: Some(VaultState::Missing),
+            ..Fake::default()
+        }
+    }
+
+    #[test]
+    fn import_without_secrets_works_without_a_vault_and_reports_the_references_left_out() {
+        let contents = homelab_contents();
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings) = stores(dir.path());
+        let mut backend = missing_vault();
+        let mut library = lib_in(dir.path());
+
+        // Without the explicit choice the refusal stays.
+        let refused = apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap_err();
+        assert_eq!(refused, VAULT_MISSING);
+        assert!(sessions.list().is_empty());
+
+        let result = apply_import_with(&contents, &Resolutions::all(Resolution::Keep), true, &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap();
+        assert_eq!(result.summary.sessions_added, 2);
+        assert_eq!(result.summary.credentials_written, 0);
+        assert_eq!(settings.get().general.sections, vec!["Lab".to_owned()]);
+        assert_eq!(result.skipped_secrets, vec!["db-key".to_owned(), "web-pw".to_owned()]);
+        assert!(backend.portable.is_empty() && backend.platform.is_empty(), "no secret was written anywhere");
+        // Sessions keep their references untouched.
+        let db = sessions.list().iter().find(|s| s.name == "db").unwrap();
+        assert!(matches!(&db.auth, AuthMethod::PrivateKey { key_ref, .. } if key_ref == "vault:db-key"));
+        // The report and the stores on disk hold references, never values.
+        let report = serde_json::to_string(&result).unwrap();
+        assert!(!report.contains("SENTINEL"));
+        let on_disk = std::fs::read_to_string(dir.path().join("sessions.json")).unwrap();
+        assert!(!on_disk.contains("SENTINEL"));
+    }
+
+    #[test]
+    fn import_without_secrets_is_all_or_nothing() {
+        let mut contents = homelab_contents();
+        contents.sessions[1].name = String::new(); // fails validation
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings) = stores(dir.path());
+        sessions.save(password_session("existing", "e-pw")).unwrap();
+        let before = sessions.list().to_vec();
+        let mut backend = missing_vault();
+        let mut library = lib_in(dir.path());
+        let error = apply_import_with(&contents, &Resolutions::all(Resolution::Keep), true, &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend);
+        assert!(error.is_err());
+        assert_eq!(sessions.list(), before);
+        assert!(settings.get().general.sections.is_empty());
+        let (reopened, _) = stores(dir.path());
+        assert_eq!(reopened.list(), before);
+    }
+
+    #[test]
+    fn a_second_import_after_the_vault_exists_writes_missing_secrets_and_asks_before_overwriting() {
+        let contents = homelab_contents();
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings) = stores(dir.path());
+        let mut library = lib_in(dir.path());
+        let mut backend = missing_vault();
+        apply_import_with(&contents, &Resolutions::all(Resolution::Keep), true, &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap();
+
+        // The user creates the vault and defines one secret by hand, with another value.
+        backend.state = Some(VaultState::Unlocked);
+        backend.portable.insert("db-key".into(), "MINE".into());
+
+        let preview = preview_import(&contents, &sessions, &settings, &library.snippets, &library.macros, &backend).unwrap();
+        assert_eq!(preview.summary.sessions_added, 0, "identical sessions are not conflicts");
+        assert!(preview.conflicts.iter().any(|c| c.kind == mcflyconnect_store::ConflictKind::Credential), "the differing secret is a conflict");
+
+        // Keep: the hand-made secret survives, the missing one is written.
+        apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap();
+        assert_eq!(backend.portable.get("db-key").map(String::as_str), Some("MINE"));
+        assert_eq!(backend.platform.get("web-pw").map(String::as_str), Some("SENTINEL-pw"));
+
+        // Replace: only when the user says so.
+        apply_import(&contents, &Resolutions::all(Resolution::Replace), &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap();
+        assert_eq!(backend.portable.get("db-key").map(String::as_str), Some("SENTINEL-key"));
+    }
+
+    #[test]
+    fn creating_the_vault_then_importing_stores_the_secrets_in_the_new_vault() {
+        let contents = homelab_contents();
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings) = stores(dir.path());
+        let mut library = lib_in(dir.path());
+        let mut backend = missing_vault();
+        let result = import_creating_vault(&contents, &Resolutions::all(Resolution::Keep), "a-long-enough-phrase", "a-long-enough-phrase", &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap();
+        assert!(backend.created);
+        assert_eq!(result.summary.credentials_written, 2);
+        assert!(result.skipped_secrets.is_empty());
+        assert_eq!(backend.portable.get("db-key").map(String::as_str), Some("SENTINEL-key"));
+        assert_eq!(sessions.list().len(), 2);
+    }
+
+    #[test]
+    fn a_bad_new_passphrase_creates_nothing() {
+        let contents = homelab_contents();
+        for (passphrase, confirmation, expected) in [
+            ("short", "short", "too short"),
+            ("a-long-enough-phrase", "another-long-phrase", "do not match"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let (mut sessions, mut settings) = stores(dir.path());
+            let mut library = lib_in(dir.path());
+            let mut backend = missing_vault();
+            let error = import_creating_vault(&contents, &Resolutions::all(Resolution::Keep), passphrase, confirmation, &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap_err();
+            assert!(error.contains(expected), "{error}");
+            assert!(!backend.created);
+            assert!(sessions.list().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_failed_import_after_creating_the_vault_removes_the_new_vault() {
+        let contents = homelab_contents();
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings) = stores(dir.path());
+        sessions.save(password_session("existing", "e-pw")).unwrap();
+        let before = sessions.list().to_vec();
+        let mut library = lib_in(dir.path());
+        let mut backend = Fake {
+            state: Some(VaultState::Missing),
+            fail_on: Some("web-pw".into()),
+            ..Fake::default()
+        };
+        let error = import_creating_vault(&contents, &Resolutions::all(Resolution::Keep), "a-long-enough-phrase", "a-long-enough-phrase", &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap_err();
+        assert!(error.contains("keyring unavailable"));
+        assert!(!backend.created, "the vault created for this import was removed again");
+        assert_eq!(backend.vault_state(), VaultState::Missing);
+        assert!(backend.portable.is_empty());
+        assert_eq!(sessions.list(), before, "sessions rolled back");
+
+        // A vault creation failure leaves everything untouched too.
+        let mut failing = Fake { state: Some(VaultState::Missing), fail_create: true, ..Fake::default() };
+        let error = import_creating_vault(&contents, &Resolutions::all(Resolution::Keep), "a-long-enough-phrase", "a-long-enough-phrase", &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut failing).unwrap_err();
+        assert!(error.contains("disk full"));
+        assert_eq!(sessions.list(), before);
+
+        // An existing vault is never replaced by this path.
+        let mut existing = Fake { state: Some(VaultState::Locked), ..Fake::default() };
+        let error = import_creating_vault(&contents, &Resolutions::all(Resolution::Keep), "a-long-enough-phrase", "a-long-enough-phrase", &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut existing).unwrap_err();
+        assert_eq!(error, VAULT_EXISTS);
+    }
+
+    #[test]
+    fn the_live_backend_creates_a_real_vault_file_and_discards_only_that_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let platform = PlatformVault::new("mcflyconnect-package-io-test");
+        let mut portable: Option<PortableVault> = None;
+        let path = dir.path().join("vault.bin");
+        let mut live = LiveCredentials {
+            platform: &platform,
+            portable: &mut portable,
+            vault_file_exists: false,
+            vault_path: path.clone(),
+            portable_enabled: true,
+        };
+        assert_eq!(live.vault_state(), VaultState::Missing);
+        live.create_vault("a-long-enough-phrase").unwrap();
+        assert_eq!(live.vault_state(), VaultState::Unlocked);
+        assert!(path.is_file());
+        assert!(live.create_vault("a-long-enough-phrase").is_err(), "never overwrites an existing vault");
+        live.discard_created_vault().unwrap();
+        assert!(!path.exists());
+        assert_eq!(live.vault_state(), VaultState::Missing);
+        // Portable mode disabled: refused with the usual message.
+        live.portable_enabled = false;
+        assert!(live.create_vault("a-long-enough-phrase").unwrap_err().contains("portable mode is disabled"));
     }
 }

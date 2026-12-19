@@ -65,7 +65,7 @@ If the key has a passphrase stored in the vault, put its reference in **Passphra
 
 ## Back up the vault
 
-- **Export a package** (**Settings → Export package…**) saves your sessions, settings and secrets in one encrypted file. See [Export and import a package](06-export-import-paquet.md).
+- **Export a package** (**Settings → Export package…**) saves your sessions, settings and secrets in one encrypted file. See [Export and import a package](06-export-import-paquet.md). When you import a package that holds vault secrets on a computer with no vault yet, the import dialog can create the vault for you, or import everything except the secrets (you then define them in **Credential vault**).
 - Or copy `vault.bin` (the path is shown in Settings under **Portable encrypted vault**). It stays protected by the same passphrase.
 
 ## Good practice

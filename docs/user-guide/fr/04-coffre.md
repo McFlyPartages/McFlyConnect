@@ -65,7 +65,7 @@ Si la clé a une phrase secrète rangée dans le coffre, indiquez sa référence
 
 ## Sauvegarder le coffre
 
-- **Exporter un paquet** (**Réglages → Exporter un paquet…**) enregistre vos sessions, réglages et secrets dans un fichier chiffré. Voir [Exporter et importer un paquet](06-export-import-paquet.md).
+- **Exporter un paquet** (**Réglages → Exporter un paquet…**) enregistre vos sessions, réglages et secrets dans un fichier chiffré. Voir [Exporter et importer un paquet](06-export-import-paquet.md). Quand vous importez un paquet qui contient des secrets du coffre sur un ordinateur sans coffre, la fenêtre d’import peut créer le coffre pour vous, ou tout importer sauf les secrets (vous les définissez ensuite dans **Coffre d’identifiants**).
 - Ou copiez `vault.bin` (le chemin est affiché dans les Réglages, sous **Coffre portable chiffré**). Il reste protégé par la même phrase secrète.
 
 ## Bonnes pratiques

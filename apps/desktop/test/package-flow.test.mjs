@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import console from "node:console";
 import {
   MIN_PACKAGE_PASSWORD_LENGTH, buildResolutions, conflictGroups, errorText, exportResultMessage, importResultMessage,
-  uniformChoices, validateExportPassword, vaultFollowUp,
+  referenceList, uniformChoices, validateExportPassword, validateNewVaultPassphrase, vaultFollowUp,
 } from "../src/package-flow.ts";
 
 // Export password: long enough and confirmed.
@@ -45,5 +45,21 @@ assert.equal(vaultFollowUp("VAULT_LOCKED"), "locked");
 assert.equal(vaultFollowUp(new Error("VAULT_MISSING")), "missing");
 assert.equal(vaultFollowUp("Wrong password"), null);
 assert.equal(errorText(new Error("boom")), "boom");
+
+// New vault passphrase (created from the import dialog): same minimum as the native side, confirmed.
+assert.equal(validateNewVaultPassphrase("a-long-enough-phrase", "a-long-enough-phrase"), null);
+assert.match(validateNewVaultPassphrase("elevenchars", "elevenchars"), /at least 12/);
+assert.match(validateNewVaultPassphrase("", ""), /at least 12/);
+assert.match(validateNewVaultPassphrase("a-long-enough-phrase", "another-long-phrase"), /do not match/);
+
+// Import without secrets: the end message lists the references left out, never values.
+const skipped = importResultMessage({ ...none, sessionsAdded: 3, skippedSecrets: ["homelab_anthony_key", "homelab_anthony_pp"] });
+assert.equal(skipped, "Package imported: 3 sessions added. 2 secrets were not imported (vault not available). Define them in Credential vault: homelab_anthony_key, homelab_anthony_pp.");
+assert.match(importResultMessage({ ...none, sessionsAdded: 1, skippedSecrets: ["k"] }), /1 secret was not imported/);
+assert.equal(importResultMessage({ ...none, sessionsAdded: 1, skippedSecrets: [] }), "Package imported: 1 session added.");
+assert.equal(importResultMessage({ ...none, sessionsAdded: 1 }), "Package imported: 1 session added.", "older results without the field still work");
+assert.equal(referenceList(["a", "b"]), "a, b");
+const many = Array.from({ length: 13 }, (_, index) => `ref${index}`);
+assert.match(referenceList(many), /^ref0, .*ref9 and 3 more$/);
 
 console.log("package-flow tests passed");

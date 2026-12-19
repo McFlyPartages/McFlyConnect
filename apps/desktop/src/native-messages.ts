@@ -37,6 +37,8 @@ const RULES: Rule[] = [
   msg("portable vault passphrase cannot be empty"),
   msg("passphrase is too short: use at least {min} characters"),
   msg("portable vault already exists"),
+  msg("The two passphrases do not match."),
+  msg("A vault already exists on this computer: unlock it instead."),
   msg("portable vault state is unavailable"),
   msg("portable vault format is invalid"),
   msg("package format is invalid: {detail}"),

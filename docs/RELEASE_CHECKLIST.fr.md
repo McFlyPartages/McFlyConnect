@@ -41,6 +41,7 @@ e interface) ; **manuel** = non automatisé ; **partiel** = la partie automatis�
 - [ ] Export (confirmation d'écrasement : manuel), mot de passe d'au moins 12 caractères : **auto c**
 - [ ] Aller-retour des sessions, sections, snippets, macros, secrets : **auto c**
 - [ ] Conflits garder / remplacer / tous : **auto c**
+- [ ] Import sans coffre : créer le coffre et importer, ou importer sans les secrets (références listées, aucun secret écrit, un import échoué supprime le coffre créé) : **auto c** (logique) ; la fenêtre elle-même : **manuel**
 - [ ] Mauvais mot de passe, fichier altéré, coffre verrouillé, paquet plus récent : **auto c**
 - [ ] Import vide et anciens paquets : **partiel** (c : les anciens paquets se décodent ; import vide dans l'interface : manuel)
 
