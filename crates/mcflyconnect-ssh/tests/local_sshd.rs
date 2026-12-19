@@ -3222,6 +3222,45 @@ impl Drop for LocalXvfb {
     }
 }
 
+#[test]
+fn x11_forwarding_refused_by_the_server_fails_with_a_dedicated_error() {
+    let _pty = lock_macos_pty_scenario();
+    let runtime = tokio::runtime::Runtime::new().expect("create X11 refusal test runtime");
+    runtime.block_on(async {
+        // sshd runs with `X11Forwarding no`.
+        let fixture = LocalSshd::start_internal(false, false).expect("start sshd without X11");
+        let connection = SshConnection::connect(SshConnectOptions {
+            host: "127.0.0.1".into(),
+            port: fixture.port,
+            host_key_policy: HostKeyPolicy::KnownHosts(fixture.known_hosts.clone()),
+            timeout: Duration::from_secs(5),
+            keepalive_interval: None,
+            credentials: SshCredentials::private_key(
+                fixture.username.clone(),
+                fixture.client_key.clone(),
+                None::<String>,
+            ),
+            x11: Some(X11ForwardingOptions::new(
+                X11Display::Tcp("127.0.0.1:6099".parse().expect("loopback address")),
+                true,
+            )),
+            environment: Vec::new(),
+            startup_directory: None,
+            startup_command: None,
+        })
+        .await
+        .expect("connect sshd without X11");
+        let error = match connection.open_shell(100, 30).await {
+            Ok(_) => panic!("a shell must not open when the server refuses X11 forwarding"),
+            Err(error) => error.to_string(),
+        };
+        assert!(
+            error.to_ascii_lowercase().contains("x11"),
+            "the refusal must name X11 forwarding: {error}"
+        );
+    });
+}
+
 async fn assert_no_remote_editor_artifacts(sftp: &SftpConnection, remote_root: &str) {
     let entries = sftp
         .read_dir(remote_root)
