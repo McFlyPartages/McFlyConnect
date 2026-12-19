@@ -27,7 +27,7 @@ Vous pouvez aussi ouvrir un terminal local à tout moment avec **Nouveau termina
 
 ## L’interface
 
-![La fenêtre de McFlyConnect : sections et sessions dans la barre latérale, un terminal SSH et les onglets de l’espace de travail.](../images/sidebar-sections.fr.png)
+![La fenêtre de McFlyConnect : sections et sessions dans la barre latérale, un terminal local et les onglets de l’espace de travail.](../images/sidebar-sections.fr.png)
 
 - **Barre supérieure.** **Connexion rapide**, **Commandes** (la palette de commandes), le menu **Outils** (**Macros**, **Extraits**, **Coffre d’identifiants**, **Diagnostics réseau**, **Historique d’audit**), le bouton de thème (soleil ou lune), **Aide** et **Réglages**.
 - **Barre latérale.** **Nouveau terminal**, une zone **Rechercher des sessions**, les filtres **Toutes**, **Favoris** et **Récentes**, puis vos sessions regroupées en sections. Le menu **Importer** sert à importer et exporter des sessions. La barre latérale peut être repliée et redimensionnée.

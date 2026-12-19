@@ -20,7 +20,7 @@ You can also [import](#import-sessions) sessions from MobaXterm or from an OpenS
 
 ![The SSH session editor.](../images/session-editor-ssh.en.png)
 
-Some labels of the editor (such as **Folder**, **Tags** or **Notes**) are always displayed in English, whatever the interface language.
+The editor shows the **Endpoint** (host and port) as read-only information. **Host, port, jump host and X11 forwarding cannot be changed there.** They are set in [Quick connect](01-premiers-pas.md#quick-connect) (**Advanced options**) and are kept with the session when you save it. To change one of them, connect again from Quick connect, save the session under a new name and delete the old one.
 
 ### Icons, favourites and colours
 
@@ -36,13 +36,15 @@ An SSH or local session can run a **Startup command** when it opens. By default 
 
 Sections are the folders of the sidebar. They can be nested (up to 8 levels) and can be empty.
 
+There is no right-click menu. The section actions are small buttons that appear on the section row when you hover over it, each with a tooltip:
+
 1. **Create**: click the **New section** icon next to **Sessions** and type a name. Use `/` for a sub-section, for example `Production/Web`.
 2. **Put a session in a section**: either drag the session onto a section (drag and drop), or set the **Folder** field in the session editor.
-3. **Rename**: use the pencil next to the section name (**Rename this section**). You can move it in the tree by changing the path with `/`.
-4. **Delete**: use the bin next to the section name (**Delete this section**). Its sessions are kept and moved up to the parent section (or to **Unfiled**).
+3. **Rename**: the pencil button on the section row, tooltip **Rename this section**. You can move the section in the tree by changing the path with `/`.
+4. **Delete**: the bin button on the section row, tooltip **Delete this section (its sessions are kept)**. Its sessions are kept and moved up to the parent section (or to **Unfiled**).
 5. **Fold and unfold**: click a section name, or use **Collapse all sections** and **Expand all sections**. McFlyConnect remembers which sections are folded.
 
-A section with SSH sessions also has buttons to open all of its SSH sessions at once, to choose which ones to open, and to pin the group to the top.
+The same row also has buttons to open all of its SSH sessions at once, to choose which ones to open, and to pin the group to the top, and shows the number of sessions it holds.
 
 ![Sections in the sidebar: four expanded, one collapsed.](../images/sidebar-sections.en.png)
 

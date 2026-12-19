@@ -8,6 +8,8 @@ The vault stores your passwords and SSH private keys so that you never type them
 
 ![The Credential vault dialog.](../images/vault-dialog.en.png)
 
+At the top of the dialog, **Registered credential references** lists every reference known to the application: the references used by your saved sessions, even if nothing is stored for them yet, and those stored in the vault. Each row shows the reference, who uses it (**Used by** followed by the session names, or **Not used by any saved session**) and its state: **Stored · vault** or **Stored · keyring**, or **No stored secret** in red when a session points to a reference that has no secret yet. The **Set…** button of a row fills in the form below for that reference so you only have to type the secret. The list never shows a secret.
+
 ## The vault is the default
 
 New secrets go to the **encrypted vault** by default: one file (`vault.bin`) in the application data folder, protected by a passphrase you choose (AES-256-GCM, key derived with Argon2id). Nothing else has to be enabled.
@@ -53,7 +55,7 @@ If saved sessions still point to secrets stored in the operating-system keyring,
 4. **Storage backend** is the encrypted vault by default (the application asks you to create or unlock it if needed); **Operating-system keyring** is the advanced option.
 5. Click **Save secret**. The fields are cleared.
 
-To change a secret, enter the same reference with a new secret and save. To remove one, enter its reference and click **Delete reference**. The list **Registered credential references** shows the references and whether a saved session uses them.
+To change a secret, enter the same reference with a new secret and save. To remove one, enter its reference and click **Delete reference**. The list **Registered credential references** shows the references, their state and whether a saved session uses them.
 
 ## Add an SSH key
 

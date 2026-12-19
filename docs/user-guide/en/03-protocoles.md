@@ -8,7 +8,7 @@ All protocols are opened from [Quick connect](01-premiers-pas.md#quick-connect) 
 
 SSH gives you a terminal, the Files panel (SFTP), tunnels and a system monitor on the same connection.
 
-![An SSH terminal tab with the Files panel beside it.](../images/ssh-terminal.en.png)
+![A terminal tab (a local terminal here; an SSH terminal looks the same and can have the Files panel beside it).](../images/ssh-terminal.en.png)
 
 ### Authentication
 
@@ -27,6 +27,8 @@ A key stored in the vault is used by writing `vault:<reference>` as the private 
 ### Jump host
 
 In Quick connect, open **Advanced options** and fill in **Jump host** (with **Jump port** and **Jump username**). The connection goes through that bastion, authenticated with your SSH agent.
+
+The jump host and X11 settings (below) exist only in Quick connect. The session editor does not show them, but they are kept with the session if you save it after connecting. To change them, connect again from Quick connect and save under a new name.
 
 ![Quick connect with the advanced options open.](../images/quick-connect-advanced.en.png)
 
@@ -94,7 +96,7 @@ Choose **RDP · experimental** in Quick connect, then fill in the host, port and
 | **Gateway username** | The account that signs in to the gateway (it may differ from the one for the target machine). |
 | **Gateway credential reference** | **The name of an entry in the [vault](04-coffre.md)**, not the password itself. Create that entry first in **Credential vault** (for example the reference `rdg-password` with the gateway password as the secret), then type `rdg-password` here. |
 
-McFlyConnect only uses the gateway you enter: it never reads the gateway settings of your system. These labels are always displayed in English. The gateway has **not been tested** with a real server.
+McFlyConnect only uses the gateway you enter: it never reads the gateway settings of your system. The gateway has **not been tested** with a real server.
 
 ## Telnet
 
