@@ -3261,6 +3261,60 @@ fn x11_forwarding_refused_by_the_server_fails_with_a_dedicated_error() {
     });
 }
 
+#[test]
+fn sftp_rename_moves_files_and_directories_and_refuses_missing_or_existing_targets() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    runtime.block_on(async {
+        let fixture = LocalSshd::start().unwrap();
+        let connection = SshConnection::connect(fixture.options()).await.unwrap();
+        let sftp = connection.open_sftp().await.unwrap();
+        let root = fixture.directory.path();
+        let file = root.join("rename-source.txt");
+        let renamed = root.join("rename-target.txt");
+        let directory = root.join("rename-dir");
+        let renamed_directory = root.join("rename-dir-moved");
+        fs::write(&file, b"rename payload").unwrap();
+        fs::create_dir(&directory).unwrap();
+        fs::write(directory.join("child"), b"child payload").unwrap();
+
+        sftp.rename(file.to_str().unwrap(), renamed.to_str().unwrap())
+            .await
+            .expect("rename a file");
+        assert!(!file.exists());
+        assert_eq!(fs::read(&renamed).unwrap(), b"rename payload");
+
+        sftp.rename(directory.to_str().unwrap(), renamed_directory.to_str().unwrap())
+            .await
+            .expect("rename a directory");
+        assert!(!directory.exists());
+        assert_eq!(
+            fs::read(renamed_directory.join("child")).unwrap(),
+            b"child payload"
+        );
+
+        // Missing source: an error, nothing created.
+        let missing = root.join("rename-missing");
+        let never = root.join("rename-never");
+        assert!(
+            sftp.rename(missing.to_str().unwrap(), never.to_str().unwrap())
+                .await
+                .is_err()
+        );
+        assert!(!never.exists());
+
+        // Existing destination: standard SFTP refuses; both files stay intact.
+        let other = root.join("rename-other.txt");
+        fs::write(&other, b"other payload").unwrap();
+        assert!(
+            sftp.rename(other.to_str().unwrap(), renamed.to_str().unwrap())
+                .await
+                .is_err()
+        );
+        assert_eq!(fs::read(&other).unwrap(), b"other payload");
+        assert_eq!(fs::read(&renamed).unwrap(), b"rename payload");
+    });
+}
+
 async fn assert_no_remote_editor_artifacts(sftp: &SftpConnection, remote_root: &str) {
     let entries = sftp
         .read_dir(remote_root)

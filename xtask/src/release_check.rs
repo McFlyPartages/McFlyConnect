@@ -162,6 +162,8 @@ impl Context {
         };
         std::env::split_paths(&path).any(|dir| dir.join(tool).is_file())
             || Path::new("/usr/sbin").join(tool).is_file()
+            || std::env::var_os("HOME")
+                .is_some_and(|home| Path::new(&home).join(".cargo/bin").join(tool).is_file())
     }
 
     fn step(
@@ -457,7 +459,12 @@ impl Context {
             ],
             sshd,
         );
-        self.skip('b', "SFTP rename", "no automated test exists yet: manual");
+        self.named(
+            'b',
+            "SFTP rename (file, directory, missing source, existing target)",
+            &["sftp_rename_moves_files_and_directories_and_refuses_missing_or_existing_targets"],
+            sshd,
+        );
         self.named(
             'b',
             "X11 forwarding: channel to a local display fixture",
@@ -546,16 +553,7 @@ impl Context {
             started,
             outcome,
         );
-        let vnc_server = ["x11vnc", "Xtigervnc", "vncserver"]
-            .iter()
-            .any(|t| Self::has(t));
-        if !vnc_server {
-            self.skip(
-                'b',
-                "VNC against a real virtual VNC server",
-                "no VNC server (x11vnc/tigervnc) installed on this machine",
-            );
-        }
+        self.real_vnc();
         self.skip(
             'b',
             "RDP against a real Windows host",
@@ -614,15 +612,7 @@ impl Context {
             ],
             &[],
         );
-        if Self::has("gnome-keyring-daemon") {
-            self.skip(
-                'c',
-                "Real system keyring under D-Bus",
-                "gnome-keyring-daemon is installed but no automated scenario is wired yet: manual",
-            );
-        } else {
-            self.skip('c', "Real system keyring under D-Bus", "gnome-keyring-daemon is not installed (and cannot be installed without sudo): manual");
-        }
+        self.real_keyring();
     }
 
     fn locate_rpm(&self) -> Option<PathBuf> {
@@ -880,7 +870,139 @@ impl Context {
                 );
             }
         }
-        self.skip('e', "Interactive scenario (open Settings, switch language/theme, console errors)", "no WebDriver tooling on this machine (tauri-driver/WebKitWebDriver); adding it is a heavy dependency: manual");
+        self.webdriver(&binary);
+    }
+
+    /// Xvfb + x11vnc on loopback, driven by the real helper process.
+    fn real_vnc(&mut self) {
+        let title =
+            "VNC helper against a real x11vnc server (frame, pointer, keyboard, resize notice)";
+        let started = Instant::now();
+        let missing: Vec<&str> = ["Xvfb", "x11vnc", "xev", "xdotool"]
+            .into_iter()
+            .filter(|tool| !Self::has(tool))
+            .collect();
+        if !missing.is_empty() {
+            self.skip('b', title, &format!("missing: {}", missing.join(", ")));
+            return;
+        }
+        let dir = self.root.join("tools/vnc-helper");
+        let (ok, output) = self.command(
+            "vnc-real-server",
+            "cargo",
+            &[
+                "test",
+                "--locked",
+                "--test",
+                "real_vnc_server",
+                "--",
+                "--ignored",
+                "--nocapture",
+            ],
+            &dir,
+            &[("CARGO_INCREMENTAL", "0")],
+        );
+        let outcome = if ok && output.contains("1 passed") {
+            Outcome::Pass("authenticated, 640x480 non-uniform frame, pointer and key events seen by the X server".into())
+        } else {
+            Outcome::Fail(format!(
+                "see logs/vnc-real-server.log: {}",
+                last_line(&output)
+            ))
+        };
+        self.record('b', title, started, outcome);
+    }
+
+    /// gnome-keyring-daemon in a private D-Bus session with temporary XDG directories.
+    fn real_keyring(&mut self) {
+        let title = "Real system keyring (private D-Bus + throw-away gnome-keyring, write/read/delete, secret-tool)";
+        let started = Instant::now();
+        let missing: Vec<&str> = ["gnome-keyring-daemon", "secret-tool", "dbus-run-session"]
+            .into_iter()
+            .filter(|tool| !Self::has(tool))
+            .collect();
+        if !missing.is_empty() {
+            self.skip('c', title, &format!("missing: {}", missing.join(", ")));
+            return;
+        }
+        let root = self.root.clone();
+        let (ok, output) = self.command(
+            "keyring-real",
+            "bash",
+            &["tools/release-check-keyring.sh"],
+            &root,
+            &[],
+        );
+        let outcome = if ok && output.contains("1 passed") {
+            Outcome::Pass("PlatformVault put/get/delete confirmed independently with secret-tool; user keyring untouched".into())
+        } else {
+            Outcome::Fail(format!("see logs/keyring-real.log: {}", last_line(&output)))
+        };
+        self.record('c', title, started, outcome);
+    }
+
+    /// tauri-driver + WebKitWebDriver under Xvfb against the release binary.
+    fn webdriver(&mut self, binary: &Path) {
+        let title = "Interface walk-through by WebDriver (Settings, French, light theme, English, no MOBA text, no console error)";
+        let started = Instant::now();
+        let mut missing: Vec<&str> = ["WebKitWebDriver", "xvfb-run", "python3", "dbus-run-session"]
+            .into_iter()
+            .filter(|tool| !Self::has(tool))
+            .collect();
+        if !Self::has("tauri-driver") {
+            missing.push("tauri-driver");
+        }
+        if !missing.is_empty() {
+            self.skip('e', title, &format!("missing: {}", missing.join(", ")));
+            return;
+        }
+        if !binary.is_file() {
+            self.skip(
+                'e',
+                title,
+                &format!("binary {} not built", binary.display()),
+            );
+            return;
+        }
+        let root = self.root.clone();
+        let script = root.join("tools/release-check-webdriver.py");
+        let (ok, output) = self.command(
+            "webdriver",
+            "xvfb-run",
+            &[
+                "-a",
+                "-s",
+                "-screen 0 1440x900x24",
+                "dbus-run-session",
+                "--",
+                "python3",
+                script.to_str().unwrap_or(""),
+                binary.to_str().unwrap_or(""),
+            ],
+            &root,
+            &[],
+        );
+        let steps: Vec<&str> = output
+            .lines()
+            .filter(|l| {
+                l.starts_with("OK ") || l.starts_with("FAIL ") || l.starts_with("CANNOT-DRIVE")
+            })
+            .collect();
+        let outcome = if ok {
+            Outcome::Pass(format!("{} steps ok", steps.len()))
+        } else if let Some(reason) = steps.iter().find(|l| l.starts_with("CANNOT-DRIVE")) {
+            Outcome::Skip(format!("application cannot be driven: {reason}"))
+        } else {
+            Outcome::Fail(format!(
+                "see logs/webdriver.log: {}",
+                steps
+                    .iter()
+                    .find(|l| l.starts_with("FAIL"))
+                    .copied()
+                    .unwrap_or("no step output")
+            ))
+        };
+        self.record('e', title, started, outcome);
     }
 
     fn finish(&mut self) -> Result<(), String> {

@@ -18,7 +18,7 @@ e interface) ; **manuel** = non automatisé ; **partiel** = la partie automatis�
 - [ ] Verrouillage / déverrouillage dans l'interface : **manuel**
 - [ ] Mauvais mot de passe refusé : **auto c**
 - [ ] Ajout d'un mot de passe / d'une clé, association `vault:`, suppression : **partiel** (b : une clé du coffre authentifie ; parcours dans l'interface : manuel)
-- [ ] Trousseau système réel : **manuel**, sauf si `gnome-keyring-daemon` est installé (sinon signalé « ignoré »)
+- [ ] Trousseau système réel : **auto c** (gnome-keyring jetable dans une session D-Bus privée, écriture/lecture/suppression, vérifié avec `secret-tool` ; ignoré avec la raison si les outils manquent)
 
 ## 3. Sessions et sections
 - [ ] Créer / modifier / supprimer une session, icône : **manuel**
@@ -28,8 +28,8 @@ e interface) ; **manuel** = non automatisé ; **partiel** = la partie automatis�
 - [ ] SSH mot de passe, clé, clé du coffre, rebond : **auto b**
 - [ ] SSH clé d'hôte inconnue puis modifiée refusée : **auto b**
 - [ ] Transfert X11 (canal, vrai affichage Xvfb, refus du serveur, erreurs d'affichage local) : **auto b**
-- [ ] SFTP/SCP envoi, téléchargement, liens symboliques jamais suivis : **auto b** ; renommage SFTP : **manuel**
-- [ ] VNC : **partiel** (b : fixture de protocole du helper ; un vrai serveur VNC est ignoré s'il n'est pas installé)
+- [ ] SFTP/SCP envoi, téléchargement, renommage, liens symboliques jamais suivis : **auto b**
+- [ ] VNC : **auto b** (fixture de protocole et vrai serveur x11vnc sous Xvfb : authentification, image, souris, clavier, avis de redimensionnement)
 - [ ] Telnet, série (paire de pseudo-terminaux), terminal local : **auto b**
 - [ ] RDP : **partiel** (b : fixture IronRDP en boucle locale) ; **vrai serveur Windows : manuel** (RDP reste expérimental)
 - [ ] Dialogues natifs de fichier : **manuel**
@@ -47,7 +47,7 @@ e interface) ; **manuel** = non automatisé ; **partiel** = la partie automatis�
 ## 7. Interface
 - [ ] Thèmes et langues, aucun texte « MOBA » résiduel : **partiel** (e : contrôle des textes sources et captures EN/FR, sombre/clair, deux tailles dans `target/release-check/` ; les regarder : manuel)
 - [ ] Textes coupés, textes anglais en mode FR, redimensionnement, onglets multiples : **manuel**
-- [ ] Scénario interactif (Réglages, changement de langue et de thème, erreurs console) : **manuel** (pas d'outillage WebDriver installé)
+- [ ] Scénario interactif (Réglages, français, thème clair, anglais, aucun texte « MOBA », erreurs console) : **auto e** (tauri-driver + WebKitWebDriver sous Xvfb ; les erreurs console ne sont collectées que depuis le début du scénario)
 - [ ] Ressenti de l'interface : **manuel**
 
 ## 8. Sécurité
@@ -72,4 +72,5 @@ cargo xtask release-check --rpm chemin/McFlyConnect.rpm --app target/release/mcf
 - Sortie console et `target/release-check/report.md` (réussi / échec / ignoré avec la raison de chaque « ignoré ») ; journaux par étape dans `target/release-check/logs/` ; captures dans `target/release-check/*.png`.
 - Le code de sortie est non nul si un contrôle échoue. Les deux échecs déjà présents sur `main` (`terminal::tests::a_non_reading_pty_does_not_block_async_input_or_close`, `ssh::backpressure_tests::finite_session_operations_settle_before_transport_cleanup`) sont tolérés et listés dans le rapport.
 - Les contrôles de protocoles et de données réutilisent les tests du workspace : un contrôle échoue si un test requis a disparu (renommé) ou échoue. Les tests qui s'ignorent d'eux-mêmes quand un outil manque (Xvfb, xauth) sont signalés « ignoré » ici quand l'outil est absent.
-- Outils optionnels qui débloquent d'autres contrôles : `x11vnc` ou TigerVNC (vrai serveur VNC), `gnome-keyring-daemon` (vrai trousseau), `cargo-audit`, `cargo-deny`.
+- Outils optionnels qui débloquent d'autres contrôles (sinon « ignoré » avec la liste de ce qui manque) : `Xvfb`, `x11vnc`, `xev`, `xdotool` (vrai VNC) ; `gnome-keyring-daemon`, `secret-tool`, `dbus-run-session` (vrai trousseau) ; `tauri-driver`, `WebKitWebDriver`, `xvfb-run`, `python3` (WebDriver) ; `cargo-audit`, `cargo-deny`.
+- Seul le RDP contre un vrai Windows reste ignoré (aucun serveur disponible pour l'automatisation).
