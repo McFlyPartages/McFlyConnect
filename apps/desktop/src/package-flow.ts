@@ -6,7 +6,7 @@
 export const PACKAGE_EXTENSION = "mcfpkg";
 export const MIN_PACKAGE_PASSWORD_LENGTH = 8;
 
-export type ConflictKind = "session" | "settings" | "credential";
+export type ConflictKind = "session" | "settings" | "credential" | "snippet" | "macro";
 export type ImportChoice = "keep" | "replace";
 export type VaultState = "unlocked" | "locked" | "missing";
 
@@ -19,6 +19,12 @@ export type PackageImportSummary = {
   settingsReplaced: boolean;
   credentialsWritten: number;
   credentialsKept: number;
+  snippetsAdded: number;
+  snippetsReplaced: number;
+  snippetsKept: number;
+  macrosAdded: number;
+  macrosReplaced: number;
+  macrosKept: number;
 };
 export type PackageImportPreview = {
   conflicts: PackageConflict[];
@@ -53,8 +59,8 @@ export function buildResolutions(conflicts: PackageConflict[], choices: Record<s
 }
 
 export function conflictGroups(conflicts: PackageConflict[]): Array<{ kind: ConflictKind; title: string; items: PackageConflict[] }> {
-  const titles: Record<ConflictKind, string> = { session: "Sessions", settings: "Settings", credential: "Secrets" };
-  return (["session", "settings", "credential"] as const)
+  const titles: Record<ConflictKind, string> = { session: "Sessions", settings: "Settings", credential: "Secrets", snippet: "Snippets", macro: "Macros" };
+  return (["session", "settings", "credential", "snippet", "macro"] as const)
     .map((kind) => ({ kind, title: titles[kind], items: conflicts.filter((conflict) => conflict.kind === kind) }))
     .filter((group) => group.items.length > 0);
 }
@@ -72,6 +78,8 @@ export function importResultMessage(summary: PackageImportSummary): string {
     summary.sessionsKept > 0 ? `${plural(summary.sessionsKept, "session")} kept as they were` : "",
     summary.sectionsAdded > 0 ? `${plural(summary.sectionsAdded, "section")} added` : "",
     summary.settingsReplaced ? "settings replaced" : "",
+    summary.snippetsAdded + summary.snippetsReplaced > 0 ? `${plural(summary.snippetsAdded + summary.snippetsReplaced, "snippet")} imported` : "",
+    summary.macrosAdded + summary.macrosReplaced > 0 ? `${plural(summary.macrosAdded + summary.macrosReplaced, "macro")} imported` : "",
     summary.credentialsWritten > 0 ? `${plural(summary.credentialsWritten, "secret")} stored` : "",
   ].filter(Boolean);
   return parts.length > 0 ? `Package imported: ${parts.join(", ")}.` : "Package imported: nothing needed to change.";

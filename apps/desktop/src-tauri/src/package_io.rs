@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use mcflyconnect_core::{AuthMethod, SessionRecord};
 use mcflyconnect_store::{
     CredentialStoreKind, ImportConflict, ImportSummary, PackageContents, PackageCredential,
-    Resolutions, SessionStore, SettingsStore, merge_package,
+    MacroStore, Resolutions, SessionStore, SettingsStore, SnippetStore, merge_library, merge_package,
 };
 use mcflyconnect_vault::sealed::{open_package, seal_package, PACKAGE_MAX_BYTES};
 use mcflyconnect_vault::{
@@ -87,6 +87,8 @@ fn referenced_credentials(sessions: &[SessionRecord]) -> Vec<String> {
 pub fn build_package(
     sessions: &SessionStore,
     settings: &SettingsStore,
+    snippets: &SnippetStore,
+    macros: &MacroStore,
     credentials: &dyn CredentialBackend,
 ) -> Result<PackageContents, String> {
     if credentials.vault_state() == VaultState::Locked {
@@ -123,7 +125,8 @@ pub fn build_package(
         sessions.list().to_vec(),
         settings.get().clone(),
         entries,
-    ))
+    )
+    .with_library(snippets.list().to_vec(), macros.list().to_vec()))
 }
 
 /// What the interface shows before the user settles conflicts. No secrets.
@@ -143,19 +146,36 @@ fn needs_portable(contents: &PackageContents) -> bool {
         .any(|credential| credential.store == CredentialStoreKind::Portable)
 }
 
+fn with_library_counts(
+    mut summary: ImportSummary,
+    library: &ImportSummary,
+) -> ImportSummary {
+    summary.snippets_added = library.snippets_added;
+    summary.snippets_replaced = library.snippets_replaced;
+    summary.snippets_kept = library.snippets_kept;
+    summary.macros_added = library.macros_added;
+    summary.macros_replaced = library.macros_replaced;
+    summary.macros_kept = library.macros_kept;
+    summary
+}
+
 pub fn preview_import(
     contents: &PackageContents,
     sessions: &SessionStore,
     settings: &SettingsStore,
+    snippets: &SnippetStore,
+    macros: &MacroStore,
     credentials: &dyn CredentialBackend,
 ) -> Result<ImportPreview, String> {
     let lookup = |kind, id: &str| credentials.get(kind, id);
-    let outcome = merge_package(contents, sessions.list(), settings.get(), &lookup, None)
+    let mut outcome = merge_package(contents, sessions.list(), settings.get(), &lookup, None)
         .map_err(|error| error.to_string())?;
+    let library = merge_library(contents, snippets.list(), macros.list(), None);
+    outcome.conflicts.extend(library.conflicts);
     let vault = credentials.vault_state();
     Ok(ImportPreview {
         conflicts: outcome.conflicts,
-        summary: outcome.summary,
+        summary: with_library_counts(outcome.summary, &library.summary),
         vault,
         needs_vault: needs_portable(contents) && vault != VaultState::Unlocked,
     })
@@ -168,6 +188,8 @@ pub fn apply_import(
     resolutions: &Resolutions,
     sessions: &mut SessionStore,
     settings: &mut SettingsStore,
+    snippets: &mut SnippetStore,
+    macros: &mut MacroStore,
     credentials: &mut dyn CredentialBackend,
 ) -> Result<ImportSummary, String> {
     if needs_portable(contents) {
@@ -188,8 +210,15 @@ pub fn apply_import(
         )
         .map_err(|error| error.to_string())?
     };
+    let library = merge_library(contents, snippets.list(), macros.list(), Some(resolutions));
     for session in &outcome.sessions {
         session.validate().map_err(|error| error.to_string())?;
+    }
+    for snippet in &library.snippets {
+        snippet.validate().map_err(|error| error.to_string())?;
+    }
+    for record in &library.macros {
+        record.validate().map_err(|error| error.to_string())?;
     }
     outcome
         .settings
@@ -200,6 +229,10 @@ pub fn apply_import(
     let previous_settings = settings.get().clone();
     let sessions_changed = outcome.sessions != previous_sessions;
     let settings_changed = outcome.settings != previous_settings;
+    let previous_snippets = snippets.list().to_vec();
+    let previous_macros = macros.list().to_vec();
+    let snippets_changed = library.snippets != previous_snippets;
+    let macros_changed = library.macros != previous_macros;
 
     if sessions_changed {
         sessions
@@ -207,6 +240,28 @@ pub fn apply_import(
             .map_err(|error| error.to_string())?;
     }
     if settings_changed && let Err(error) = settings.save(outcome.settings) {
+        if sessions_changed {
+            let _ = sessions.replace_all(previous_sessions);
+        }
+        return Err(error.to_string());
+    }
+
+    if snippets_changed && let Err(error) = snippets.replace_all(library.snippets) {
+        if settings_changed {
+            let _ = settings.save(previous_settings);
+        }
+        if sessions_changed {
+            let _ = sessions.replace_all(previous_sessions);
+        }
+        return Err(error.to_string());
+    }
+    if macros_changed && let Err(error) = macros.replace_all(library.macros) {
+        if snippets_changed {
+            let _ = snippets.replace_all(previous_snippets);
+        }
+        if settings_changed {
+            let _ = settings.save(previous_settings);
+        }
         if sessions_changed {
             let _ = sessions.replace_all(previous_sessions);
         }
@@ -223,6 +278,12 @@ pub fn apply_import(
                     None => credentials.remove(kind, &id),
                 };
             }
+            if macros_changed {
+                let _ = macros.replace_all(previous_macros);
+            }
+            if snippets_changed {
+                let _ = snippets.replace_all(previous_snippets);
+            }
             if settings_changed {
                 let _ = settings.save(previous_settings);
             }
@@ -233,7 +294,7 @@ pub fn apply_import(
         }
         written.push((write.store, write.id.clone(), before));
     }
-    Ok(outcome.summary)
+    Ok(with_library_counts(outcome.summary, &library.summary))
 }
 
 pub fn friendly_open_error(error: &VaultError) -> String {
@@ -349,11 +410,15 @@ fn with_live<T>(
     action: impl FnOnce(
         &mut SessionStore,
         &mut SettingsStore,
+        &mut SnippetStore,
+        &mut MacroStore,
         &mut LiveCredentials<'_>,
     ) -> Result<T, String>,
 ) -> Result<T, String> {
     let sessions_state = app.state::<Mutex<SessionStore>>();
     let settings_state = app.state::<Mutex<SettingsStore>>();
+    let snippets_state = app.state::<Mutex<SnippetStore>>();
+    let macros_state = app.state::<Mutex<MacroStore>>();
     let portable_state = app.state::<PortableVaultState>();
     let platform = app.state::<PlatformVault>();
     let mut sessions = sessions_state
@@ -362,6 +427,12 @@ fn with_live<T>(
     let mut settings = settings_state
         .lock()
         .map_err(|_| "settings store lock poisoned".to_owned())?;
+    let mut snippets = snippets_state
+        .lock()
+        .map_err(|_| "snippet store lock poisoned".to_owned())?;
+    let mut macros = macros_state
+        .lock()
+        .map_err(|_| "macro store lock poisoned".to_owned())?;
     let mut portable = portable_state
         .vault
         .lock()
@@ -371,7 +442,7 @@ fn with_live<T>(
         portable: &mut *portable,
         vault_file_exists: portable_state.path.is_file(),
     };
-    action(&mut sessions, &mut settings, &mut live)
+    action(&mut sessions, &mut settings, &mut snippets, &mut macros, &mut live)
 }
 
 fn write_package_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
@@ -406,8 +477,8 @@ pub async fn package_export(
     // Check the vault and collect the content before asking where to save.
     let handle = app.clone();
     let contents = tauri::async_runtime::spawn_blocking(move || {
-        with_live(&handle, |sessions, settings, credentials| {
-            build_package(sessions, settings, credentials)
+        with_live(&handle, |sessions, settings, snippets, macros, credentials| {
+            build_package(sessions, settings, snippets, macros, credentials)
         })
     })
     .await
@@ -515,8 +586,8 @@ pub async fn package_import_open(
             .map_err(|error| friendly_open_error(&error))?;
         let contents = PackageContents::from_json_bytes(&plaintext)
             .map_err(|_| "The package content is not valid. Nothing was imported.".to_owned())?;
-        let preview = with_live(&app, |sessions, settings, credentials| {
-            preview_import(&contents, sessions, settings, credentials)
+        let preview = with_live(&app, |sessions, settings, snippets, macros, credentials| {
+            preview_import(&contents, sessions, settings, snippets, macros, credentials)
         })?;
         *state
             .0
@@ -541,8 +612,8 @@ pub async fn package_import_preview(app: tauri::AppHandle) -> Result<ImportPrevi
         let Some(Pending::Opened(contents)) = pending.as_ref() else {
             return Err(NO_PENDING.to_owned());
         };
-        with_live(&app, |sessions, settings, credentials| {
-            preview_import(contents, sessions, settings, credentials)
+        with_live(&app, |sessions, settings, snippets, macros, credentials| {
+            preview_import(contents, sessions, settings, snippets, macros, credentials)
         })
     })
     .await
@@ -563,8 +634,8 @@ pub async fn package_import_apply(
         let Some(Pending::Opened(contents)) = pending.as_ref() else {
             return Err(NO_PENDING.to_owned());
         };
-        let summary = with_live(&app, |sessions, settings, credentials| {
-            apply_import(contents, &resolutions, sessions, settings, credentials)
+        let summary = with_live(&app, |sessions, settings, snippets, macros, credentials| {
+            apply_import(contents, &resolutions, sessions, settings, snippets, macros, credentials)
         })?;
         *pending = None;
         Ok(summary)
@@ -585,7 +656,7 @@ pub fn package_import_cancel(state: State<'_, PackageImportState>) -> Result<(),
 /// Used by the export dialog to decide whether to ask for the vault first.
 #[tauri::command]
 pub fn package_vault_state(app: tauri::AppHandle) -> Result<VaultState, String> {
-    with_live(&app, |_, _, credentials| Ok(credentials.vault_state()))
+    with_live(&app, |_, _, _, _, credentials| Ok(credentials.vault_state()))
 }
 
 #[cfg(test)]
@@ -637,6 +708,23 @@ mod tests {
         }
     }
 
+    struct Lib {
+        snippets: SnippetStore,
+        macros: MacroStore,
+    }
+
+    fn lib_in(dir: &std::path::Path) -> Lib {
+        Lib {
+            snippets: SnippetStore::open(dir.join("snippets.json")).unwrap(),
+            macros: MacroStore::open(dir.join("macros.json")).unwrap(),
+        }
+    }
+
+    /// A throw-away library for tests that do not care about it.
+    fn lib() -> Lib {
+        lib_in(&tempfile::tempdir().unwrap().keep())
+    }
+
     fn stores(dir: &std::path::Path) -> (SessionStore, SettingsStore) {
         (
             SessionStore::open(dir.join("sessions.json")).unwrap(),
@@ -659,7 +747,7 @@ mod tests {
         credentials: &Fake,
         password: &str,
     ) -> Vec<u8> {
-        let contents = build_package(sessions, settings, credentials).unwrap();
+        let contents = build_package(sessions, settings, &lib().snippets, &lib().macros, credentials).unwrap();
         seal_package(
             &SecretMaterial::new(password),
             &contents.to_json_bytes().unwrap(),
@@ -706,7 +794,7 @@ mod tests {
             &Resolutions::all(Resolution::Replace),
             &mut sessions2,
             &mut settings2,
-            &mut credentials2,
+            &mut lib().snippets, &mut lib().macros, &mut credentials2
         )
         .unwrap();
         assert_eq!(summary.sessions_added, 2);
@@ -740,6 +828,65 @@ mod tests {
         assert!(tampered.contains("Wrong password, or the file was modified"), "{tampered}");
         let foreign = open_bytes(b"just some text file, not a package at all", "right").unwrap_err();
         assert!(foreign.contains("not a valid McFlyConnect package"), "{foreign}");
+    }
+
+    #[test]
+    fn snippets_and_macros_travel_merge_and_old_packages_leave_them_alone() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let (sessions, settings) = stores(source_dir.path());
+        let mut source = lib_in(source_dir.path());
+        let shared = mcflyconnect_core::SnippetRecord::new("df", "df -h");
+        source.snippets.save(shared.clone()).unwrap();
+        source
+            .snippets
+            .save(mcflyconnect_core::SnippetRecord::new("only-imported", "uptime"))
+            .unwrap();
+        let macro_json = format!(
+            r#"{{"id":"{}","title":"deploy","description":"","tags":[],"actions":[{{"kind":"sendText","text":"ls"}}]}}"#,
+            uuid::Uuid::new_v4()
+        );
+        source.macros.save(serde_json::from_str(&macro_json).unwrap()).unwrap();
+        let contents = build_package(&sessions, &settings, &source.snippets, &source.macros, &Fake::default()).unwrap();
+        let sealed = seal_package(&SecretMaterial::new("pw"), &contents.to_json_bytes().unwrap()).unwrap();
+        let contents = open_bytes(&sealed, "pw").unwrap();
+        assert_eq!((contents.snippets.len(), contents.macros.len()), (2, 1));
+
+        let make_target = |dir: &std::path::Path| {
+            let (sessions, settings) = stores(dir);
+            let mut target = lib_in(dir);
+            let mut local = shared.clone();
+            local.command = "df -h /local".into();
+            target.snippets.save(local).unwrap();
+            (sessions, settings, target)
+        };
+
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings, mut target) = make_target(dir.path());
+        let preview = preview_import(&contents, &sessions, &settings, &target.snippets, &target.macros, &Fake::default()).unwrap();
+        assert_eq!(preview.conflicts.len(), 1, "only the df snippet clashes");
+        apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions, &mut settings, &mut target.snippets, &mut target.macros, &mut Fake::default()).unwrap();
+        assert_eq!(target.snippets.list().len(), 2);
+        assert_eq!(target.snippets.list().iter().find(|s| s.title == "df").unwrap().command, "df -h /local");
+        assert_eq!(target.macros.list().len(), 1);
+        let reopened = lib_in(dir.path());
+        assert_eq!((reopened.snippets.list().len(), reopened.macros.list().len()), (2, 1), "persisted");
+
+        let dir2 = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings, mut target) = make_target(dir2.path());
+        let summary = apply_import(&contents, &Resolutions::all(Resolution::Replace), &mut sessions, &mut settings, &mut target.snippets, &mut target.macros, &mut Fake::default()).unwrap();
+        assert_eq!(summary.snippets_replaced, 1);
+        assert_eq!(target.snippets.list().iter().find(|s| s.title == "df").unwrap().command, "df -h");
+
+        // A package made before snippets/macros existed imports fine and leaves them untouched.
+        let old = PackageContents::new(Vec::new(), settings.get().clone(), Vec::new());
+        let old_text = String::from_utf8(old.to_json_bytes().unwrap().to_vec()).unwrap();
+        assert!(!old_text.contains("snippets"));
+        let old = PackageContents::from_json_bytes(old_text.as_bytes()).unwrap();
+        let dir3 = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings, mut target) = make_target(dir3.path());
+        apply_import(&old, &Resolutions::all(Resolution::Replace), &mut sessions, &mut settings, &mut target.snippets, &mut target.macros, &mut Fake::default()).unwrap();
+        assert_eq!(target.snippets.list().len(), 1);
+        assert_eq!(target.snippets.list()[0].command, "df -h /local");
     }
 
     #[test]
@@ -778,9 +925,9 @@ mod tests {
 
         let dir = tempfile::tempdir().unwrap();
         let (mut sessions, mut settings, mut credentials) = make_target(dir.path());
-        let preview = preview_import(&contents, &sessions, &settings, &credentials).unwrap();
+        let preview = preview_import(&contents, &sessions, &settings, &lib().snippets, &lib().macros, &credentials).unwrap();
         assert_eq!(preview.conflicts.len(), 2, "the session and its vault entry");
-        apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions, &mut settings, &mut credentials).unwrap();
+        apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions, &mut settings, &mut lib().snippets, &mut lib().macros, &mut credentials).unwrap();
         assert_eq!(sessions.list().len(), 3);
         assert_eq!(
             sessions.list().iter().find(|s| s.name == "shared").unwrap().notes.as_deref(),
@@ -791,7 +938,7 @@ mod tests {
 
         let dir2 = tempfile::tempdir().unwrap();
         let (mut sessions, mut settings, mut credentials) = make_target(dir2.path());
-        apply_import(&contents, &Resolutions::all(Resolution::Replace), &mut sessions, &mut settings, &mut credentials).unwrap();
+        apply_import(&contents, &Resolutions::all(Resolution::Replace), &mut sessions, &mut settings, &mut lib().snippets, &mut lib().macros, &mut credentials).unwrap();
         assert_eq!(sessions.list().len(), 3);
         assert_eq!(
             sessions.list().iter().find(|s| s.name == "shared").unwrap().notes,
@@ -832,7 +979,7 @@ mod tests {
             fail_on: Some("z-pw".into()),
             ..Fake::default()
         };
-        let error = apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions, &mut settings, &mut credentials).unwrap_err();
+        let error = apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions, &mut settings, &mut lib().snippets, &mut lib().macros, &mut credentials).unwrap_err();
         assert!(error.contains("keyring unavailable"));
         assert_eq!(sessions.list(), before_sessions);
         assert_eq!(settings.get(), &before_settings);
@@ -850,7 +997,7 @@ mod tests {
             state: Some(VaultState::Locked),
             ..Fake::default()
         };
-        assert_eq!(build_package(&sessions, &settings, &locked).unwrap_err(), VAULT_LOCKED);
+        assert_eq!(build_package(&sessions, &settings, &lib().snippets, &lib().macros, &locked).unwrap_err(), VAULT_LOCKED);
 
         let mut unlocked = Fake::default();
         unlocked.portable.insert("k".into(), "secret".into());
@@ -860,9 +1007,9 @@ mod tests {
         let (mut sessions2, mut settings2) = stores(target.path());
         for (state, code) in [(VaultState::Locked, VAULT_LOCKED), (VaultState::Missing, VAULT_MISSING)] {
             let mut backend = Fake { state: Some(state), ..Fake::default() };
-            let preview = preview_import(&contents, &sessions2, &settings2, &backend).unwrap();
+            let preview = preview_import(&contents, &sessions2, &settings2, &lib().snippets, &lib().macros, &backend).unwrap();
             assert!(preview.needs_vault);
-            let error = apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions2, &mut settings2, &mut backend).unwrap_err();
+            let error = apply_import(&contents, &Resolutions::all(Resolution::Keep), &mut sessions2, &mut settings2, &mut lib().snippets, &mut lib().macros, &mut backend).unwrap_err();
             assert_eq!(error, code);
             assert!(backend.portable.is_empty());
         }

@@ -10,7 +10,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use mcflyconnect_core::{AppSettings, SessionId, SessionRecord};
+use mcflyconnect_core::{AppSettings, MacroRecord, SessionId, SessionRecord, SnippetRecord};
+use uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use zeroize::Zeroizing;
@@ -18,6 +19,7 @@ use zeroize::Zeroizing;
 pub const PACKAGE_SCHEMA_VERSION: u32 = 1;
 const MAX_PACKAGE_SESSIONS: usize = 20_000;
 const MAX_PACKAGE_CREDENTIALS: usize = 4_096;
+const MAX_PACKAGE_LIBRARY: usize = 10_000;
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum PackageError {
@@ -74,6 +76,11 @@ pub struct PackageContents {
     pub settings: AppSettings,
     #[serde(default)]
     pub credentials: Vec<PackageCredential>,
+    /// Absent in packages written before snippets and macros were included.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub snippets: Vec<SnippetRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub macros: Vec<MacroRecord>,
 }
 
 fn valid_credential_id(value: &str) -> bool {
@@ -95,7 +102,15 @@ impl PackageContents {
             sessions,
             settings,
             credentials,
+            snippets: Vec::new(),
+            macros: Vec::new(),
         }
+    }
+
+    pub fn with_library(mut self, snippets: Vec<SnippetRecord>, macros: Vec<MacroRecord>) -> Self {
+        self.snippets = snippets;
+        self.macros = macros;
+        self
     }
 
     /// JSON bytes to be sealed. They contain secrets, hence the zeroizing buffer.
@@ -130,6 +145,27 @@ impl PackageContents {
             .settings
             .validate()
             .map_err(|error| PackageError::Invalid(error.to_string()))?;
+        if contents.snippets.len() > MAX_PACKAGE_LIBRARY || contents.macros.len() > MAX_PACKAGE_LIBRARY {
+            return Err(PackageError::Invalid("too many entries".into()));
+        }
+        let mut snippet_ids = HashSet::new();
+        for snippet in &contents.snippets {
+            snippet
+                .validate()
+                .map_err(|error| PackageError::Invalid(format!("{}: {error}", snippet.title)))?;
+            if !snippet_ids.insert(snippet.id) {
+                return Err(PackageError::Invalid("duplicate snippet identifier".into()));
+            }
+        }
+        let mut macro_ids = HashSet::new();
+        for record in &contents.macros {
+            record
+                .validate()
+                .map_err(|error| PackageError::Invalid(format!("{}: {error}", record.title)))?;
+            if !macro_ids.insert(record.id) {
+                return Err(PackageError::Invalid("duplicate macro identifier".into()));
+            }
+        }
         let mut credential_keys = HashSet::new();
         for credential in &contents.credentials {
             if !valid_credential_id(&credential.id) {
@@ -149,6 +185,8 @@ pub enum ConflictKind {
     Session,
     Settings,
     Credential,
+    Snippet,
+    Macro,
 }
 
 /// A difference the user must settle. Carries names only, never secrets.
@@ -200,6 +238,12 @@ pub struct ImportSummary {
     pub settings_replaced: bool,
     pub credentials_written: usize,
     pub credentials_kept: usize,
+    pub snippets_added: usize,
+    pub snippets_replaced: usize,
+    pub snippets_kept: usize,
+    pub macros_added: usize,
+    pub macros_replaced: usize,
+    pub macros_kept: usize,
 }
 
 /// A secret to write after the sessions and settings were saved.
@@ -396,6 +440,130 @@ pub fn merge(
     })
 }
 
+#[derive(Debug)]
+pub struct LibraryOutcome {
+    pub snippets: Vec<SnippetRecord>,
+    pub macros: Vec<MacroRecord>,
+    pub conflicts: Vec<ImportConflict>,
+    /// Only the snippet and macro counters of this summary are filled in.
+    pub summary: ImportSummary,
+}
+
+/// Same rules as sessions: an identical record is a no-op; the same identifier
+/// or the same title under another identifier is a conflict.
+fn merge_records<T: Clone + PartialEq>(
+    existing: &[T],
+    incoming: &[T],
+    id_of: fn(&T) -> Uuid,
+    title_of: fn(&T) -> &str,
+    prefix: &str,
+    kind: ConflictKind,
+    resolutions: &Resolutions,
+    conflicts: &mut Vec<ImportConflict>,
+) -> (Vec<T>, [usize; 3]) {
+    let mut items = existing.to_vec();
+    let mut counts = [0_usize; 3]; // added, replaced, kept
+    for record in incoming {
+        let by_id = items.iter().position(|item| id_of(item) == id_of(record));
+        let by_title: Vec<usize> = items
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| id_of(item) != id_of(record) && title_of(item) == title_of(record))
+            .map(|(index, _)| index)
+            .collect();
+        if by_id.is_none() && by_title.is_empty() {
+            items.push(record.clone());
+            counts[0] += 1;
+            continue;
+        }
+        if let Some(index) = by_id
+            && by_title.is_empty()
+            && items[index] == *record
+        {
+            counts[2] += 1;
+            continue;
+        }
+        let key = format!("{prefix}:{}", id_of(record));
+        conflicts.push(ImportConflict {
+            key: key.clone(),
+            kind,
+            label: title_of(record).to_owned(),
+            detail: if by_id.is_some() {
+                "An entry with the same identifier already exists".into()
+            } else {
+                "A different entry with the same name already exists".into()
+            },
+        });
+        if resolutions.get(&key) == Resolution::Replace {
+            let mut doomed: HashSet<Uuid> = by_title.iter().map(|&i| id_of(&items[i])).collect();
+            doomed.insert(id_of(record));
+            let mut next = Vec::with_capacity(items.len());
+            let mut placed = false;
+            for item in items.drain(..) {
+                if doomed.contains(&id_of(&item)) {
+                    if !placed {
+                        next.push(record.clone());
+                        placed = true;
+                    }
+                } else {
+                    next.push(item);
+                }
+            }
+            items = next;
+            counts[1] += 1;
+        } else {
+            counts[2] += 1;
+        }
+    }
+    (items, counts)
+}
+
+/// Merges the snippets and macros of a package (see [`merge`] for sessions).
+pub fn merge_library(
+    contents: &PackageContents,
+    existing_snippets: &[SnippetRecord],
+    existing_macros: &[MacroRecord],
+    resolutions: Option<&Resolutions>,
+) -> LibraryOutcome {
+    let keep_all = Resolutions::all(Resolution::Keep);
+    let resolutions = resolutions.unwrap_or(&keep_all);
+    let mut conflicts = Vec::new();
+    let (snippets, s) = merge_records(
+        existing_snippets,
+        &contents.snippets,
+        |item| item.id,
+        |item| item.title.as_str(),
+        "snippet",
+        ConflictKind::Snippet,
+        resolutions,
+        &mut conflicts,
+    );
+    let (macros, m) = merge_records(
+        existing_macros,
+        &contents.macros,
+        |item| item.id,
+        |item| item.title.as_str(),
+        "macro",
+        ConflictKind::Macro,
+        resolutions,
+        &mut conflicts,
+    );
+    LibraryOutcome {
+        snippets,
+        macros,
+        conflicts,
+        summary: ImportSummary {
+            snippets_added: s[0],
+            snippets_replaced: s[1],
+            snippets_kept: s[2],
+            macros_added: m[0],
+            macros_replaced: m[1],
+            macros_kept: m[2],
+            ..ImportSummary::default()
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -425,6 +593,87 @@ mod tests {
         resolutions: Option<&Resolutions>,
     ) -> MergeOutcome {
         merge(incoming, existing, settings, &no_secret, resolutions).unwrap()
+    }
+
+    fn snippet(title: &str, command: &str) -> SnippetRecord {
+        SnippetRecord::new(title, command)
+    }
+
+    fn macro_record(title: &str) -> MacroRecord {
+        let mut record: MacroRecord = serde_json::from_str(&format!(
+            r#"{{"id":"{}","title":"{title}","description":"","tags":[],"actions":[{{"kind":"sendText","text":"ls"}}]}}"#,
+            Uuid::new_v4()
+        ))
+        .unwrap();
+        record.description = "d".into();
+        record
+    }
+
+    #[test]
+    fn snippets_and_macros_round_trip_and_old_packages_still_decode() {
+        let original = package(Vec::new())
+            .with_library(vec![snippet("df", "df -h")], vec![macro_record("deploy")]);
+        let bytes = original.to_json_bytes().unwrap();
+        let decoded = PackageContents::from_json_bytes(&bytes).unwrap();
+        assert_eq!(decoded.snippets, original.snippets);
+        assert_eq!(decoded.macros, original.macros);
+
+        // A package written before this feature has neither field, same version.
+        let old = package(Vec::new()).to_json_bytes().unwrap();
+        let text = String::from_utf8(old.to_vec()).unwrap();
+        assert!(!text.contains("snippets") && !text.contains("macros"));
+        let decoded = PackageContents::from_json_bytes(text.as_bytes()).unwrap();
+        assert!(decoded.snippets.is_empty() && decoded.macros.is_empty());
+        assert_eq!(decoded.schema_version, PACKAGE_SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn invalid_or_duplicated_library_entries_are_rejected() {
+        let one = snippet("dup", "ls");
+        let duplicated = package(Vec::new()).with_library(vec![one.clone(), one], Vec::new());
+        assert!(PackageContents::from_json_bytes(&duplicated.to_json_bytes().unwrap()).is_err());
+        let empty = package(Vec::new()).with_library(vec![snippet("", "ls")], Vec::new());
+        assert!(PackageContents::from_json_bytes(&empty.to_json_bytes().unwrap()).is_err());
+    }
+
+    #[test]
+    fn snippet_and_macro_conflicts_follow_the_choice() {
+        let local_snippet = snippet("df", "df -h");
+        let mut imported_same_id = local_snippet.clone();
+        imported_same_id.command = "df -h /".into();
+        let local_macro = macro_record("deploy");
+        let mut imported_macro = macro_record("deploy"); // same title, other id
+        imported_macro.description = "imported".into();
+        let incoming = package(Vec::new()).with_library(
+            vec![imported_same_id.clone(), snippet("new", "uptime")],
+            vec![imported_macro.clone()],
+        );
+
+        let plan = merge_library(&incoming, &[local_snippet.clone()], &[local_macro.clone()], None);
+        assert_eq!(plan.conflicts.len(), 2);
+        assert_eq!(plan.snippets.len(), 2, "kept + the new one");
+        assert_eq!(plan.snippets[0], local_snippet);
+        assert_eq!(plan.macros, vec![local_macro.clone()]);
+        assert_eq!((plan.summary.snippets_added, plan.summary.snippets_kept), (1, 1));
+
+        let replaced = merge_library(
+            &incoming,
+            &[local_snippet],
+            &[local_macro],
+            Some(&Resolutions::all(Resolution::Replace)),
+        );
+        assert_eq!(replaced.snippets[0], imported_same_id);
+        assert_eq!(replaced.macros, vec![imported_macro]);
+        assert_eq!((replaced.summary.snippets_replaced, replaced.summary.macros_replaced), (1, 1));
+    }
+
+    #[test]
+    fn identical_library_entries_are_not_conflicts() {
+        let same = snippet("df", "df -h");
+        let incoming = package(Vec::new()).with_library(vec![same.clone()], Vec::new());
+        let outcome = merge_library(&incoming, &[same], &[], None);
+        assert!(outcome.conflicts.is_empty());
+        assert_eq!(outcome.summary.snippets_kept, 1);
     }
 
     #[test]
