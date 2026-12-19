@@ -771,10 +771,10 @@ function quickActions(keyboard: AppSettings["keyboard"]): Array<{ label: string;
     { label: t("Quick connect"), hint: formatShortcut(keyboard.quickConnect), icon: Network },
     { label: t("Open SFTP"), hint: "", icon: Folder },
     { label: t("Focus pane"), hint: formatShortcut(keyboard.focusPane), icon: PanelRight },
-    { label: "Settings", hint: "", icon: Settings2 },
+    { label: t("Settings"), hint: "", icon: Settings2 },
     { label: t("Credential vault"), hint: "", icon: KeyRound },
-    { label: "Snippets", hint: "", icon: BookOpen },
-    { label: "Macros", hint: formatShortcut(keyboard.openMacros), icon: Play },
+    { label: t("Snippets"), hint: "", icon: BookOpen },
+    { label: t("Macros"), hint: formatShortcut(keyboard.openMacros), icon: Play },
     { label: t("Audit history"), hint: "", icon: History },
     { label: t("Command palette"), hint: formatShortcut(keyboard.commandPalette), icon: Command },
   ];
@@ -1407,7 +1407,7 @@ function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChan
 
   return <div className="remote-desktop-viewport" ref={hostRef} aria-label={`${request.protocol.toUpperCase()} remote desktop`}>
     <canvas ref={canvasRef} className="remote-desktop-canvas" tabIndex={0} onKeyDown={(event) => sendKey(event, true)} onKeyUp={(event) => sendKey(event, false)} onPointerDown={capturePointer} onPointerUp={releasePointer} onPointerCancel={releasePointer} onPointerMove={(event) => event.buttons > 0 && sendPointer(event, true)} onWheel={sendWheel} onPaste={paste} onContextMenu={(event) => event.preventDefault()} />
-    {remoteClipboard !== null && <div className="remote-desktop-clipboard" role="status" aria-live="polite"><div><strong>{t("Remote clipboard received")}</strong><small>{t("Review it before copying to this computer.")}</small></div><button type="button" className="outline-button" onClick={() => void copyRemoteClipboard()}><Copy size={13} />{clipboardCopied ? "Copied" : t("Copy text")}</button><button type="button" className="outline-button" onClick={dismissRemoteClipboard}>{t("Dismiss")}</button></div>}
+    {remoteClipboard !== null && <div className="remote-desktop-clipboard" role="status" aria-live="polite"><div><strong>{t("Remote clipboard received")}</strong><small>{t("Review it before copying to this computer.")}</small></div><button type="button" className="outline-button" onClick={() => void copyRemoteClipboard()}><Copy size={13} />{clipboardCopied ? t("Copied") : t("Copy text")}</button><button type="button" className="outline-button" onClick={dismissRemoteClipboard}>{t("Dismiss")}</button></div>}
     {error && (() => {
       // The RDP helper reports the refused server certificate as an uppercase,
       // colon-separated SHA-256 fingerprint (64 hex digits).
@@ -1421,7 +1421,7 @@ function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChan
               setFingerprintCopied(true);
               window.setTimeout(() => setFingerprintCopied(false), 2000);
             });
-          }}><Copy size={13} />{fingerprintCopied ? "Copied" : t("Copy fingerprint")}</button>
+          }}><Copy size={13} />{fingerprintCopied ? t("Copied") : t("Copy fingerprint")}</button>
           <button type="button" className="outline-button" onClick={() => onTrustCertificate(workspaceId, certificateFingerprint, certificateChanged)}><ShieldCheck size={13} />{certificateChanged ? t("Trust the new certificate") : t("Trust and connect")}</button>
         </>}
         <button type="button" className="outline-button" onClick={() => setConnectAttempt((attempt) => attempt + 1)}><RefreshCw size={13} />{t("Reconnect")}</button>
@@ -4900,8 +4900,8 @@ function App() {
           <button className="topbar-command" onClick={() => setQuickConnectOpen(true)} title={t("Quick connect")}><Network size={14} /> {t("Quick connect")} <kbd>{formatShortcut(settings.keyboard.quickConnect)}</kbd></button>
           <button className="topbar-command" onClick={() => setPaletteOpen(true)} title={t("Command palette")}><Command size={14} /> {t("Commands")} <kbd>{formatShortcut(settings.keyboard.commandPalette)}</kbd></button>
           <MenuButton className="topbar-command" label={t("Tools")} items={[
-            { label: "Macros", hint: formatShortcut(settings.keyboard.openMacros), onSelect: () => setMacrosOpen(true) },
-            { label: "Snippets", onSelect: () => setSnippetsOpen(true) },
+            { label: t("Macros"), hint: formatShortcut(settings.keyboard.openMacros), onSelect: () => setMacrosOpen(true) },
+            { label: t("Snippets"), onSelect: () => setSnippetsOpen(true) },
             { label: t("Credential vault"), onSelect: () => setCredentialsOpen(true) },
             { label: t("Network diagnostics"), onSelect: () => setActiveView("diagnostics") },
             { label: t("Audit history"), onSelect: () => setActiveView("audit") },
@@ -4946,7 +4946,7 @@ function App() {
           </div>
 
           <div className="session-list">
-            <div className="list-heading"><span>{recentOnly ? t("Recent sessions") : favoritesOnly ? t("Favorite sessions") : "Sessions"}</span><span className="section-actions">
+            <div className="list-heading"><span>{recentOnly ? t("Recent sessions") : favoritesOnly ? t("Favorite sessions") : t("Sessions")}</span><span className="section-actions">
               <button type="button" className="section-action" aria-label={t("New section")} title={t("New section")} onClick={() => void createSection()}><FolderPlus size={14} /></button>
               <button type="button" className="section-action" aria-label={t("Collapse all sections")} title={t("Collapse all sections")} onClick={collapseAllSections}><ChevronsDownUp size={14} /></button>
               <button type="button" className="section-action" aria-label={t("Expand all sections")} title={t("Expand all sections")} onClick={expandAllSections}><ChevronsUpDown size={14} /></button>
@@ -5037,7 +5037,7 @@ function App() {
                         </div>
                       );
                     })}</div>
-                  <div className="terminal-toolbar-actions">{hasSshSession && !focusMode && !broadcastEnabled && <button type="button" className="sftp-dock-toggle" aria-label={t("Files beside terminal")} aria-pressed={sftpDockOpen} title={t("Files beside terminal")} onClick={toggleSftpDock}><FolderOpen size={14} /> {t("Files")}</button>}<button type="button" className={`terminal-broadcast-button ${broadcastEnabled ? "active" : ""}`} aria-label={t("Configure broadcast input")} title={t("Configure broadcast input")} onClick={() => { stopBroadcast(); setBroadcastOpen(true); }}><Radio size={14} /> {activeBroadcastTargets ? `${activeBroadcastTargets.length} targets` : "Broadcast"}</button><button type="button" className="terminal-new-tab" aria-label={t("New terminal tab")} title={t("New terminal tab")} onClick={() => startNewTerminal()}><Plus size={14} /></button><button type="button" aria-label={t("Split terminal right")} title={t("Split right")} onClick={() => openSplit("right")}><PanelRight size={14} /></button><button type="button" aria-label={t("Split terminal down")} title={t("Split down")} onClick={() => openSplit("down")}><PanelBottom size={14} /></button><button type="button" aria-label={focusMode ? t("Exit focus mode") : t("Maximize terminal")} aria-pressed={focusMode} title={`${focusMode ? t("Restore layout") : t("Maximize terminal")} (${formatShortcut("Mod+Shift+Enter")})`} onClick={() => setFocusMode((current) => !current)}>{focusMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button><MenuButton label={t("More terminal actions")} items={[
+                  <div className="terminal-toolbar-actions">{hasSshSession && !focusMode && !broadcastEnabled && <button type="button" className="sftp-dock-toggle" aria-label={t("Files beside terminal")} aria-pressed={sftpDockOpen} title={t("Files beside terminal")} onClick={toggleSftpDock}><FolderOpen size={14} /> {t("Files")}</button>}<button type="button" className={`terminal-broadcast-button ${broadcastEnabled ? "active" : ""}`} aria-label={t("Configure broadcast input")} title={t("Configure broadcast input")} onClick={() => { stopBroadcast(); setBroadcastOpen(true); }}><Radio size={14} /> {activeBroadcastTargets ? `${activeBroadcastTargets.length} targets` : t("Broadcast")}</button><button type="button" className="terminal-new-tab" aria-label={t("New terminal tab")} title={t("New terminal tab")} onClick={() => startNewTerminal()}><Plus size={14} /></button><button type="button" aria-label={t("Split terminal right")} title={t("Split right")} onClick={() => openSplit("right")}><PanelRight size={14} /></button><button type="button" aria-label={t("Split terminal down")} title={t("Split down")} onClick={() => openSplit("down")}><PanelBottom size={14} /></button><button type="button" aria-label={focusMode ? t("Exit focus mode") : t("Maximize terminal")} aria-pressed={focusMode} title={`${focusMode ? t("Restore layout") : t("Maximize terminal")} (${formatShortcut("Mod+Shift+Enter")})`} onClick={() => setFocusMode((current) => !current)}>{focusMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button><MenuButton label={t("More terminal actions")} items={[
                     { label: t("Find in terminal"), hint: formatShortcut("Mod+F"), disabled: isDesktopTab, onSelect: () => setTerminalSearchOpen(true) },
                     { label: t("Copy selection"), disabled: isDesktopTab, onSelect: () => void copyTerminalSelection() },
                     { label: t("Clear scrollback"), disabled: isDesktopTab, onSelect: clearTerminalScrollback },
@@ -5047,7 +5047,7 @@ function App() {
                     { label: t("Terminal settings…"), onSelect: openSettings },
                   ]}><MoreHorizontal size={16} /></MenuButton></div>
                   </div>
-                  {terminalSearchOpen && <div className="terminal-search-bar" role="search"><Search size={14} /><input autoFocus value={terminalSearchQuery} onChange={(event) => updateTerminalSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); closeTerminalSearch(); } if (event.key === "Enter") { event.preventDefault(); findTerminalMatch(event.shiftKey ? "previous" : "next"); } }} placeholder={t("Find in terminal")} aria-label={t("Find in terminal")} /><span>{terminalSearchResult.resultCount > 0 ? `${terminalSearchResult.resultIndex + 1}/${terminalSearchResult.resultCount}` : terminalSearchQuery ? t("No match") : "Search"}</span><label><input type="checkbox" checked={terminalSearchCaseSensitive} onChange={(event) => setTerminalSearchCaseSensitive(event.target.checked)} /> Aa</label><button type="button" aria-label={t("Previous terminal match")} title={t("Previous match")} onClick={() => findTerminalMatch("previous")} disabled={!terminalSearchQuery}><ArrowUpFromLine size={13} /></button><button type="button" aria-label={t("Next terminal match")} title={t("Next match")} onClick={() => findTerminalMatch("next")} disabled={!terminalSearchQuery}><ArrowDownToLine size={13} /></button><button type="button" aria-label={t("Close terminal search")} title={t("Close search")} onClick={closeTerminalSearch}><X size={14} /></button></div>}
+                  {terminalSearchOpen && <div className="terminal-search-bar" role="search"><Search size={14} /><input autoFocus value={terminalSearchQuery} onChange={(event) => updateTerminalSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); closeTerminalSearch(); } if (event.key === "Enter") { event.preventDefault(); findTerminalMatch(event.shiftKey ? "previous" : "next"); } }} placeholder={t("Find in terminal")} aria-label={t("Find in terminal")} /><span>{terminalSearchResult.resultCount > 0 ? `${terminalSearchResult.resultIndex + 1}/${terminalSearchResult.resultCount}` : terminalSearchQuery ? t("No match") : t("Search")}</span><label><input type="checkbox" checked={terminalSearchCaseSensitive} onChange={(event) => setTerminalSearchCaseSensitive(event.target.checked)} /> Aa</label><button type="button" aria-label={t("Previous terminal match")} title={t("Previous match")} onClick={() => findTerminalMatch("previous")} disabled={!terminalSearchQuery}><ArrowUpFromLine size={13} /></button><button type="button" aria-label={t("Next terminal match")} title={t("Next match")} onClick={() => findTerminalMatch("next")} disabled={!terminalSearchQuery}><ArrowDownToLine size={13} /></button><button type="button" aria-label={t("Close terminal search")} title={t("Close search")} onClick={closeTerminalSearch}><X size={14} /></button></div>}
                   {macroRecording && <div className="macro-recording-banner" role="alert"><Radio size={15} /><div><strong>{t("RECORDING INPUT · {label}", { label: macroRecording.terminalLabel })}</strong><span>{t("Only terminal input is captured locally. Do not type passwords, tokens, or private keys.")}</span></div><button type="button" className="danger-button" onClick={stopMacroRecording}><Square size={13} /> {t("Stop recording")}</button></div>}
                   {activeBroadcastTargets && <div className="broadcast-banner" role="alert">
                     <ShieldAlert size={15} />
@@ -5105,7 +5105,7 @@ function App() {
                 <div className="machine-card">
                 <div className="machine-icon"><Server size={18} /></div>
                 <div><div className="machine-name">{remoteHost ?? t("This computer")}</div><div className="machine-detail">{remoteHost ? (remoteProtocol === "telnet" ? t("Telnet · unencrypted") : remoteProtocol === "serial" ? t("Serial · device") : remoteProtocol === "rdp" ? t("RDP · isolated helper") : remoteProtocol === "vnc" ? t("VNC · isolated helper") : t("SSH · verified transport")) : t("Local terminal")}</div></div>
-                <span className={`machine-live machine-state-${terminalStatus}`}>{terminalStatus === "connected" ? "LIVE" : terminalStatus.toUpperCase()}</span>
+                <span className={`machine-live machine-state-${terminalStatus}`}>{terminalStatus === "connected" ? t("LIVE") : terminalStatus.toUpperCase()}</span>
               </div>
               <div className="rail-group"><div className="rail-label">{t("Runtime")}</div><Metric label={t("Surface")} value={remoteProtocol === "rdp" || remoteProtocol === "vnc" ? "remote desktop" : remoteHost ? "remote shell" : localShellLabel(activeTerminal?.localTarget) ?? t("Local shell")} /><Metric label={t("Renderer")} value={remoteProtocol === "rdp" || remoteProtocol === "vnc" ? t("RGBA framebuffer") : "xterm-256color"} /><Metric label={t("Process")} value={terminalStatus === "connected" ? "running" : "idle"} /></div>
 
@@ -5521,7 +5521,7 @@ function RemoteFilesView({ docked, entries, path, status, error, localDropActive
         <button className="outline-button" aria-label={t("New folder")} title={t("New folder")} onClick={onCreateDirectory} disabled={status !== "ready"}><FolderPlus size={14} /><span>{t("New folder")}</span></button>
         <button className="outline-button" aria-label={t("Upload files")} title={t("Upload files")} onClick={() => onUpload(transferProtocol, "files")} disabled={status !== "ready"}><Upload size={14} /><span>{t("Upload files")}</span></button>
         <button className="outline-button" aria-label={t("Upload folder")} title={t("Upload folder")} onClick={() => onUpload("sftp", "directory")} disabled={status !== "ready"}><FolderUp size={14} /><span>{t("Upload folder")}</span></button>
-        <button className="outline-button" aria-label={t("Refresh directory")} title={t("Refresh directory")} onClick={() => onNavigate(path)} disabled={status === "loading" || status === "idle"}><RefreshCw size={14} /><span>{status === "loading" ? "Refreshing" : "Refresh"}</span></button>
+        <button className="outline-button" aria-label={t("Refresh directory")} title={t("Refresh directory")} onClick={() => onNavigate(path)} disabled={status === "loading" || status === "idle"}><RefreshCw size={14} /><span>{status === "loading" ? t("Refreshing") : t("Refresh")}</span></button>
       </div>
     </div>
     <div className="remote-files-meta"><span>{status === "ready" ? visibleEntries.length === entries.length ? t("{count, plural, one {# entry} other {# entries}}", { count: entries.length }) : t("{shown} of {total} entries", { shown: visibleEntries.length, total: entries.length }) : status === "error" ? t("Unable to list directory") : status === "idle" ? t("Waiting for SSH connection") : t("Loading files")}</span>{!docked && <span className="remote-files-safe"><ShieldCheck size={13} /> {t("Native transport · bounded transfers")}</span>}</div>
@@ -5545,7 +5545,7 @@ function RemoteFilesView({ docked, entries, path, status, error, localDropActive
       {status === "ready" && entries.length === 0 && <div className="remote-files-empty">{t("This directory is empty.")}</div>}
     </div>
     {transfers.length > 0 && <TransferPanel transfers={transfers} onCancelTransfer={onCancelTransfer} onRetryTransfer={onRetryTransfer} />}
-    {!docked && <div className="remote-files-note">SFTP is the default and supports bounded recursive transfers. SCP is available for single-file compatibility transfers; directories always use SFTP. Individual files commit from temporary local or remote paths, and cancellation never presents a partial local file as complete.</div>}
+    {!docked && <div className="remote-files-note">{t("SFTP is the default and supports bounded recursive transfers. SCP is available for single-file compatibility transfers; directories always use SFTP. Individual files commit from temporary local or remote paths, and cancellation never presents a partial local file as complete.")}</div>}
   </section>;
 }
 
@@ -5682,7 +5682,7 @@ function TransferManagerView({ transfers, onCancelTransfer, onRetryTransfer }: {
     <div className="transfer-manager-heading"><div><span className="eyebrow">{t("WORKSPACE / TRANSFERS")}</span><strong>{t("Global transfer manager")}</strong><p>{t("All SFTP and SCP jobs share one bounded queue. Each job can be cancelled without presenting a partial file as complete.")}</p></div><div className="transfer-manager-summary"><span><b>{active}</b> active</span><span><b>{completed}</b> completed</span><span><b>{transfers.length}</b> retained</span></div></div>
     <div className="transfer-manager-meta"><span>{t("Latest jobs across every SSH session")}</span><span className="remote-files-safe"><ShieldCheck size={13} /> {t("Native transport · bounded concurrency")}</span></div>
     <TransferPanel transfers={transfers} onCancelTransfer={onCancelTransfer} onRetryTransfer={onRetryTransfer} />
-    <div className="transfer-manager-note">Transfers are retained in memory for the current application run. Source and destination paths are displayed for operator review; secrets are never included in transfer events.</div>
+    <div className="transfer-manager-note">{t("Transfers are retained in memory for the current application run. Source and destination paths are displayed for operator review; secrets are never included in transfer events.")}</div>
   </section>;
 }
 
@@ -5740,7 +5740,7 @@ function TunnelDialog({ kind, onClose, onStart }: { kind: "local" | "remote" | "
       <div className="session-editor-heading"><div><span className="eyebrow">{t("SSH / PORT FORWARDING")}</span><h2>{title}</h2><p>{kind === "remote" ? t("Listen on the SSH server and reach a service from this computer.") : kind === "dynamic" ? t("Create a local SOCKS5 listener through this SSH session.") : t("Listen on this computer and reach a service from the SSH server.")}</p></div><button type="button" className="icon-button" aria-label={t("Close tunnel dialog")} disabled={busy} onClick={onClose}><X size={17} /></button></div>
       <div className="quick-connect-grid">
         <label>{kind === "remote" ? t("Remote bind host") : t("Local bind host")}<input data-initial-focus required value={bindHost} onChange={(event) => setBindHost(event.target.value)} /></label>
-        <label>Bind port (0 = automatic)<input required inputMode="numeric" value={bindPort} onChange={(event) => setBindPort(event.target.value)} /></label>
+        <label>{t("Bind port (0 = automatic)")}<input required inputMode="numeric" value={bindPort} onChange={(event) => setBindPort(event.target.value)} /></label>
         {kind !== "dynamic" && <><label>{kind === "remote" ? t("Local target host") : t("Remote target host")}<input required value={targetHost} onChange={(event) => setTargetHost(event.target.value)} /></label><label>{t("Target port")}<input required inputMode="numeric" value={targetPort} onChange={(event) => setTargetPort(event.target.value)} /></label></>}
       </div>
       <p className="quick-connect-hint">{t("Loopback is the default. Choose a broader bind address only when you intend to expose the listener.")}</p>
@@ -5776,7 +5776,7 @@ function RemoteMonitorView({ snapshot, status, error, live, intervalSeconds, onL
   const memoryUsed = snapshot?.memoryTotalBytes != null && snapshot.memoryAvailableBytes != null
     ? Math.max(0, snapshot.memoryTotalBytes - snapshot.memoryAvailableBytes)
     : null;
-  const statusLabel = status === "loading" ? "Collecting" : status === "ready" ? t("Snapshot ready") : status === "error" ? "Unavailable" : "Ready";
+  const statusLabel = status === "loading" ? t("Collecting") : status === "ready" ? t("Snapshot ready") : status === "error" ? t("Unavailable") : "Ready";
   return <section className="remote-monitor" aria-label={t("Remote system monitor")}>
     <div className="remote-monitor-toolbar">
       <div><span className="eyebrow">{t("SSH / SYSTEM SNAPSHOT")}</span><strong>{t("Remote system monitor")}</strong><p>{t("Collect a bounded read-only snapshot through the active SSH connection. Live refresh is opt-in and stops when this view closes.")}</p></div>
@@ -5784,14 +5784,14 @@ function RemoteMonitorView({ snapshot, status, error, live, intervalSeconds, onL
     </div>
     {error && <div className="connect-error remote-monitor-error" role="alert"><CircleX size={14} /><span>{error}</span></div>}
     {snapshot ? <>
-      <div className="remote-monitor-identity"><div><span>{t("Host")}</span><strong>{snapshot.hostname ?? t("Unknown host")}</strong></div><div><span>{t("Kernel")}</span><strong>{snapshot.kernel ?? "Unavailable"}</strong></div><div><span>{t("Metrics")}</span><strong>{snapshot.supportedMetrics.length} available</strong></div></div>
+      <div className="remote-monitor-identity"><div><span>{t("Host")}</span><strong>{snapshot.hostname ?? t("Unknown host")}</strong></div><div><span>{t("Kernel")}</span><strong>{snapshot.kernel ?? t("Unavailable")}</strong></div><div><span>{t("Metrics")}</span><strong>{snapshot.supportedMetrics.length} available</strong></div></div>
       <div className="remote-monitor-grid">
         <MonitorMetric label={t("Uptime")} value={formatDuration(snapshot.uptimeSeconds)} detail="remote clock" />
-        <MonitorMetric label={t("Load average")} value={snapshot.loadAverage ? snapshot.loadAverage.map((value) => value.toFixed(2)).join(" · ") : "Unavailable"} detail="1 / 5 / 15 min where supported" />
-        <MonitorMetric label={t("Memory")} value={memoryUsed != null && snapshot.memoryTotalBytes != null ? `${formatBytes(memoryUsed)} / ${formatBytes(snapshot.memoryTotalBytes)}` : "Unavailable"} detail="used / total" />
-        <MonitorMetric label={t("Available memory")} value={snapshot.memoryAvailableBytes != null ? formatBytes(snapshot.memoryAvailableBytes) : "Unavailable"} detail="best-effort capability" />
-        <MonitorMetric label={t("Root disk")} value={snapshot.rootDiskUsedPercent != null ? `${snapshot.rootDiskUsedPercent}% used` : "Unavailable"} detail="/ filesystem" />
-        <MonitorMetric label={t("Processes")} value={snapshot.processCount != null ? snapshot.processCount.toLocaleString() : "Unavailable"} detail="visible process count" />
+        <MonitorMetric label={t("Load average")} value={snapshot.loadAverage ? snapshot.loadAverage.map((value) => value.toFixed(2)).join(" · ") : t("Unavailable")} detail="1 / 5 / 15 min where supported" />
+        <MonitorMetric label={t("Memory")} value={memoryUsed != null && snapshot.memoryTotalBytes != null ? `${formatBytes(memoryUsed)} / ${formatBytes(snapshot.memoryTotalBytes)}` : t("Unavailable")} detail="used / total" />
+        <MonitorMetric label={t("Available memory")} value={snapshot.memoryAvailableBytes != null ? formatBytes(snapshot.memoryAvailableBytes) : t("Unavailable")} detail="best-effort capability" />
+        <MonitorMetric label={t("Root disk")} value={snapshot.rootDiskUsedPercent != null ? `${snapshot.rootDiskUsedPercent}% used` : t("Unavailable")} detail="/ filesystem" />
+        <MonitorMetric label={t("Processes")} value={snapshot.processCount != null ? snapshot.processCount.toLocaleString() : t("Unavailable")} detail="visible process count" />
       </div>
       <div className="remote-monitor-note"><ShieldCheck size={14} /><span>{t("Only a fixed, read-only metrics query is sent. Missing commands or platform-specific files produce unavailable fields instead of an assumed Linux result.")}</span></div>
     </> : <div className="remote-monitor-empty"><Gauge size={21} /><strong>{status === "error" ? t("No compatible metrics returned") : t("No snapshot yet")}</strong><span>{status === "error" ? t("The host may not expose the standard read-only capabilities.") : t("Refresh to request a one-shot snapshot from this SSH session.")}</span></div>}
@@ -5840,7 +5840,7 @@ function NetworkDiagnosticsView({ host, port, timeout, status, addresses, result
   onStartScan: () => void;
   onCancelScan: () => void;
 }) {
-  const statusLabel = status === "running" ? "Running" : status === "ready" ? "Ready" : status === "error" ? t("Needs attention") : "Idle";
+  const statusLabel = status === "running" ? t("Running") : status === "ready" ? t("Ready") : status === "error" ? t("Needs attention") : t("Idle");
   const scanActive = scanStatus === "running";
   const diagnosticActive = diagnosticStatus === "running";
   const scanProgress = scanTotal > 0 ? Math.min(100, Math.round((scanScanned / scanTotal) * 100)) : 0;
@@ -5855,21 +5855,21 @@ function NetworkDiagnosticsView({ host, port, timeout, status, addresses, result
       <label>{t("Timeout ms")}<input inputMode="numeric" pattern="[0-9]+" value={timeout} onChange={(event) => onTimeoutChange(event.target.value)} /></label>
     </div>
     <div className="diagnostics-actions"><button className="outline-button" onClick={onResolve} disabled={status === "running" || diagnosticActive}><Search size={14} /> {t("Resolve DNS")}</button><button className="primary-button" onClick={onCheckTcp} disabled={status === "running" || diagnosticActive}><Network size={14} /> {t("Check TCP port")}</button><button className="outline-button" onClick={onInspectFingerprint} disabled={status === "running" || diagnosticActive}><KeyRound size={14} /> {t("Inspect SSH key")}</button><button className="outline-button" onClick={onPing} disabled={diagnosticActive}><Radio size={14} /> {t("Ping")}</button><button className="outline-button" onClick={onTraceroute} disabled={diagnosticActive}><Activity size={14} /> {t("Traceroute")}</button>{diagnosticActive && <button className="outline-button danger-button" onClick={onCancelDiagnostic}><CircleX size={14} /> {t("Cancel {kind}", { kind: diagnosticKind ?? "" })}</button>}</div>
-    <div className="diagnostics-trace-options"><label>{t("Traceroute max hops")}<input inputMode="numeric" pattern="[0-9]+" value={traceMaxHops} onChange={(event) => onTraceMaxHopsChange(event.target.value)} disabled={diagnosticActive} /><small>1–32 hops; platform permissions may limit results.</small></label></div>
+    <div className="diagnostics-trace-options"><label>{t("Traceroute max hops")}<input inputMode="numeric" pattern="[0-9]+" value={traceMaxHops} onChange={(event) => onTraceMaxHopsChange(event.target.value)} disabled={diagnosticActive} /><small>{t("1–32 hops; platform permissions may limit results.")}</small></label></div>
     {error && <div className="connect-error diagnostics-error" role="alert"><CircleX size={14} /><span>{error}</span></div>}
     <div className="diagnostics-results">
       <article className="diagnostic-card"><div className="diagnostic-card-heading"><span className="eyebrow">{t("DNS / ADDRESSES")}</span><Search size={15} /></div><h3>{addresses.length > 0 ? t("{count, plural, one {# address} other {# addresses}}", { count: addresses.length }) : t("No lookup yet")}</h3>{addresses.length > 0 ? <div className="diagnostic-addresses">{addresses.map((address) => <code key={address}>{address}</code>)}</div> : <p>{t("Enter a target and run an explicit lookup. Results are kept in this view only.")}</p>}</article>
-      <article className="diagnostic-card"><div className="diagnostic-card-heading"><span className="eyebrow">{t("TCP / REACHABILITY")}</span><Network size={15} /></div>{result ? <><h3>{result.host}:{result.port}</h3><div className={`diagnostic-result diagnostic-result-${result.status}`}><span /> {result.status === "open" ? "Open" : result.status === "closed" ? "Closed" : result.status === "timed-out" ? t("Timed out") : "Failed"}</div><p>The result describes TCP reachability only; it does not authenticate or identify the service.</p></> : <><h3>{t("No TCP check yet")}</h3><p>{t("Choose a port explicitly, then run a bounded connection check.")}</p></>}</article>
+      <article className="diagnostic-card"><div className="diagnostic-card-heading"><span className="eyebrow">{t("TCP / REACHABILITY")}</span><Network size={15} /></div>{result ? <><h3>{result.host}:{result.port}</h3><div className={`diagnostic-result diagnostic-result-${result.status}`}><span /> {result.status === "open" ? t("Open") : result.status === "closed" ? t("Closed") : result.status === "timed-out" ? t("Timed out") : t("Failed")}</div><p>{t("The result describes TCP reachability only; it does not authenticate or identify the service.")}</p></> : <><h3>{t("No TCP check yet")}</h3><p>{t("Choose a port explicitly, then run a bounded connection check.")}</p></>}</article>
       <article className="diagnostic-card"><div className="diagnostic-card-heading"><span className="eyebrow">{t("SSH / HOST KEY")}</span><KeyRound size={15} /></div>{fingerprint ? <><h3>{fingerprint.host}:{fingerprint.port}</h3><div className="diagnostic-fingerprint"><code>{fingerprint.fingerprint}</code></div><p>{t("Observed during one unauthenticated SSH handshake. Nothing was added to known_hosts.")}</p></> : <><h3>{t("No SSH key observed")}</h3><p>{t("Inspect an explicit SSH target to read its server fingerprint without using credentials.")}</p></>}</article>
       <article className="diagnostic-card"><div className="diagnostic-card-heading"><span className="eyebrow">{t("ICMP / PING")}</span><Radio size={15} /></div>{pingResult ? <><h3>{pingResult.reachable ? t("Reachable") : t("No reply")}</h3><div className={`diagnostic-result ${pingResult.reachable ? "diagnostic-result-open" : "diagnostic-result-closed"}`}><span /> {t("{ms} ms observed", { ms: pingResult.elapsedMs })}</div><p>{t("One platform-native echo request was sent to the explicit target.")}</p></> : <><h3>{t("No ping yet")}</h3><p>{t("Ping uses one bounded platform-native probe and can be cancelled.")}</p></>}</article>
       <article className="diagnostic-card"><div className="diagnostic-card-heading"><span className="eyebrow">{t("PATH / TRACEROUTE")}</span><Activity size={15} /></div>{tracerouteResult ? <><h3>{tracerouteResult.reached ? t("Destination reached") : t("Path incomplete")}</h3><div className={`diagnostic-result ${tracerouteResult.reached ? "diagnostic-result-open" : "diagnostic-result-timed-out"}`}><span /> {t("{count} hop lines · {ms} ms", { count: tracerouteResult.hops.length, ms: tracerouteResult.elapsedMs })}</div><pre className="diagnostic-hops">{tracerouteResult.hops.length > 0 ? tracerouteResult.hops.join("\n") : t("No hop output returned.")}</pre></> : <><h3>{t("No route trace yet")}</h3><p>{t("Traceroute is bounded to the selected maximum hops and timeout.")}</p></>}</article>
     </div>
     <section className="diagnostics-scan" aria-label={t("Bounded TCP port scan")}>
-      <div className="diagnostics-scan-heading"><div><span className="eyebrow">{t("TCP / BOUNDED SCAN")}</span><h3>{t("Scan an explicit range")}</h3><p>{t("Maximum 4096 ports, maximum 128 concurrent checks, and a visible cancellation control.")}</p></div><span className={`diagnostics-scan-state scan-${scanStatus}`}>{scanStatus === "idle" ? "Ready" : scanStatus}</span></div>
+      <div className="diagnostics-scan-heading"><div><span className="eyebrow">{t("TCP / BOUNDED SCAN")}</span><h3>{t("Scan an explicit range")}</h3><p>{t("Maximum 4096 ports, maximum 128 concurrent checks, and a visible cancellation control.")}</p></div><span className={`diagnostics-scan-state scan-${scanStatus}`}>{scanStatus === "idle" ? t("Ready") : scanStatus}</span></div>
       <div className="diagnostics-scan-fields"><label>{t("Start port")}<input inputMode="numeric" pattern="[0-9]+" value={scanStart} onChange={(event) => onScanStartChange(event.target.value)} disabled={scanActive} /></label><label>{t("End port")}<input inputMode="numeric" pattern="[0-9]+" value={scanEnd} onChange={(event) => onScanEndChange(event.target.value)} disabled={scanActive} /></label><label>{t("Concurrency")}<input inputMode="numeric" pattern="[0-9]+" value={scanConcurrency} onChange={(event) => onScanConcurrencyChange(event.target.value)} disabled={scanActive} /></label><div className="diagnostics-scan-action">{scanActive ? <button className="outline-button" onClick={onCancelScan}><CircleX size={14} /> {t("Cancel scan")}</button> : <button className="primary-button" onClick={onStartScan}><Search size={14} /> {t("Start bounded scan")}</button>}</div></div>
-      {(scanStatus !== "idle" || scanResults.length > 0) && <div className="diagnostics-scan-progress"><div className="diagnostics-progress-label"><span>{scanId ? `Scan ${scanId.slice(0, 8)}` : "Scan"}</span><strong>{scanScanned}/{scanTotal || "—"} · {scanProgress}%</strong></div><div className="diagnostics-progress-track"><span style={{ width: `${scanProgress}%` }} /></div><div className="diagnostics-open-results">{scanResults.length > 0 ? scanResults.filter((item) => item.status === "open").map((item) => <code key={item.port}>{item.port} open</code>) : <span>{t("No open ports reported yet.")}</span>}</div></div>}
+      {(scanStatus !== "idle" || scanResults.length > 0) && <div className="diagnostics-scan-progress"><div className="diagnostics-progress-label"><span>{scanId ? `Scan ${scanId.slice(0, 8)}` : t("Scan")}</span><strong>{scanScanned}/{scanTotal || "—"} · {scanProgress}%</strong></div><div className="diagnostics-progress-track"><span style={{ width: `${scanProgress}%` }} /></div><div className="diagnostics-open-results">{scanResults.length > 0 ? scanResults.filter((item) => item.status === "open").map((item) => <code key={item.port}>{item.port} open</code>) : <span>{t("No open ports reported yet.")}</span>}</div></div>}
     </section>
-    <div className="diagnostics-note"><ShieldCheck size={14} /><span>Safety boundary: target, range, hop limit, concurrency, timeout, and action are explicit. SSH key inspection uses no credentials, agent, personal key, or known_hosts file; results are diagnostics only.</span></div>
+    <div className="diagnostics-note"><ShieldCheck size={14} /><span>{t("Safety boundary: target, range, hop limit, concurrency, timeout, and action are explicit. SSH key inspection uses no credentials, agent, personal key, or known_hosts file; results are diagnostics only.")}</span></div>
   </section>;
 }
 
@@ -5975,7 +5975,7 @@ function HelpModal({ keyboard, onClose }: { keyboard: AppSettings["keyboard"]; o
       <div className="help-grid">
         <section className="help-section"><span className="settings-section-label">{t("Shortcuts")}</span><div className="help-shortcut"><span>{t("Quick connect")}</span><kbd>{formatShortcut(keyboard.quickConnect)}</kbd></div><div className="help-shortcut"><span>{t("Command palette")}</span><kbd>{formatShortcut(keyboard.commandPalette)}</kbd></div><div className="help-shortcut"><span>{t("New local terminal")}</span><kbd>{formatShortcut(keyboard.newTerminal)}</kbd></div><div className="help-shortcut"><span>{t("Close tab")}</span><kbd>{formatShortcut(keyboard.closeTab)}</kbd></div><div className="help-shortcut"><span>{t("Focus pane")}</span><kbd>{formatShortcut(keyboard.focusPane)}</kbd></div><div className="help-shortcut"><span>{t("Split right / down")}</span><kbd>{formatShortcut(keyboard.splitRight)} / {formatShortcut(keyboard.splitDown)}</kbd></div>{fixedShortcuts().map(([label, keys]) => <div className="help-shortcut" key={label}><span>{label}</span><kbd>{keys}</kbd></div>)}{!usesMacShortcuts() && <p>{t("Inside a terminal, plain Ctrl+letter keys go to the shell. Add Shift to use the app shortcut, for example Ctrl Shift N.")}</p>}<div className="help-shortcut"><span>{t("Emergency broadcast disable")}</span><kbd>{formatShortcut(keyboard.emergencyBroadcastDisable)} / Esc</kbd></div></section>
         <section className="help-section"><span className="settings-section-label">{t("Security boundary")}</span><p>{t("Credential references may appear in session configuration, but passwords, passphrases, private-key bytes, and agent material stay in the Rust/native layer.")}</p><p>{t("Remote terminal output is treated as untrusted text. Pasted multiline commands require confirmation by default.")}</p></section>
-        <section className="help-section"><span className="settings-section-label">{t("Protocol posture")}</span><p>{t("SSH provides host-key verification, native PTY, SFTP, forwarding, bounded reconnect, and cancellation. Telnet and serial are clearly marked as unencrypted transports.")}</p><p>RDP and VNC run behind controlled native helper boundaries; packaging and cross-platform interoperability remain explicit release gates.</p></section>
+        <section className="help-section"><span className="settings-section-label">{t("Protocol posture")}</span><p>{t("SSH provides host-key verification, native PTY, SFTP, forwarding, bounded reconnect, and cancellation. Telnet and serial are clearly marked as unencrypted transports.")}</p><p>{t("RDP and VNC run behind controlled native helper boundaries; packaging and cross-platform interoperability remain explicit release gates.")}</p></section>
         <section className="help-section"><span className="settings-section-label">{t("Safe testing")}</span><p>{t("Local validation uses temporary fixtures, synthetic credentials, and loopback services only. It does not inspect personal SSH directories, GitHub keys, your SSH agent, keychains, real hosts, or attached serial devices.")}</p></section>
       </div>
       <div className="session-editor-footer"><span className="remote-editor-safety"><ShieldCheck size={13} /> {t("No credentials are read by this help screen")}</span><div><button type="button" className="primary-button" onClick={onClose}>{t("Done")}</button></div></div>
@@ -6225,7 +6225,7 @@ function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, 
     <div className="credential-modal-body">
       <label>{t("SSH private key file")} <span className="optional">{t("optional · import into the reference above")}</span>
         <input value={keyFilePath} onChange={(event) => setKeyFilePath(event.target.value)} placeholder="~/.ssh/id_ed25519" autoComplete="off" />
-        <small>The file is read natively and stored in the selected backend (prefer the encrypted portable vault: system keyrings limit entry size). Then set the session's key path to vault:&lt;reference&gt;.</small>
+        <small>{t("The file is read natively and stored in the selected backend (prefer the encrypted portable vault: system keyrings limit entry size). Then set the session's key path to vault:<reference>.")}</small>
       </label>
       <div><button type="button" className="outline-button" onClick={() => void importKeyFile()} disabled={busy || !credentialId.trim() || !keyFilePath.trim() || (backend === "portable" && !portableReady)}><KeyRound size={13} /> {t("Import key file into vault")}</button></div>
       {importNotice && <small role="status">{importNotice}</small>}
@@ -6685,18 +6685,18 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             {session.protocol === "RDP" && <label>
               Domain <span className="optional">optional</span>
               <input value={desktopDomain} onChange={(event) => setDesktopDomain(event.target.value)} placeholder="WORKGROUP" />
-              <small>Passed as RDP session metadata; credentials remain opaque references.</small>
+              <small>{t("Passed as RDP session metadata; credentials remain opaque references.")}</small>
             </label>}
             {session.protocol === "RDP" && <label>
               Server certificate SHA-256 <span className="optional">optional</span>
               <input value={rdpPinnedCert} onChange={(event) => setRdpPinnedCert(event.target.value)} placeholder="AA:BB:CC:… (64 hex digits)" />
-              <small>Trusts exactly this certificate (Windows uses a self-signed one). Connect once to read its fingerprint in the error message.</small>
+              <small>{t("Trusts exactly this certificate (Windows uses a self-signed one). Connect once to read its fingerprint in the error message.")}</small>
             </label>}
             {session.protocol === "RDP" && <>
               <label>
                 Gateway endpoint <span className="optional">{t("optional · host:port")}</span>
                 <input value={gatewayEndpoint} onChange={(event) => setGatewayEndpoint(event.target.value)} placeholder="rdg.example.com:443" />
-                <small>Explicit RDS gateway only; no ambient system gateway settings are read.</small>
+                <small>{t("Explicit RDS gateway only; no ambient system gateway settings are read.")}</small>
               </label>
               <label>
                 Gateway username <span className="optional">{t("required with gateway")}</span>
@@ -6705,7 +6705,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
               <label className="quick-connect-wide">
                 Gateway credential reference <span className="optional">{t("required with gateway")}</span>
                 <input value={gatewayCredentialRef} onChange={(event) => setGatewayCredentialRef(event.target.value)} placeholder="rdg-password" autoComplete="off" />
-                <small>Separate opaque vault reference; it is delivered in a distinct native credential frame.</small>
+                <small>{t("Separate opaque vault reference; it is delivered in a distinct native credential frame.")}</small>
               </label>
             </>}
             <label>
@@ -6764,9 +6764,9 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
               <small>{t("Leave blank for the 15-second default. Enter 0 to disable keepalives.")}</small>
             </label>
             <label className="quick-connect-wide">
-              Remote environment <span className="optional">optional · NAME=value per line</span>
+              Remote environment <span className="optional">{t("optional · NAME=value per line")}</span>
               <textarea value={environmentText} onChange={(event) => setEnvironmentText(event.target.value)} placeholder={'TERM=xterm-256color\nLANG=C.UTF-8'} rows={4} />
-              <small>Applied only to this SSH shell. These values are session configuration, not vault secrets; do not put passwords or tokens here.</small>
+              <small>{t("Applied only to this SSH shell. These values are session configuration, not vault secrets; do not put passwords or tokens here.")}</small>
             </label>
             <label className="quick-connect-wide">
               Method
@@ -6786,7 +6786,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             {(authKind === "password" || authKind === "keyboardInteractive" || authKind === "privateKey") && <label className="quick-connect-wide">
               {authKind === "privateKey" ? t("Passphrase credential reference") : authKind === "keyboardInteractive" ? t("Response credential reference") : t("Credential reference")}
               <input value={credentialRef} onChange={(event) => setCredentialRef(event.target.value)} placeholder="ops-password" />
-              <small>Opaque identifier only; the secret is retrieved inside Rust when connecting.</small>
+              <small>{t("Opaque identifier only; the secret is retrieved inside Rust when connecting.")}</small>
               {credentialRef.trim() && IS_TAURI && <button type="button" className="outline-button" onClick={() => void replaceVaultSecret()}><KeyRound size={13} /> {t("Set or replace this secret…")}</button>}
               {secretNotice && <small role="status">{secretNotice}</small>}
             </label>}
@@ -6797,7 +6797,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
 
         {saveError && <div className="connect-error-inline" role="alert">{saveError}</div>}
         <div className="session-editor-footer">
-          <button type="button" className={`favorite-toggle ${favorite ? "selected" : ""}`} onClick={() => setFavorite((value) => !value)}><Star size={14} fill={favorite ? "currentColor" : "none"} /> {favorite ? "Favorite" : t("Add to favorites")}</button>
+          <button type="button" className={`favorite-toggle ${favorite ? "selected" : ""}`} onClick={() => setFavorite((value) => !value)}><Star size={14} fill={favorite ? "currentColor" : "none"} /> {favorite ? t("Favorite") : t("Add to favorites")}</button>
           <div><button type="button" className="outline-button" onClick={onClose} disabled={saving}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={saving || copying || !IS_TAURI}><CheckCircle2 size={14} /> {saving ? "Saving…" : t("Save changes")}</button></div>
         </div>
       </form>
@@ -6887,7 +6887,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
         </div>
 
         <div className="settings-section">
-          <span className="settings-section-label">General & appearance</span>
+          <span className="settings-section-label">{t("General & appearance")}</span>
           <div className="settings-grid">
             <label>{t("Theme")}<select value={theme} onChange={(event) => setTheme(event.target.value as AppSettings["general"]["theme"])}><option value="dark">{t("Dark")}</option><option value="light">{t("Light")}</option><option value="system">{t("System")}</option></select></label><label>{t("Language")}<select value={languagePreference} onChange={(event) => setLanguagePreference(event.target.value as LanguagePreference)}><option value="system">{t("System (default)")}</option><option value="en">English</option><option value="fr">Français</option></select></label>
             <label>{t("Font size")}<input type="number" min="8" max="32" value={fontSize} onChange={(event) => setFontSize(event.target.value)} /><small>{t("8–32 px.")}</small></label>
@@ -6921,15 +6921,15 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
         <div className="settings-section">
           <span className="settings-section-label">{t("Portable encrypted vault")}</span>
           <div className="settings-grid settings-vault-grid">
-            <div className="settings-vault-status"><strong>{portableVaultStatus?.enabled ? portableVaultStatus.unlocked ? "Unlocked" : portableVaultStatus.exists ? "Locked" : t("Not created") : "Unavailable"}</strong><small>{portableVaultStatus?.enabled ? t("File: {path} · copy this file to another computer to move your vault (same passphrase)", { path: portableVaultStatus.path }) : t("Portable mode activates only when portable.flag is beside the executable.")}</small></div>
-            <label>{t("Unlock passphrase")}<input type="password" value={portablePassphrase} onChange={(event) => setPortablePassphrase(event.target.value)} autoComplete="new-password" placeholder={t("Required for explicit vault action")} /><small>Cleared after the native operation; never returned to React.</small></label>
+            <div className="settings-vault-status"><strong>{portableVaultStatus?.enabled ? portableVaultStatus.unlocked ? t("Unlocked") : portableVaultStatus.exists ? t("Locked") : t("Not created") : t("Unavailable")}</strong><small>{portableVaultStatus?.enabled ? t("File: {path} · copy this file to another computer to move your vault (same passphrase)", { path: portableVaultStatus.path }) : t("Portable mode activates only when portable.flag is beside the executable.")}</small></div>
+            <label>{t("Unlock passphrase")}<input type="password" value={portablePassphrase} onChange={(event) => setPortablePassphrase(event.target.value)} autoComplete="new-password" placeholder={t("Required for explicit vault action")} /><small>{t("Cleared after the native operation; never returned to React.")}</small></label>
             <div className="settings-vault-actions">{portableVaultStatus?.enabled && !portableVaultStatus.unlocked && portableVaultStatus.exists ? <button type="button" className="outline-button" onClick={() => void runPortableAction(onPortableUnlock)} disabled={portableBusy || !portablePassphrase}>{t("Unlock")}</button> : null}{portableVaultStatus?.enabled && !portableVaultStatus.unlocked && !portableVaultStatus.exists ? <button type="button" className="outline-button" onClick={() => void runPortableAction(onPortableCreate)} disabled={portableBusy || !portablePassphrase}>{t("Create encrypted vault")}</button> : null}{portableVaultStatus?.unlocked && <button type="button" className="outline-button danger-button" onClick={() => void onPortableLock()} disabled={portableBusy}>{t("Lock vault")}</button>}</div>
           </div>
         </div>
 
         <div className="settings-section">
           <span className="settings-section-label">{t("Backup package")}</span>
-          <p className="settings-section-note">Move your whole setup to another computer: sessions, settings and secrets (passwords, SSH keys) in one file, encrypted with a password you choose. Importing merges with your current data and asks before replacing anything.</p>
+          <p className="settings-section-note">{t("Move your whole setup to another computer: sessions, settings and secrets (passwords, SSH keys) in one file, encrypted with a password you choose. Importing merges with your current data and asks before replacing anything.")}</p>
           <div className="settings-vault-actions"><button type="button" className="outline-button" onClick={() => onPackage("export")}><Download size={14} /> {t("Export package…")}</button><button type="button" className="outline-button" onClick={() => onPackage("import")}><Upload size={14} /> {t("Import package…")}</button></div>
         </div>
 
@@ -7201,9 +7201,9 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
               <>
                 <label className="quick-connect-wide">
                   {t("Device path")}
-                  <div className="serial-device-input"><input autoFocus required list="serial-device-options" value={serialDevice} onChange={(event) => setSerialDevice(event.target.value)} placeholder="/dev/tty.usbserial-… or COM3" /><button type="button" className="outline-button" onClick={() => void refreshSerialDevices()} disabled={serialDevicesLoading}>{serialDevicesLoading ? "Refreshing" : "Refresh"}</button></div>
+                  <div className="serial-device-input"><input autoFocus required list="serial-device-options" value={serialDevice} onChange={(event) => setSerialDevice(event.target.value)} placeholder="/dev/tty.usbserial-… or COM3" /><button type="button" className="outline-button" onClick={() => void refreshSerialDevices()} disabled={serialDevicesLoading}>{serialDevicesLoading ? t("Refreshing") : t("Refresh")}</button></div>
                   <datalist id="serial-device-options">{serialDevices.map((item) => <option key={item.device} value={item.device}>{item.kind}</option>)}</datalist>
-                  <small>Refresh is explicit and reads port metadata only; manual entry remains available.</small>
+                  <small>{t("Refresh is explicit and reads port metadata only; manual entry remains available.")}</small>
                   {serialDevicesError && <small className="connect-error-inline" role="alert">{serialDevicesError}</small>}
                 </label>
                 <label>
@@ -7257,7 +7257,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                 <label>
                   Host
                   <input ref={hostInput} required value={host} onChange={(event) => setHost(event.target.value)} placeholder="bastion.example.com" />
-                  {protocol === "rdp" ? <small>RDP accepts a hostname or IP through native certificate validation; untrusted certificates fail closed. Real-server interoperability remains experimental.</small> : protocol === "vnc" ? <small>{allowInsecureVnc ? t("Unencrypted TCP is explicitly enabled for this target; prefer an SSH tunnel or TLS-capable VNC server.") : t("Safe default: use 127.0.0.1 or ::1, including a local SSH-tunnel endpoint. Remote targets stay blocked until you opt in.")}</small> : null}
+                  {protocol === "rdp" ? <small>{t("RDP accepts a hostname or IP through native certificate validation; untrusted certificates fail closed. Real-server interoperability remains experimental.")}</small> : protocol === "vnc" ? <small>{allowInsecureVnc ? t("Unencrypted TCP is explicitly enabled for this target; prefer an SSH tunnel or TLS-capable VNC server.") : t("Safe default: use 127.0.0.1 or ::1, including a local SSH-tunnel endpoint. Remote targets stay blocked until you opt in.")}</small> : null}
                 </label>
                 <label>
                   Port
@@ -7337,9 +7337,9 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                       <small>{t("Leave blank for the 15-second default. Enter 0 to disable keepalives.")}</small>
                     </label>
                     <label className="quick-connect-wide">
-                      Remote environment <span className="optional">optional · NAME=value per line</span>
+                      Remote environment <span className="optional">{t("optional · NAME=value per line")}</span>
                       <textarea value={environmentText} onChange={(event) => setEnvironmentText(event.target.value)} placeholder={'TERM=xterm-256color\nLANG=C.UTF-8'} rows={4} />
-                      <small>Applied only to this SSH shell. These values are session configuration, not vault secrets; do not put passwords or tokens here.</small>
+                      <small>{t("Applied only to this SSH shell. These values are session configuration, not vault secrets; do not put passwords or tokens here.")}</small>
                     </label>
                     <label className="quick-connect-wide quick-connect-check-row">
                       <input type="checkbox" checked={x11Enabled} onChange={(event) => setX11Enabled(event.target.checked)} />
@@ -7373,13 +7373,13 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                     {protocol === "rdp" && <label className="quick-connect-wide">
                       Server certificate SHA-256 <span className="optional">optional</span>
                       <input value={pinnedFingerprint} onChange={(event) => setPinnedFingerprint(event.target.value)} placeholder="AA:BB:CC:… (64 hex digits)" />
-                      <small>Windows presents a self-signed certificate. Connect once: the error shows its fingerprint; paste it here to trust exactly that certificate.</small>
+                      <small>{t("Windows presents a self-signed certificate. Connect once: the error shows its fingerprint; paste it here to trust exactly that certificate.")}</small>
                     </label>}
                     {protocol === "rdp" && <>
                       <label>
                         Gateway endpoint <span className="optional">{t("optional · host:port")}</span>
                         <input value={gatewayEndpoint} onChange={(event) => setGatewayEndpoint(event.target.value)} placeholder="rdg.example.com:443" />
-                        <small>Explicit RDS gateway only; system gateway settings are never discovered.</small>
+                        <small>{t("Explicit RDS gateway only; system gateway settings are never discovered.")}</small>
                       </label>
                       <label>
                         Gateway username <span className="optional">{t("required with gateway")}</span>
@@ -7388,7 +7388,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                       <label className="quick-connect-wide">
                         Gateway credential reference <span className="optional">{t("required with gateway")}</span>
                         <input value={gatewayCredentialId} onChange={(event) => setGatewayCredentialId(event.target.value)} placeholder="rdg-password" autoComplete="off" />
-                        <small>Separate opaque vault reference; the secret is sent only through the native helper pipe.</small>
+                        <small>{t("Separate opaque vault reference; the secret is sent only through the native helper pipe.")}</small>
                       </label>
                     </>}
                     <label className="quick-connect-wide">
@@ -7399,7 +7399,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                     {protocol === "rdp" && <label className="quick-connect-wide">
                       Password <span className="optional">{t("this connection only · not saved")}</span>
                       <input type="password" value={desktopPassword} onChange={(event) => setDesktopPassword(event.target.value)} autoComplete="off" placeholder={t("Used instead of a vault reference")} />
-                      <small>Kept in memory only for this connection; saving the session never stores it.</small>
+                      <small>{t("Kept in memory only for this connection; saving the session never stores it.")}</small>
                     </label>}
                     <label>
                       Width
@@ -7435,7 +7435,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                       <input type="number" min="0" max="10" step="1" value={desktopReconnectAttempts} onChange={(event) => setDesktopReconnectAttempts(event.target.value)} />
                       <small>{t("0–10 retries after an active connection is lost.")}</small>
                     </label>
-                    {protocol === "rdp" && <div className="quick-connect-wide quick-connect-hint"><ShieldCheck size={14} /><span>Audio redirection is not enabled in the current helper yet; the connection will use video and input only.</span></div>}
+                    {protocol === "rdp" && <div className="quick-connect-wide quick-connect-hint"><ShieldCheck size={14} /><span>{t("Audio redirection is not enabled in the current helper yet; the connection will use video and input only.")}</span></div>}
                     <div className="quick-connect-wide quick-connect-hint"><ShieldCheck size={14} /><span>{protocol === "rdp" ? t("RDP accepts a hostname or IP and uses native platform certificate validation; untrusted certificates fail closed. Real-server and Windows interoperability remain experimental.") : allowInsecureVnc ? t("VNC plaintext TCP is enabled only by this explicit opt-in. Prefer an SSH tunnel or TLS-capable VNC server; McFlyConnect does not add encryption.") : t("VNC defaults to IP-literal loopback targets and legacy transport; use a protected tunnel for a remote server, or explicitly opt in to unencrypted TCP.")}</span></div>
                   </>
                 ) : (
