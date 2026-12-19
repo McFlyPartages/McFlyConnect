@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 export type ObservedHostKey = { host: string; port: number; fingerprint: string };
 type Trust = { host: string; port: number; knownHostsPath?: string; pinnedFingerprint?: string };
 type SavedTrust = { known_hosts_path?: string | null; pinned_fingerprint?: string | null };
@@ -7,7 +8,7 @@ const untrusted = (target: SavedTrust) => !target.known_hosts_path && !target.pi
 
 export function hostKeyQuestion(keys: Array<ObservedHostKey & { sessions?: string[] }>): string {
   const list = keys.map(({ host, port, fingerprint, sessions = [] }) => `${host}:${port}${sessions.length > 0 ? ` (${sessions.join(", ")})` : ""}\n${fingerprint}`).join("\n\n");
-  return `You have not connected here before:\n\n${list}\n\nIf you can, check each fingerprint with the server's administrator. McFlyConnect remembers it and refuses to connect if it ever changes.`;
+  return t("You have not connected here before:\n\n{list}\n\nIf you can, check each fingerprint with the server's administrator. McFlyConnect remembers it and refuses to connect if it ever changes.", { list });
 }
 
 /** Pins the key on the one hop that presented it. Never replaces an existing trust source. */

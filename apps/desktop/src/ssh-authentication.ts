@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { promptText } from "./text-prompt.ts";
+import { t } from "./i18n.ts";
 
 export type SshAuthEvent =
   | { event: "closed"; requestId: string }
@@ -39,7 +40,7 @@ export function createSshAuthHandler(onError: (message: string) => void): (event
         try {
           for (const prompt of event.prompts) {
             const response = await promptText(
-              [`SSH login: ${event.username}@${event.host}:${event.port}`, event.name && `Server challenge: ${event.name}`, event.instructions, event.name || event.instructions ? `Server prompt: ${prompt}` : prompt].filter(Boolean).join("\n"),
+              [t("SSH login: {username}@{host}:{port}", { username: event.username, host: event.host, port: event.port }), event.name && t("Server challenge: {name}", { name: event.name }), event.instructions, event.name || event.instructions ? t("Server prompt: {prompt}", { prompt }) : prompt].filter(Boolean).join("\n"),
               "", { secret: true, signal: controller.signal },
             );
             if (response === null) {
@@ -51,7 +52,7 @@ export function createSshAuthHandler(onError: (message: string) => void): (event
           if (!controller.signal.aborted) await invoke("ssh_authentication_answer", { requestId: event.requestId, responses });
         } catch {
           if (!controller.signal.aborted) {
-            onError("SSH authentication could not continue. Reconnect explicitly to try again.");
+            onError(t("SSH authentication could not continue. Reconnect explicitly to try again."));
             await invoke("ssh_authentication_answer", { requestId: event.requestId, responses: null }).catch(() => undefined);
           }
         } finally {
@@ -74,7 +75,7 @@ export function createSshAuthHandler(onError: (message: string) => void): (event
       cleanup();
       controller.abort();
       void invoke("ssh_authentication_answer", { requestId: event.requestId, responses: null })
-        .catch(() => onError("SSH authentication could not continue. Reconnect explicitly to try again."));
+        .catch(() => onError(t("SSH authentication could not continue. Reconnect explicitly to try again.")));
     }
   };
 }

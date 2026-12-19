@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 export function usesMacShortcuts(): boolean {
   return typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 }
@@ -37,15 +38,15 @@ export function matchesTerminalShortcut(event: KeyboardEvent, shortcut: string):
 export function fixedShortcuts(): Array<[string, string]> {
   const mac = usesMacShortcuts();
   return [
-    ["Go to tab 1–9", mac ? "⌃ 1–9" : "Alt 1–9"],
-    ["Move tab left / right", `${formatShortcut("Ctrl+Shift+PageUp")} / ${formatShortcut("PageDown")}`],
-    ["Rename tab", formatShortcut("Mod+Shift+R")],
-    ["Reopen closed tab", formatShortcut("Mod+Shift+T")],
-    ["Move between panes", `${formatShortcut(mac ? "Mod+Alt" : "Alt")} Arrow`],
-    ["Resize pane", `${formatShortcut(mac ? "Mod+Ctrl" : "Alt+Shift")} Arrow`],
-    ["Swap with next pane", formatShortcut("Mod+Shift+X")],
-    ["Broadcast input", formatShortcut("Mod+Shift+D")],
-    ["Focus mode", formatShortcut("Mod+Shift+Enter")],
-    ...(mac ? [] : [["Copy / paste in terminal", "Ctrl Shift C / Ctrl Shift V"] as [string, string]]),
+    [t("Go to tab 1–9"), mac ? "⌃ 1–9" : "Alt 1–9"],
+    [t("Move tab left / right"), `${formatShortcut("Ctrl+Shift+PageUp")} / ${formatShortcut("PageDown")}`],
+    [t("Rename tab"), formatShortcut("Mod+Shift+R")],
+    [t("Reopen closed tab"), formatShortcut("Mod+Shift+T")],
+    [t("Move between panes"), `${formatShortcut(mac ? "Mod+Alt" : "Alt")} Arrow`],
+    [t("Resize pane"), `${formatShortcut(mac ? "Mod+Ctrl" : "Alt+Shift")} Arrow`],
+    [t("Swap with next pane"), formatShortcut("Mod+Shift+X")],
+    [t("Broadcast input"), formatShortcut("Mod+Shift+D")],
+    [t("Focus mode"), formatShortcut("Mod+Shift+Enter")],
+    ...(mac ? [] : [[t("Copy / paste in terminal"), "Ctrl Shift C / Ctrl Shift V"] as [string, string]]),
   ];
 }

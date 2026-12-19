@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 export type MacroKey = "enter" | "escape" | "tab" | "backspace" | "ctrlC" | "ctrlD" | "arrowUp" | "arrowDown" | "arrowLeft" | "arrowRight";
 export type MacroApprovalPolicy = "beforeRun" | "eachAction";
 
@@ -121,8 +122,8 @@ export function createRecordedMacroDraft(
   if (recording.actions.length === 0) return null;
   return {
     id,
-    title: `Recorded · ${recording.terminalLabel}`,
-    description: "Captured terminal input. Review every action before saving or running.",
+    title: t("Recorded · {label}", { label: recording.terminalLabel }),
+    description: t("Captured terminal input. Review every action before saving or running."),
     tags: ["recorded"],
     actions: recording.actions,
     approval: "eachAction",

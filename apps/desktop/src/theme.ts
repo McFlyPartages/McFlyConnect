@@ -1,20 +1,21 @@
 import type { ITheme } from "@xterm/xterm";
+import { msg } from "./i18n.ts";
 
 export type ColorTheme = "dark" | "light";
 export type ThemePreference = ColorTheme | "system";
 
 export const terminalFonts = {
-  default: { label: "Default monospace", family: '"JetBrains Mono", "SFMono-Regular", Consolas, monospace' },
+  default: { label: msg("Default monospace"), family: '"JetBrains Mono", "SFMono-Regular", Consolas, monospace' },
   menlo: { label: "Menlo", family: 'Menlo, Monaco, "DejaVu Sans Mono", monospace' },
   consolas: { label: "Consolas", family: 'Consolas, "Cascadia Mono", "Liberation Mono", monospace' },
-  monospace: { label: "System monospace", family: "monospace" },
+  monospace: { label: msg("System monospace"), family: "monospace" },
 };
 
 export const terminalPaletteLabels = {
-  follow: "Follow workspace theme",
-  dark: "Dark",
-  light: "Light",
-  highContrast: "High contrast",
+  follow: msg("Follow workspace theme"),
+  dark: msg("Dark"),
+  light: msg("Light"),
+  highContrast: msg("High contrast"),
 };
 
 export type TerminalAppearance = {

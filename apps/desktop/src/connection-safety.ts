@@ -1,5 +1,8 @@
-export const EXPERIMENTAL_VNC_TARGET_ERROR =
-  "VNC defaults to loopback IPs (127.0.0.1 or ::1). Explicitly enable unencrypted TCP for a remote target.";
+import { msg, tText } from "./i18n.ts";
+
+export const EXPERIMENTAL_VNC_TARGET_ERROR = msg(
+  "VNC defaults to loopback IPs (127.0.0.1 or ::1). Explicitly enable unencrypted TCP for a remote target.",
+);
 
 /**
  * This helper is intentionally limited to literal IP checks. RDP hostnames
@@ -24,7 +27,7 @@ export function experimentalDesktopTargetError(
   allowInsecureVnc = false,
 ): string | null {
   if (protocol === "vnc" && !allowInsecureVnc && !isLoopbackIpLiteral(host)) {
-    return EXPERIMENTAL_VNC_TARGET_ERROR;
+    return tText(EXPERIMENTAL_VNC_TARGET_ERROR);
   }
   return null;
 }

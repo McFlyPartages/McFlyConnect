@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { t } from "./i18n.ts";
 import { invoke } from "@tauri-apps/api/core";
 import { Modal } from "./Modal";
 import {
@@ -65,7 +66,7 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
       if (exporting) setStage("password");
       else showPreview(await invoke<PackageImportPreview>("package_import_preview"));
     } catch (failure) {
-      setError(`The vault could not be unlocked: ${errorText(failure)}`);
+      setError(t("The vault could not be unlocked: {error}", { error: errorText(failure) }));
     } finally {
       setBusy(false);
     }
@@ -82,7 +83,7 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
       setPassword(""); setConfirmation("");
       if (report.saved) { onFinished(exportResultMessage(report)); onClose(); }
     } catch (failure) {
-      setError(vaultFollowUp(failure) === "locked" ? "The encrypted vault is locked. Close this window and unlock it first." : errorText(failure));
+      setError(vaultFollowUp(failure) === "locked" ? t("The encrypted vault is locked. Close this window and unlock it first.") : errorText(failure));
     } finally {
       setBusy(false);
     }
@@ -114,75 +115,75 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
       const followUp = vaultFollowUp(failure);
       if (followUp === "locked") setStage("unlock");
       else if (followUp === "missing") setStage("missing");
-      else setError(`Nothing was imported. ${errorText(failure)}`);
+      else setError(t("Nothing was imported. {error}", { error: errorText(failure) }));
     } finally {
       setBusy(false);
     }
   };
 
-  const title = exporting ? "Export a package" : "Import a package";
+  const title = exporting ? t("Export a package") : t("Import a package");
   const unlockForm = (
     <form onSubmit={(event) => void unlockVault(event)}>
-      <p className="package-note">{exporting ? "The package includes the secrets of the encrypted vault, which is locked. Unlock it to continue." : "This package holds secrets for the encrypted vault, which is locked. Unlock it to continue."}</p>
-      <label className="package-field">Vault passphrase<input data-initial-focus type="password" value={vaultPassphrase} onChange={(event) => setVaultPassphrase(event.target.value)} autoComplete="current-password" /></label>
+      <p className="package-note">{exporting ? t("The package includes the secrets of the encrypted vault, which is locked. Unlock it to continue.") : t("This package holds secrets for the encrypted vault, which is locked. Unlock it to continue.")}</p>
+      <label className="package-field">{t("Vault passphrase")}<input data-initial-focus type="password" value={vaultPassphrase} onChange={(event) => setVaultPassphrase(event.target.value)} autoComplete="current-password" /></label>
       {error && <p role="alert" className="connection-error">{error}</p>}
-      <div className="session-editor-footer"><span>The passphrase is never returned to the interface</span><div><button type="button" className="outline-button" disabled={busy} onClick={close}>Cancel</button><button type="submit" className="primary-button" disabled={busy || !vaultPassphrase}>{busy ? "Unlocking…" : "Unlock vault"}</button></div></div>
+      <div className="session-editor-footer"><span>{t("The passphrase is never returned to the interface")}</span><div><button type="button" className="outline-button" disabled={busy} onClick={close}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={busy || !vaultPassphrase}>{busy ? t("Unlocking…") : t("Unlock vault")}</button></div></div>
     </form>
   );
 
   let body;
   if (stage === "working") {
-    body = <p className="package-note" role="status">{exporting ? "Checking the encrypted vault…" : "Waiting for the file choice…"}</p>;
+    body = <p className="package-note" role="status">{exporting ? t("Checking the encrypted vault…") : t("Waiting for the file choice…")}</p>;
   } else if (stage === "unlock") {
     body = unlockForm;
   } else if (stage === "missing") {
     body = <>
-      <p className="package-note">This package holds secrets for the encrypted vault, which does not exist on this computer yet. Create it in Settings (Portable encrypted vault), then import the package again.</p>
-      <div className="session-editor-footer"><span /><div><button type="button" className="primary-button" onClick={close}>Close</button></div></div>
+      <p className="package-note">{t("This package holds secrets for the encrypted vault, which does not exist on this computer yet. Create it in Settings (Portable encrypted vault), then import the package again.")}</p>
+      <div className="session-editor-footer"><span /><div><button type="button" className="primary-button" onClick={close}>{t("Close")}</button></div></div>
     </>;
   } else if (stage === "password" && exporting) {
     body = <form onSubmit={(event) => void submitExport(event)}>
-      <p className="package-note">Sessions, settings and secrets (passwords and SSH keys) are saved in one file, encrypted with a password chosen here. This password is not stored anywhere and cannot be recovered.</p>
+      <p className="package-note">{t("Sessions, settings and secrets (passwords and SSH keys) are saved in one file, encrypted with a password chosen here. This password is not stored anywhere and cannot be recovered.")}</p>
       <div className="package-fields">
-        <label className="package-field">Package password<input data-initial-focus type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /></label>
-        <label className="package-field">Confirm password<input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" /></label>
+        <label className="package-field">{t("Package password")}<input data-initial-focus type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /></label>
+        <label className="package-field">{t("Confirm password")}<input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" /></label>
       </div>
       {error && <p role="alert" className="connection-error">{error}</p>}
-      <div className="session-editor-footer"><span>Argon2id + AES-256-GCM</span><div><button type="button" className="outline-button" disabled={busy} onClick={close}>Cancel</button><button type="submit" className="primary-button" disabled={busy || !password}>{busy ? "Encrypting…" : "Choose location and export"}</button></div></div>
+      <div className="session-editor-footer"><span>Argon2id + AES-256-GCM</span><div><button type="button" className="outline-button" disabled={busy} onClick={close}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={busy || !password}>{busy ? t("Encrypting…") : t("Choose location and export")}</button></div></div>
     </form>;
   } else if (stage === "password") {
     body = <form onSubmit={(event) => void submitOpen(event)}>
-      <p className="package-note">{fileName ? `File: ${fileName}. ` : ""}Enter the password chosen when this package was exported. Nothing is changed until you confirm the import.</p>
-      <label className="package-field">Package password<input data-initial-focus type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="off" /></label>
+      <p className="package-note">{fileName ? `${t("File: {fileName}.", { fileName })} ` : ""}{t("Enter the password chosen when this package was exported. Nothing is changed until you confirm the import.")}</p>
+      <label className="package-field">{t("Package password")}<input data-initial-focus type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="off" /></label>
       {error && <p role="alert" className="connection-error">{error}</p>}
-      <div className="session-editor-footer"><span>The file is decrypted on this computer only</span><div><button type="button" className="outline-button" disabled={busy} onClick={close}>Cancel</button><button type="submit" className="primary-button" disabled={busy || !password}>{busy ? "Decrypting…" : "Open package"}</button></div></div>
+      <div className="session-editor-footer"><span>{t("The file is decrypted on this computer only")}</span><div><button type="button" className="outline-button" disabled={busy} onClick={close}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={busy || !password}>{busy ? t("Decrypting…") : t("Open package")}</button></div></div>
     </form>;
   } else if (preview) {
     const groups = conflictGroups(preview.conflicts);
     const addedSessions = preview.summary.sessionsAdded;
     body = <div>
-      <p className="package-note">{addedSessions > 0 ? `${addedSessions} new session${addedSessions === 1 ? "" : "s"} will be added.` : "No new session to add."} {preview.conflicts.length === 0 ? "Nothing conflicts with your current data." : `${preview.conflicts.length} item${preview.conflicts.length === 1 ? "" : "s"} already exist${preview.conflicts.length === 1 ? "s" : ""}: choose what to do with each.`}</p>
+      <p className="package-note">{addedSessions > 0 ? t("{count, plural, one {# new session will be added.} other {# new sessions will be added.}}", { count: addedSessions }) : t("No new session to add.")} {preview.conflicts.length === 0 ? t("Nothing conflicts with your current data.") : t("{count, plural, one {# item already exists: choose what to do with it.} other {# items already exist: choose what to do with each.}}", { count: preview.conflicts.length })}</p>
       {preview.conflicts.length > 0 && <>
-        <div className="package-bulk"><span>For all:</span><button type="button" className="outline-button" onClick={() => setChoices(uniformChoices(preview.conflicts, "keep"))}>Keep current</button><button type="button" className="outline-button" onClick={() => setChoices(uniformChoices(preview.conflicts, "replace"))}>Replace with imported</button></div>
+        <div className="package-bulk"><span>{t("For all:")}</span><button type="button" className="outline-button" onClick={() => setChoices(uniformChoices(preview.conflicts, "keep"))}>{t("Keep current")}</button><button type="button" className="outline-button" onClick={() => setChoices(uniformChoices(preview.conflicts, "replace"))}>{t("Replace with imported")}</button></div>
         <div className="package-conflicts">
           {groups.map((group) => <section key={group.kind}>
             <h3>{group.title}</h3>
             {group.items.map((conflict) => <div className="package-conflict" key={conflict.key}>
               <div className="package-conflict-copy"><strong>{conflict.label}</strong><small>{conflict.detail}</small></div>
-              <select aria-label={`Choice for ${conflict.label}`} value={choices[conflict.key] ?? "keep"} onChange={(event) => setChoices((previous) => ({ ...previous, [conflict.key]: event.target.value as ImportChoice }))}>
-                <option value="keep">Keep current</option>
-                <option value="replace">Replace with imported</option>
+              <select aria-label={t("Choice for {label}", { label: conflict.label })} value={choices[conflict.key] ?? "keep"} onChange={(event) => setChoices((previous) => ({ ...previous, [conflict.key]: event.target.value as ImportChoice }))}>
+                <option value="keep">{t("Keep current")}</option>
+                <option value="replace">{t("Replace with imported")}</option>
               </select>
             </div>)}
           </section>)}
         </div>
       </>}
-      {preview.needsVault && <p className="package-note package-warning">The encrypted vault is locked: unlock it before importing.</p>}
+      {preview.needsVault && <p className="package-note package-warning">{t("The encrypted vault is locked: unlock it before importing.")}</p>}
       {error && <p role="alert" className="connection-error">{error}</p>}
-      <div className="session-editor-footer"><span>Imported atomically: all or nothing</span><div>
-        <button type="button" className="outline-button" disabled={busy} onClick={close}>Cancel</button>
-        {preview.needsVault && <button type="button" className="outline-button" disabled={busy} onClick={() => setStage("unlock")}>Unlock vault</button>}
-        <button type="button" className="primary-button" disabled={busy || preview.needsVault} onClick={() => void apply()}>{busy ? "Importing…" : "Import"}</button>
+      <div className="session-editor-footer"><span>{t("Imported atomically: all or nothing")}</span><div>
+        <button type="button" className="outline-button" disabled={busy} onClick={close}>{t("Cancel")}</button>
+        {preview.needsVault && <button type="button" className="outline-button" disabled={busy} onClick={() => setStage("unlock")}>{t("Unlock vault")}</button>}
+        <button type="button" className="primary-button" disabled={busy || preview.needsVault} onClick={() => void apply()}>{busy ? t("Importing…") : t("Import")}</button>
       </div></div>
     </div>;
   } else {
@@ -191,7 +192,7 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
 
   return <Modal labelledBy="package-dialog-title" onClose={close}>
     <section className="quick-connect package-dialog">
-      <div className="session-editor-heading"><div><span className="eyebrow">{exporting ? "EXPORT" : "IMPORT"} · .mcfpkg</span><h2 id="package-dialog-title">{title}</h2></div></div>
+      <div className="session-editor-heading"><div><span className="eyebrow">{exporting ? t("EXPORT") : t("IMPORT")} · .mcfpkg</span><h2 id="package-dialog-title">{title}</h2></div></div>
       {body}
     </section>
   </Modal>;
