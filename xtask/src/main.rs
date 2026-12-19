@@ -1,3 +1,5 @@
+mod release_check;
+
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -17,6 +19,7 @@ fn main() {
     let result = match command.as_str() {
         "check" => check(),
         "check-rust" => check_rust(),
+        "release-check" => release_check::release_check(arguments.collect()),
         "test-ssh" => test_ssh(),
         "check-fuzz" => check_fuzz(),
         "check-rdp-helper" => check_rdp_helper(),
@@ -40,6 +43,7 @@ fn main() {
                 "cargo xtask check-rust    Run sanitized workspace formatting, tests, and Clippy"
             );
             println!("cargo xtask test-ssh    Run isolated SSH tests and Unix OpenSSH fixtures");
+            println!("cargo xtask release-check    Run the automated release check-list and write target/release-check/report.md");
             println!("cargo xtask check-fuzz    Compile and format-check isolated fuzz targets");
             println!("cargo xtask check-rdp-helper    Validate the isolated RDP helper locally");
             println!(
