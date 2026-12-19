@@ -3,7 +3,7 @@ import { t } from "./i18n.ts";
 import { invoke } from "@tauri-apps/api/core";
 import { Modal } from "./Modal";
 import {
-  buildResolutions, conflictGroups, errorText, exportResultMessage, importResultMessage, uniformChoices, validateExportPassword, vaultFollowUp,
+  MIN_PACKAGE_PASSWORD_LENGTH, buildResolutions, conflictGroups, errorText, exportResultMessage, importResultMessage, uniformChoices, validateExportPassword, vaultFollowUp,
   type ImportChoice, type PackageExportReport, type PackageImportPreview, type PackageImportSummary, type VaultState,
 } from "./package-flow";
 
@@ -145,7 +145,7 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
     body = <form onSubmit={(event) => void submitExport(event)}>
       <p className="package-note">{t("Sessions, settings and secrets (passwords and SSH keys) are saved in one file, encrypted with a password chosen here. This password is not stored anywhere and cannot be recovered.")}</p>
       <div className="package-fields">
-        <label className="package-field">{t("Package password")}<input data-initial-focus type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /></label>
+        <label className="package-field">{t("Package password")}<input data-initial-focus type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /><small>{t("At least {min} characters.", { min: MIN_PACKAGE_PASSWORD_LENGTH })}</small></label>
         <label className="package-field">{t("Confirm password")}<input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" /></label>
       </div>
       {error && <p role="alert" className="connection-error">{error}</p>}

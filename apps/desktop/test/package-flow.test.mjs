@@ -6,9 +6,11 @@ import {
 } from "../src/package-flow.ts";
 
 // Export password: long enough and confirmed.
-assert.equal(validateExportPassword("longenough", "longenough"), null);
+assert.equal(MIN_PACKAGE_PASSWORD_LENGTH, 12);
+assert.equal(validateExportPassword("longenough12", "longenough12"), null);
+assert.match(validateExportPassword("elevenchars", "elevenchars"), /at least 12/);
 assert.match(validateExportPassword("short", "short"), new RegExp(`at least ${MIN_PACKAGE_PASSWORD_LENGTH}`));
-assert.match(validateExportPassword("longenough", "different1"), /do not match/);
+assert.match(validateExportPassword("longenough12", "different123"), /do not match/);
 assert.match(validateExportPassword("", ""), /at least/);
 
 const conflicts = [
