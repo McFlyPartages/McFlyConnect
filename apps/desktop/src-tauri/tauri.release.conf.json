@@ -1,11 +1,22 @@
 {
   "bundle": {
-    "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
+    ],
     "resources": {
       "helpers/*": "helpers/",
       "../../../LICENSE": "LICENSE",
       "../../../NOTICE": "NOTICE"
     },
-    "macOS": { "signingIdentity": "-" }
+    "macOS": {
+      "signingIdentity": "-"
+    }
+  },
+  "app": {
+    "security": {
+      "csp": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; connect-src ipc: http://ipc.localhost; img-src 'self' asset: https://asset.localhost data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
   }
 }

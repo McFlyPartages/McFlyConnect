@@ -7,14 +7,16 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use sha2::{Digest as _, Sha256};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt as _};
+use tokio_rustls::rustls;
 use tokio_rustls::rustls::client::danger::{
     HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier,
 };
+use tokio_rustls::rustls::pki_types::ServerName;
+#[cfg(feature = "fixture-ca")]
+use tokio_rustls::rustls::pki_types::pem::PemObject as _;
 use tokio_rustls::rustls::pki_types::{CertificateDer, UnixTime};
 use tokio_rustls::rustls::{DigitallySignedStruct, SignatureScheme};
-use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt as _};
-use tokio_rustls::rustls;
-use tokio_rustls::rustls::pki_types::ServerName;
 
 pub type TlsStream<S> = tokio_rustls::client::TlsStream<S>;
 
@@ -56,7 +58,7 @@ fn fixture_root_store() -> io::Result<Option<rustls::RootCertStore>> {
     let mut reader = BufReader::new(file);
     let mut roots = rustls::RootCertStore::empty();
     let mut count = 0usize;
-    for certificate in rustls_pemfile::certs(&mut reader) {
+    for certificate in CertificateDer::pem_reader_iter(&mut reader) {
         let certificate = certificate
             .map_err(|error| io::Error::other(format!("read test-only RDP fixture CA: {error}")))?;
         roots
@@ -108,7 +110,9 @@ pub fn set_pinned_sha256(value: &str) -> io::Result<()> {
         *byte = u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16)
             .map_err(|_| io::Error::other("invalid pinned certificate fingerprint"))?;
     }
-    *PINNED_SHA256.lock().unwrap_or_else(|error| error.into_inner()) = Some(bytes);
+    *PINNED_SHA256
+        .lock()
+        .unwrap_or_else(|error| error.into_inner()) = Some(bytes);
     Ok(())
 }
 
@@ -161,7 +165,9 @@ impl ServerCertVerifier for PinningVerifier {
         now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
         let digest: [u8; 32] = Sha256::digest(end_entity.as_ref()).into();
-        let pin = *PINNED_SHA256.lock().unwrap_or_else(|error| error.into_inner());
+        let pin = *PINNED_SHA256
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         if let Some(pin) = pin {
             if constant_time_equal(&pin, &digest) {
                 return Ok(ServerCertVerified::assertion());
@@ -171,10 +177,13 @@ impl ServerCertVerifier for PinningVerifier {
                 "server certificate does not match the pinned fingerprint".into(),
             ));
         }
-        match self
-            .platform
-            .verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
-        {
+        match self.platform.verify_server_cert(
+            end_entity,
+            intermediates,
+            server_name,
+            ocsp_response,
+            now,
+        ) {
             Ok(verified) => Ok(verified),
             Err(error) => {
                 record_rejection(&digest, false);
@@ -225,6 +234,71 @@ fn platform_client_config() -> io::Result<rustls::ClientConfig> {
 #[cfg(feature = "fixture-ca")]
 pub fn install_fixture_crypto_provider() {
     let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
+/// Client configuration for other IronRDP transports (UDP). Same rules as
+/// [`upgrade`]: platform validation plus the optional pin; the requested policy
+/// is ignored and a callback is refused.
+pub fn rustls_client_config(
+    _requested: super::CertificateValidation,
+    _endpoint: &str,
+    callback: Option<super::CertificateValidationCallback>,
+) -> io::Result<rustls::ClientConfig> {
+    if callback.is_some() {
+        return Err(io::Error::other(
+            "certificate validation callbacks are not supported by the validated RDP TLS adapter",
+        ));
+    }
+    let mut config = client_config()?;
+    config.resumption = rustls::client::Resumption::disabled();
+    Ok(config)
+}
+
+/// Same as [`upgrade`]: the requested policy is deliberately ignored (always strict + pin).
+pub async fn upgrade_with_certificate_validation<S>(
+    stream: S,
+    server_name: &str,
+    _requested: super::CertificateValidation,
+) -> io::Result<(TlsStream<S>, x509_cert::Certificate)>
+where
+    S: Unpin + AsyncRead + AsyncWrite,
+{
+    upgrade(stream, server_name).await
+}
+
+/// Not supported: accepting a certificate through a callback would bypass the
+/// pin and the platform validation. The helper never configures one; refusing
+/// here keeps that true if a future IronRDP release starts to.
+pub async fn upgrade_with_certificate_validation_callback<S>(
+    stream: S,
+    server_name: &str,
+    callback: super::CertificateValidationCallback,
+) -> io::Result<(TlsStream<S>, x509_cert::Certificate)>
+where
+    S: Unpin + AsyncRead + AsyncWrite,
+{
+    upgrade_with_certificate_validation_callback_for_endpoint(
+        stream,
+        server_name,
+        server_name,
+        callback,
+    )
+    .await
+}
+
+/// See [`upgrade_with_certificate_validation_callback`].
+pub async fn upgrade_with_certificate_validation_callback_for_endpoint<S>(
+    _stream: S,
+    _server_name: &str,
+    _endpoint: &str,
+    _callback: super::CertificateValidationCallback,
+) -> io::Result<(TlsStream<S>, x509_cert::Certificate)>
+where
+    S: Unpin + AsyncRead + AsyncWrite,
+{
+    Err(io::Error::other(
+        "certificate validation callbacks are not supported by the validated RDP TLS adapter",
+    ))
 }
 
 pub async fn upgrade<S>(

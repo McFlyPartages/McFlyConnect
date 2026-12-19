@@ -34,6 +34,23 @@ const PORTABLE_MAX_PLAINTEXT_BYTES: usize =
     PORTABLE_MAX_FILE_BYTES - PORTABLE_HEADER_BYTES - PORTABLE_AUTH_TAG_BYTES;
 const PORTABLE_MAX_CREDENTIALS: usize = 4096;
 pub const MAX_SECRET_BYTES: usize = 1024 * 1024;
+/// Minimum length (in characters) of a passphrase chosen when a portable vault
+/// or an export package is *created*. It is deliberately not enforced when an
+/// existing vault or package is opened, so older files stay readable.
+pub const MIN_NEW_PASSPHRASE_CHARS: usize = 12;
+
+/// Refuse an empty or too short passphrase for a newly created vault/package.
+pub fn validate_new_passphrase(passphrase: &SecretMaterial) -> Result<(), VaultError> {
+    let length = passphrase.as_str().chars().count();
+    if length == 0 {
+        return Err(VaultError::EmptyPassphrase);
+    }
+    if length < MIN_NEW_PASSPHRASE_CHARS {
+        return Err(VaultError::PassphraseTooShort(MIN_NEW_PASSPHRASE_CHARS));
+    }
+    Ok(())
+}
+
 const PORTABLE_ARGON_MEMORY_KIB: u32 = 64 * 1024;
 const PORTABLE_ARGON_ITERATIONS: u32 = 3;
 const PORTABLE_ARGON_PARALLELISM: u32 = 1;
@@ -125,6 +142,8 @@ pub enum VaultError {
     Backend(#[from] keyring::Error),
     #[error("portable vault passphrase cannot be empty")]
     EmptyPassphrase,
+    #[error("passphrase is too short: use at least {0} characters")]
+    PassphraseTooShort(usize),
     #[error("portable vault file is too large")]
     PortableFileTooLarge,
     #[error("portable vault contains too many credentials")]
@@ -324,6 +343,16 @@ impl PortableVault {
     /// Create a new encrypted portable vault. Existing files are never
     /// overwritten by this constructor.
     pub fn create(
+        path: impl Into<PathBuf>,
+        passphrase: &SecretMaterial,
+    ) -> Result<Self, VaultError> {
+        validate_new_passphrase(passphrase)?;
+        Self::create_unchecked(path, passphrase)
+    }
+
+    /// Creation without the minimum-length policy; kept private so tests can
+    /// build a vault protected by a short passphrase (as older versions allowed).
+    fn create_unchecked(
         path: impl Into<PathBuf>,
         passphrase: &SecretMaterial,
     ) -> Result<Self, VaultError> {
@@ -750,6 +779,33 @@ mod tests {
             validate_secret_size(&oversized),
             Err(VaultError::SecretTooLarge)
         ));
+    }
+
+    #[test]
+    fn portable_vault_creation_requires_a_long_enough_passphrase() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("portable-vault.bin");
+        assert!(matches!(
+            PortableVault::create(&path, &SecretMaterial::new("eleven-char")),
+            Err(VaultError::PassphraseTooShort(12))
+        ));
+        assert!(matches!(
+            PortableVault::create(&path, &SecretMaterial::new("")),
+            Err(VaultError::EmptyPassphrase)
+        ));
+        assert!(!path.exists());
+        // Twelve characters (counted as characters, not bytes) are accepted.
+        PortableVault::create(&path, &SecretMaterial::new("éééééééééééé")).unwrap();
+        assert!(path.exists());
+    }
+
+    #[test]
+    fn an_existing_vault_with_a_short_passphrase_still_opens() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("portable-vault.bin");
+        let short = SecretMaterial::new("old-pass");
+        PortableVault::create_unchecked(&path, &short).unwrap();
+        PortableVault::open(&path, &short).unwrap();
     }
 
     #[test]

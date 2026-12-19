@@ -4,6 +4,7 @@ export const en = {
   "--open-group \"{name}\" does not match any session group.": "--open-group \"{name}\" does not match any session group.",
   "--open-group \"{name}\" matches several groups: {paths}. Use the full path, for example \"{first}\".": "--open-group \"{name}\" matches several groups: {paths}. Use the full path, for example \"{first}\".",
   "{connected}/{total} connected": "{connected}/{total} connected",
+  "At least {min} characters.": "At least {min} characters.",
   "{count, plural, one {# address} other {# addresses}}": "{count, plural, one {# address} other {# addresses}}",
   "{count, plural, one {# bookmark not imported} other {# bookmarks not imported}}": "{count, plural, one {# bookmark not imported} other {# bookmarks not imported}}",
   "{count, plural, one {# duplicate} other {# duplicates}}": "{count, plural, one {# duplicate} other {# duplicates}}",

@@ -5,6 +5,7 @@ import type { MessageKey } from "./en.ts";
 export const fr: Record<MessageKey, string> = {
   "--open-group \"{name}\" does not match any session group.": "--open-group \"{name}\" ne correspond à aucun groupe de sessions.",
   "--open-group \"{name}\" matches several groups: {paths}. Use the full path, for example \"{first}\".": "--open-group \"{name}\" correspond à plusieurs groupes : {paths}. Utilisez le chemin complet, par exemple \"{first}\".",
+  "At least {min} characters.": "Au moins {min} caractères.",
   "{connected}/{total} connected": "{connected}/{total} connectées",
   "{count, plural, one {# address} other {# addresses}}": "{count, plural, one {# adresse} other {# adresses}}",
   "{count, plural, one {# bookmark not imported} other {# bookmarks not imported}}": "{count, plural, one {# favori non importé} other {# favoris non importés}}",

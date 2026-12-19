@@ -5,7 +5,9 @@
 import { t } from "./i18n.ts";
 
 export const PACKAGE_EXTENSION = "mcfpkg";
-export const MIN_PACKAGE_PASSWORD_LENGTH = 8;
+/** Same minimum as the native side (`MIN_NEW_PASSPHRASE_CHARS` in mcflyconnect-vault), which enforces it. */
+export const MIN_PACKAGE_PASSWORD_LENGTH = 12;
+export const MIN_VAULT_PASSPHRASE_LENGTH = 12;
 
 export type ConflictKind = "session" | "settings" | "credential" | "snippet" | "macro";
 export type ImportChoice = "keep" | "replace";

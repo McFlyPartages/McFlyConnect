@@ -17,7 +17,8 @@ use std::num::NonZeroU16;
 use std::time::Duration;
 
 use ironrdp_client::config::{ClipboardType, ConfigBuilder, Destination, TransportKind};
-use ironrdp_client::rdp::{RdpClient, RdpInputEvent, RdpOutputEvent};
+use ironrdp_client::output_channel::output_channel;
+use ironrdp_client::rdp::{RdpClient, RdpInputEvent, RdpInputSender, RdpOutputEvent};
 use ironrdp_pdu::gcc::KeyboardType;
 use ironrdp_pdu::input::MousePdu;
 use ironrdp_pdu::input::fast_path::{FastPathInputEvent, KeyboardFlags};
@@ -384,7 +385,7 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
     // The third-party RDP config owns its password for the connection
     // lifetime. Rebuild it only inside this native helper for a retry; the
     // zeroizing source credential never crosses into the parent or React.
-    let (output_tx, mut output_rx) = mpsc::channel(2);
+    let (output_tx, mut output_rx) = output_channel(2);
     let client = RdpClient::new(config, output_tx);
     let input_tx = client.input_sender();
     let mut client_task = tokio::task::spawn_local(client.run());
@@ -406,7 +407,7 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
     loop {
         tokio::select! {
             _ = &mut startup_deadline, if startup_pending => {
-                let _ = input_tx.send(RdpInputEvent::Close);
+                input_tx.request_close();
                 stop_client_with_grace(&input_tx, &mut client_task, policy.startup_stop_grace).await;
                 if policy.reconnecting {
                     return Ok(RdpAttemptOutcome::Lost {
@@ -455,7 +456,7 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
                     }
                     Some(Incoming::Invalid) | Some(Incoming::Credential(_)) => {
                         send_error(stdout, "invalid helper input").await?;
-                        let _ = input_tx.send(RdpInputEvent::Close);
+                        input_tx.request_close();
                         stop_client(&input_tx, &mut client_task).await;
                         write_state(stdout, HelperState::Failed).await?;
                         return Ok(RdpAttemptOutcome::Fatal);
@@ -474,7 +475,7 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
                             Ok(event) => write_event_frame(stdout, &event).await?,
                             Err(_) => {
                                 send_error(stdout, "RDP framebuffer exceeds the helper safety limit").await?;
-                                let _ = input_tx.send(RdpInputEvent::Close);
+                                input_tx.request_close();
                                 stop_client(&input_tx, &mut client_task).await;
                                 write_state(stdout, HelperState::Failed).await?;
                                 return Ok(RdpAttemptOutcome::Fatal);
@@ -538,6 +539,10 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
                     | Some(RdpOutputEvent::PointerBitmap(_)) => {
                         startup_pending = false;
                     }
+                    // Other notifications (authentication, desktop size, keyboard
+                    // indicators, ...) are not forwarded by this helper. Automatic
+                    // reconnection is not enabled in the client: the helper owns it.
+                    Some(_) => {}
                     None => {
                         stop_client(&input_tx, &mut client_task).await;
                         if active_sent {
@@ -638,7 +643,7 @@ async fn wait_rdp_reconnect_backoff<W: AsyncWrite + Unpin>(
 
 async fn handle_command<W: AsyncWrite + Unpin>(
     command: HelperCommand,
-    input_tx: &mpsc::UnboundedSender<RdpInputEvent>,
+    input_tx: &RdpInputSender,
     current_display: &mut DisplaySize,
     last_buttons: &mut u8,
     stdout: &mut W,
@@ -661,7 +666,8 @@ async fn handle_command<W: AsyncWrite + Unpin>(
                     scale_factor: 100,
                     physical_size: None,
                 },
-            )?;
+            )
+            .await?;
             *current_display = display;
             Ok(false)
         }
@@ -680,13 +686,13 @@ async fn handle_command<W: AsyncWrite + Unpin>(
             }
             let mut events = SmallVec::<[FastPathInputEvent; 2]>::new();
             events.push(FastPathInputEvent::KeyboardEvent(flags, scancode));
-            send_rdp_input(input_tx, RdpInputEvent::FastPath(events))?;
+            send_rdp_input(input_tx, RdpInputEvent::FastPath(events)).await?;
             Ok(false)
         }
         HelperCommand::Pointer { x, y, buttons } => {
             let (x, y) = bounded_rdp_point(x, y, *current_display);
             let events = pointer_events(x, y, buttons, *last_buttons);
-            send_rdp_input(input_tx, RdpInputEvent::FastPath(events))?;
+            send_rdp_input(input_tx, RdpInputEvent::FastPath(events)).await?;
             *last_buttons = buttons;
             Ok(false)
         }
@@ -695,7 +701,8 @@ async fn handle_command<W: AsyncWrite + Unpin>(
             send_rdp_input(
                 input_tx,
                 RdpInputEvent::FastPath(smallvec::smallvec![wheel_event(x, y, delta),]),
-            )?;
+            )
+            .await?;
             Ok(false)
         }
         #[cfg(windows)]
@@ -737,28 +744,46 @@ fn bounded_rdp_point(x: u16, y: u16, display: DisplaySize) -> (u16, u16) {
     )
 }
 
-fn send_rdp_input(
-    input_tx: &mpsc::UnboundedSender<RdpInputEvent>,
+/// How long input may wait for room in the client's bounded queue before the
+/// session is considered stalled.
+const INPUT_QUEUE_WAIT: Duration = Duration::from_secs(2);
+
+/// Queue one input event in the client's bounded input queue. A full queue is
+/// retried briefly (a dropped key release could leave a key stuck); a closed
+/// one means the client stopped reading input.
+async fn send_rdp_input(
+    input_tx: &RdpInputSender,
     event: RdpInputEvent,
 ) -> Result<(), RdpInputError> {
-    input_tx
-        .send(event)
-        .map_err(|_| RdpInputError("RDP input channel is unavailable"))
+    let deadline = tokio::time::Instant::now() + INPUT_QUEUE_WAIT;
+    let mut event = event;
+    loop {
+        match input_tx.try_send(event) {
+            Ok(()) => return Ok(()),
+            Err(mpsc::error::TrySendError::Closed(_)) => {
+                return Err(RdpInputError("RDP input channel is unavailable"));
+            }
+            Err(mpsc::error::TrySendError::Full(returned)) => {
+                if tokio::time::Instant::now() >= deadline {
+                    return Err(RdpInputError("RDP input queue is full"));
+                }
+                event = returned;
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        }
+    }
 }
 
-async fn stop_client(
-    input_tx: &mpsc::UnboundedSender<RdpInputEvent>,
-    client_task: &mut tokio::task::JoinHandle<()>,
-) {
+async fn stop_client(input_tx: &RdpInputSender, client_task: &mut tokio::task::JoinHandle<()>) {
     stop_client_with_grace(input_tx, client_task, STOP_GRACE_PERIOD).await;
 }
 
 async fn stop_client_with_grace(
-    input_tx: &mpsc::UnboundedSender<RdpInputEvent>,
+    input_tx: &RdpInputSender,
     client_task: &mut tokio::task::JoinHandle<()>,
     grace_period: Duration,
 ) {
-    let _ = input_tx.send(RdpInputEvent::Close);
+    input_tx.request_close();
     if timeout(grace_period, &mut *client_task).await.is_err() {
         client_task.abort();
         let _ = client_task.await;
@@ -782,7 +807,7 @@ fn build_config(
         .with_client_dir("McFlyConnect")
         .with_client_name("McFlyConnect")
         .with_platform(MajorPlatformType::UNSPECIFIED)
-        .with_keyboard_type(KeyboardType::IbmEnhanced)
+        .with_keyboard_type(KeyboardType::IBM_ENHANCED)
         .with_color_depth(u32::from(arguments.color_depth))
         .with_desktop_width(display.width)
         .with_desktop_height(display.height)
@@ -809,6 +834,8 @@ fn build_config(
             .with_gateway_password(gateway_credential.password())
             .with_transport(TransportKind::Gateway {
                 endpoint: endpoint.to_owned(),
+                // Always go through the gateway, as before (no direct attempt first).
+                prefer_direct: false,
             });
     }
     Ok(builder.build()?)
@@ -1796,7 +1823,7 @@ mod tests {
     #[cfg(not(windows))]
     #[tokio::test]
     async fn clipboard_command_is_rejected_without_forwarding_remote_text() {
-        let (input_tx, mut input_rx) = mpsc::unbounded_channel();
+        let (input_tx, mut input_rx) = RdpInputSender::channel(8);
         let (mut writer, mut reader) = tokio::io::duplex(4096);
         let mut current_display = DisplaySize {
             width: 640,
@@ -1832,7 +1859,7 @@ mod tests {
 
     #[tokio::test]
     async fn closed_rdp_input_channel_is_categorized_without_event_details() {
-        let (input_tx, input_rx) = mpsc::unbounded_channel();
+        let (input_tx, input_rx) = RdpInputSender::channel(8);
         drop(input_rx);
         let mut current_display = DisplaySize {
             width: 640,
@@ -1862,7 +1889,7 @@ mod tests {
 
     #[tokio::test]
     async fn invalid_rdp_resize_is_rejected_before_queueing_or_mutating_state() {
-        let (input_tx, mut input_rx) = mpsc::unbounded_channel();
+        let (input_tx, mut input_rx) = RdpInputSender::channel(8);
         let mut current_display = DisplaySize {
             width: 640,
             height: 480,

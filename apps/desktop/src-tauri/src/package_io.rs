@@ -311,6 +311,9 @@ pub fn friendly_open_error(error: &VaultError) -> String {
                 .into()
         }
         VaultError::EmptyPassphrase => "Enter the package password.".into(),
+        VaultError::PassphraseTooShort(min) => {
+            format!("The password is too short: use at least {min} characters.")
+        }
         VaultError::PortableFileTooLarge => "This file is too large to be a package.".into(),
         _ => "The package could not be opened.".into(),
     }
@@ -817,16 +820,16 @@ mod tests {
         sessions.save(password_session("web", "web-pw")).unwrap();
         let mut credentials = Fake::default();
         credentials.platform.insert("web-pw".into(), "pw-secret".into());
-        let file = export_bytes(&sessions, &settings, &credentials, "right");
+        let file = export_bytes(&sessions, &settings, &credentials, "right-password-12");
 
         let wrong = open_bytes(&file, "wrong").unwrap_err();
         assert!(wrong.contains("Wrong password"), "{wrong}");
         let mut altered = file.clone();
         let last = altered.len() - 1;
         altered[last] ^= 1;
-        let tampered = open_bytes(&altered, "right").unwrap_err();
+        let tampered = open_bytes(&altered, "right-password-12").unwrap_err();
         assert!(tampered.contains("Wrong password, or the file was modified"), "{tampered}");
-        let foreign = open_bytes(b"just some text file, not a package at all", "right").unwrap_err();
+        let foreign = open_bytes(b"just some text file, not a package at all", "right-password-12").unwrap_err();
         assert!(foreign.contains("not a valid McFlyConnect package"), "{foreign}");
     }
 
@@ -847,8 +850,8 @@ mod tests {
         );
         source.macros.save(serde_json::from_str(&macro_json).unwrap()).unwrap();
         let contents = build_package(&sessions, &settings, &source.snippets, &source.macros, &Fake::default()).unwrap();
-        let sealed = seal_package(&SecretMaterial::new("pw"), &contents.to_json_bytes().unwrap()).unwrap();
-        let contents = open_bytes(&sealed, "pw").unwrap();
+        let sealed = seal_package(&SecretMaterial::new("test-password-12"), &contents.to_json_bytes().unwrap()).unwrap();
+        let contents = open_bytes(&sealed, "test-password-12").unwrap();
         assert_eq!((contents.snippets.len(), contents.macros.len()), (2, 1));
 
         let make_target = |dir: &std::path::Path| {
@@ -893,9 +896,9 @@ mod tests {
     fn a_newer_package_version_gets_a_clear_message() {
         let dir = tempfile::tempdir().unwrap();
         let (sessions, settings) = stores(dir.path());
-        let mut file = export_bytes(&sessions, &settings, &Fake::default(), "pw");
+        let mut file = export_bytes(&sessions, &settings, &Fake::default(), "test-password-12");
         file[9] = 7;
-        let message = open_bytes(&file, "pw").unwrap_err();
+        let message = open_bytes(&file, "test-password-12").unwrap_err();
         assert!(message.contains("newer version"), "{message}");
     }
 
@@ -909,7 +912,7 @@ mod tests {
         let mut source_credentials = Fake::default();
         source_credentials.platform.insert("shared-pw".into(), "imported-secret".into());
         source_credentials.platform.insert("imp-pw".into(), "imp-secret".into());
-        let file = export_bytes(&source, &source_settings, &source_credentials, "pw");
+        let file = export_bytes(&source, &source_settings, &source_credentials, "test-password-12");
 
         let make_target = |dir: &std::path::Path| {
             let (mut sessions, settings) = stores(dir);
@@ -921,7 +924,7 @@ mod tests {
             credentials.platform.insert("shared-pw".into(), "local-secret".into());
             (sessions, settings, credentials)
         };
-        let contents = open_bytes(&file, "pw").unwrap();
+        let contents = open_bytes(&file, "test-password-12").unwrap();
 
         let dir = tempfile::tempdir().unwrap();
         let (mut sessions, mut settings, mut credentials) = make_target(dir.path());
@@ -959,8 +962,8 @@ mod tests {
         source_credentials.platform.insert("a-pw".into(), "a".into());
         source_credentials.platform.insert("z-pw".into(), "z".into());
         let mut contents = open_bytes(
-            &export_bytes(&source, &source_settings, &source_credentials, "pw"),
-            "pw",
+            &export_bytes(&source, &source_settings, &source_credentials, "test-password-12"),
+            "test-password-12",
         )
         .unwrap();
         contents.sessions[0] = password_session("new", "z-pw");
@@ -1001,7 +1004,7 @@ mod tests {
 
         let mut unlocked = Fake::default();
         unlocked.portable.insert("k".into(), "secret".into());
-        let contents = open_bytes(&export_bytes(&sessions, &settings, &unlocked, "pw"), "pw").unwrap();
+        let contents = open_bytes(&export_bytes(&sessions, &settings, &unlocked, "test-password-12"), "test-password-12").unwrap();
 
         let target = tempfile::tempdir().unwrap();
         let (mut sessions2, mut settings2) = stores(target.path());
