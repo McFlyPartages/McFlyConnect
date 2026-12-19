@@ -22,6 +22,8 @@ Vous pouvez aussi [importer](#importer-des-sessions) des sessions depuis MobaXte
 
 Le champ **Section** de l’éditeur correspond à la section où la session est rangée ; **Étiquettes** et **Notes** servent à la retrouver et à la documenter.
 
+L’éditeur affiche le **Point de terminaison** (hôte et port) en lecture seule. **L’hôte, le port, l’hôte de rebond et la redirection X11 ne peuvent pas y être modifiés.** Ils se règlent dans la [connexion rapide](01-premiers-pas.md#connexion-rapide) (**Options avancées**) et sont conservés avec la session quand vous l’enregistrez. Pour en changer un, reconnectez-vous depuis la connexion rapide, enregistrez la session sous un nouveau nom et supprimez l’ancienne.
+
 ### Icônes, favoris et couleurs
 
 - **Icône** : choisissez l’une des icônes de service dans l’éditeur, ou dès la création de la session dans la connexion rapide.
@@ -36,13 +38,15 @@ Une session SSH ou locale peut exécuter une **Commande de démarrage** à son o
 
 Les sections sont les dossiers de la barre latérale. Elles peuvent être imbriquées (jusqu’à 8 niveaux) et peuvent être vides.
 
+Il n’y a pas de menu clic droit. Les actions de section sont de petits boutons qui apparaissent sur la ligne de la section quand vous la survolez, chacun avec une infobulle :
+
 1. **Créer** : cliquez sur l’icône **Nouvelle section** à côté de **Sessions** et saisissez un nom. Utilisez `/` pour une sous-section, par exemple `Production/Web`.
 2. **Placer une session dans une section** : faites glisser la session sur une section (glisser-déposer), ou renseignez le champ **Section** dans l’éditeur de session.
-3. **Renommer** : utilisez le crayon à côté du nom de la section (**Renommer cette section**). Vous pouvez la déplacer dans l’arborescence en changeant le chemin avec `/`.
-4. **Supprimer** : utilisez la corbeille à côté du nom de la section (**Supprimer cette section (ses sessions sont conservées)**). Ses sessions sont conservées et remontent dans la section parente (ou dans **Sans section**).
+3. **Renommer** : le bouton crayon de la ligne de la section, infobulle **Renommer cette section**. Vous pouvez déplacer la section dans l’arborescence en changeant le chemin avec `/`.
+4. **Supprimer** : le bouton corbeille de la ligne de la section, infobulle **Supprimer cette section (ses sessions sont conservées)**. Ses sessions sont conservées et remontent dans la section parente (ou dans **Sans section**).
 5. **Replier et déplier** : cliquez sur le nom d’une section, ou utilisez **Replier toutes les sections** et **Déplier toutes les sections**. McFlyConnect se souvient des sections repliées.
 
-Une section qui contient des sessions SSH propose aussi des boutons pour ouvrir toutes ses sessions SSH d’un coup, choisir celles à ouvrir, et épingler le groupe en haut.
+La même ligne propose aussi des boutons pour ouvrir toutes ses sessions SSH d’un coup, choisir celles à ouvrir, et épingler le groupe en haut, et affiche le nombre de sessions qu’elle contient.
 
 ![Les sections dans la barre latérale : quatre dépliées, une repliée.](../images/sidebar-sections.fr.png)
 

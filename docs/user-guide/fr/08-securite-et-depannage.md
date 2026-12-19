@@ -14,6 +14,8 @@ La première fois que vous vous connectez à un serveur, une fenêtre **Faire co
 
 Si un serveur présente plus tard une clé différente, la connexion est **refusée** avec le message « Clé d’hôte SSH refusée. Empreinte observée : … Vérifiez la clé du serveur avant de réessayer. ». Cela peut être anodin (un serveur réinstallé) ou le signe que quelqu’un intercepte la connexion. N’insistez pas : demandez à l’administrateur du serveur si la clé a été changée volontairement, et vérifiez avec lui la nouvelle empreinte.
 
+**Comment faire confiance à une clé réellement changée.** McFlyConnect n’a pas de bouton pour cela dans l’interface. L’empreinte que vous avez acceptée est conservée dans la session enregistrée (et, si vous avez rempli **Fichier known_hosts** dans la connexion rapide, dans ce fichier), et l’éditeur de session ne permet pas de la modifier. Une fois la nouvelle empreinte vérifiée auprès de l’administrateur, supprimez la session et reconnectez-vous depuis la connexion rapide (on vous demandera d’approuver la nouvelle empreinte) ou, si la session utilise un fichier known_hosts, retirez l’ancienne entrée de ce fichier (par exemple avec `ssh-keygen -R <hôte> -f <fichier>`). Cette procédure n’a pas été testée.
+
 ## Bonnes pratiques
 
 - Protégez le [coffre](04-coffre.md) par une phrase secrète longue et unique, et verrouillez-le quand vous vous absentez.

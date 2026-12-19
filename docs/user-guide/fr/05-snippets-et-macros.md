@@ -20,16 +20,16 @@ Ouvrez-les avec **Outils → Extraits**. Un extrait a un **Titre**, une **Descri
 Objectif : afficher les 100 dernières lignes du journal de n’importe quel service systemd, en ne saisissant que le nom du service.
 
 1. Ouvrez **Outils → Extraits** et cliquez sur **Nouveau**.
-2. **Titre** : `Journaux d’un service`
-3. **Description** : `100 dernières lignes du journal d’un service systemd`
+2. **Titre** : `Journaux d'un service`
+3. **Description** : `Affiche les 100 dernières lignes du journal d’un service systemd.`
 4. **Commande** :
 
    ```text
    journalctl -u ${service} -n 100 --no-pager
    ```
 
-5. **Étiquettes** : `systemd, journaux` (séparées par des virgules).
-6. **Variables** : laissez vide. La variable `service` est détectée dans la commande et apparaît dans la zone **Aperçu**.
+5. **Étiquettes** : `journaux, systemd` (séparées par des virgules).
+6. **Variables** : vous pouvez laisser vide ; la variable `service` est détectée dans la commande, ajoutée automatiquement au champ et listée dans la zone **Aperçu**.
 7. Cliquez sur **Enregistrer l’extrait**.
 
 Pour l’utiliser :
@@ -92,16 +92,25 @@ mcflyconnect@mcflyconnect-build:~$
 
 1. Ouvrez **Outils → Macros** et cliquez sur **Nouveau**.
 2. **Titre** : `Mise à jour Debian`
-3. **Description** : `apt update, attente, puis apt upgrade`
-4. **Étiquettes** : `ops, maintenance`
+3. **Description** : `Actualise la liste des paquets puis met le système à jour.`
+4. **Étiquettes** : `debian, maintenance`
 5. **Politique d’approbation** : **Confirmer chaque action**.
-6. Cliquez sur **Commande** et saisissez `sudo apt update`.
-7. Cliquez sur **Attendre** et saisissez `30000` (30 secondes).
-8. Cliquez sur **Commande** et saisissez `sudo apt upgrade`.
-9. Sous **Cibles explicites**, cochez le terminal du serveur.
-10. Cliquez sur **Enregistrer la macro**, puis sur **Exécuter sur la sélection**.
+6. Ajoutez cinq actions, dans cet ordre, avec les boutons **Texte**, **Touche** et **Attendre** :
 
-McFlyConnect vous demande d’abord de confirmer l’exécution sur le terminal sélectionné. Puis, avant chacune des trois actions, il demande « Approuver l’action de macro 1/3 … » : répondez oui pour continuer, ou annulez pour arrêter. Quand `apt upgrade` a démarré, il attend votre réponse à sa propre question (« Do you want to continue? [Y/n] ») dans le terminal : la macro est terminée, le terminal est à vous. Si vous préférez une mise à jour sans intervention, utilisez `sudo apt upgrade -y`, uniquement sur un serveur de confiance.
+   | N° | Type | Valeur |
+   | --- | --- | --- |
+   | 1 | **Envoyer du texte** | `sudo apt update` |
+   | 2 | **Envoyer une touche** | Entrée |
+   | 3 | **Attendre** | `5000` (5 secondes) |
+   | 4 | **Envoyer du texte** | `sudo apt upgrade` |
+   | 5 | **Envoyer une touche** | Entrée |
+
+7. Sous **Cibles explicites**, cochez le terminal du serveur.
+8. Cliquez sur **Enregistrer la macro**, puis sur **Exécuter sur la sélection**.
+
+**Envoyer du texte** suivi de **Envoyer une touche** Entrée fait ce que fait l’unique action **Exécuter une commande** (taper la ligne et appuyer sur Entrée). L’exemple utilise deux actions pour que chaque étape soit visible, et pour que **Confirmer chaque action** vous laisse vérifier le texte avant la touche Entrée. Une macro composée uniquement de **Envoyer du texte**, **Envoyer une touche** et **Attendre** n’affiche pas l’avertissement renforcé décrit plus haut ; celle qui contient **Exécuter une commande** l’affiche.
+
+McFlyConnect vous demande d’abord de confirmer l’exécution sur le terminal sélectionné. Puis, avant chacune des cinq actions, il demande « Approuver l’action de macro 1/5 … » : répondez oui pour continuer, ou annulez pour arrêter. L’attente de 5 secondes est un délai fixe : sur une connexion lente, `apt update` peut durer plus longtemps, augmentez-la donc (par exemple `30000`). Quand `apt upgrade` a démarré, il attend votre réponse à sa propre question (« Do you want to continue? [Y/n] ») dans le terminal : la macro est terminée, le terminal est à vous. Si vous préférez une mise à jour sans intervention, tapez `sudo apt upgrade -y`, uniquement sur un serveur de confiance.
 
 ![La fenêtre Macros avec la macro « Mise à jour Debian ».](../images/macros.fr.png)
 

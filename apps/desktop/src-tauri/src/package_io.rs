@@ -1360,9 +1360,13 @@ mod tests {
         live.create_vault("a-long-enough-phrase").unwrap();
         assert_eq!(live.vault_state(), VaultState::Unlocked);
         assert!(path.is_file());
+        // A normal installation has no portable.flag and creating the vault must not add one
+        // (that flag relocates the whole data directory on the next start).
+        assert!(!dir.path().join("portable.flag").exists());
         assert!(live.create_vault("a-long-enough-phrase").is_err(), "never overwrites an existing vault");
         live.discard_created_vault().unwrap();
         assert!(!path.exists());
+        assert!(!dir.path().join("portable.flag").exists(), "nothing but the vault file was ever created");
         assert_eq!(live.vault_state(), VaultState::Missing);
         // Portable mode disabled: refused with the usual message.
         live.portable_enabled = false;
