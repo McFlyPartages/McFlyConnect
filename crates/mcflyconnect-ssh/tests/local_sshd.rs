@@ -1454,6 +1454,50 @@ fn deleting_remote_entries_unlinks_links_and_preserves_their_targets() {
 }
 
 #[test]
+fn an_unreadable_directory_is_refused_clearly_and_its_parent_still_lists() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    runtime.block_on(async {
+        let fixture = LocalSshd::start().unwrap();
+        let connection = SshConnection::connect(fixture.options()).await.unwrap();
+        let sftp = connection.open_sftp().await.unwrap();
+        let home = fs::canonicalize(fixture.directory.path()).unwrap();
+        let locked = home.join("locked dir é");
+        fs::create_dir(&locked).unwrap();
+        fs::write(locked.join("secret"), b"hidden").unwrap();
+        fs::write(home.join("visible"), b"listed").unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+
+        // The home folder as the server sees it: the interface turns `.` into this absolute path.
+        let absolute_home = sftp.canonicalize(".").await.unwrap();
+        assert_eq!(absolute_home, home.to_string_lossy());
+
+        let denied = sftp
+            .read_dir(locked.to_string_lossy().into_owned())
+            .await
+            .unwrap_err();
+        // Restore before asserting so the temporary directory can always be removed.
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(matches!(denied, SshError::SftpPermissionDenied), "{denied:?}");
+        assert_eq!(
+            denied.to_string(),
+            "The server denied file access. Check your account's permissions on the remote path."
+        );
+
+        // Navigating to the parent (computed lexically, never sending `..`) lists normally.
+        let parent = locked.parent().unwrap().to_string_lossy().into_owned();
+        let names: Vec<String> = sftp
+            .read_dir(parent)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.name)
+            .collect();
+        assert!(names.contains(&"visible".to_owned()), "{names:?}");
+        assert!(names.contains(&"locked dir é".to_owned()), "{names:?}");
+    });
+}
+
+#[test]
 fn remote_permission_changes_require_an_explicit_non_link_target() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     runtime.block_on(async {

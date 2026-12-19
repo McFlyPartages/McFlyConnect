@@ -18,6 +18,20 @@ assert.equal(nativeText("Some unknown failure"), "Some unknown failure");
 assert.equal(nativeError("Error: approval declined"), "approbation refusée");
 assert.equal(stateText("completed"), "terminé");
 assert.equal(stateText("unheard-of"), "unheard-of");
+// Refused SFTP request wrapped by the SSH manager: the whole sentence is translated.
+assert.equal(
+  nativeError("invalid SSH request: The server denied file access. Check your account's permissions on the remote path."),
+  "requête SSH invalide\u00a0: Le serveur a refusé l’accès au fichier. Vérifiez les droits de votre compte sur le chemin distant.",
+);
+assert.equal(
+  nativeError("invalid SSH request: SFTP could not find the path. Refresh the directory and check the file or folder name."),
+  "requête SSH invalide\u00a0: SFTP n’a pas trouvé le chemin. Actualisez le dossier et vérifiez le nom du fichier ou du dossier.",
+);
+assert.match(nativeError("invalid SSH request: The SFTP connection was lost. Reconnect SSH before trying again."), /connexion SFTP a été perdue/);
+assert.equal(nativeError("invalid SSH request: something unknown"), "requête SSH invalide\u00a0: something unknown");
+setLanguage("en");
+assert.equal(nativeError("invalid SSH request: The server denied file access. Check your account's permissions on the remote path."), "invalid SSH request: The server denied file access. Check your account's permissions on the remote path.");
+setLanguage("fr");
 setLanguage("en");
 assert.equal(stateText("queued"), "queued");
 console.log("native-messages tests passed");

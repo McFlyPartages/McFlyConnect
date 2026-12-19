@@ -461,6 +461,12 @@ impl Context {
         );
         self.named(
             'b',
+            "SFTP: unreadable folder refused with the right message, absolute home path, parent still lists",
+            &["an_unreadable_directory_is_refused_clearly_and_its_parent_still_lists"],
+            sshd,
+        );
+        self.named(
+            'b',
             "SFTP rename (file, directory, missing source, existing target)",
             &["sftp_rename_moves_files_and_directories_and_refuses_missing_or_existing_targets"],
             sshd,

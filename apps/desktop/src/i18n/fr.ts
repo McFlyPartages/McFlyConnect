@@ -1431,4 +1431,6 @@ export const fr: Record<MessageKey, string> = {
   "GitHub rate limit reached: try again later.": "Limite de requêtes GitHub atteinte : réessayez plus tard.",
   "The update server sent an invalid response.": "Le serveur de mises à jour a envoyé une réponse invalide.",
   "The update check failed.": "La vérification des mises à jour a échoué.",
+  "invalid SSH request: {detail}": "requête SSH invalide : {detail}",
+  "Remote path": "Chemin distant",
 };

@@ -46,7 +46,7 @@ import { remoteSessionCloseError, remoteSessionCloseStatus, remoteSessionStateEr
 import { cachedTheme, terminalAppearanceFromPrefs, terminalFonts, terminalPaletteLabels, terminalThemes, type ColorTheme, type TerminalAppearance } from "./theme";
 import { boundedRemoteDesktopSize, enqueueRemoteDesktopPointer, mapRemoteDesktopPoint, remoteDesktopKeyCode, remoteDesktopKeyState, remoteDesktopPointerPoint, remoteDesktopSizeChanged, type RemoteDesktopPointerQueueItem, type RemoteDesktopPoint, type RemoteDesktopSize } from "./remote-desktop-input";
 import { isRemoteMonitorRefreshInterval, REMOTE_MONITOR_REFRESH_INTERVALS } from "./remote-monitor";
-import { remoteChildPath, remoteParentPath } from "./remote-path";
+import { isAbsoluteRemotePath, isRemoteRoot, normalizeRemotePath, remoteChildPath, remoteParentPath, resolveRemotePath } from "./remote-path";
 import { quoteRemotePromptPath } from "./remote-prompt";
 import { dropHitsPanel, MAX_DROPPED_UPLOADS, normalizeDroppedUploadPaths } from "./transfer-input";
 import desktopPackage from "../package.json";
@@ -3527,10 +3527,12 @@ function App() {
   }, [macroRun]);
 
   const lastRemoteDirectory = useRef<{ sessionId: string; path: string } | null>(null);
-  const loadRemoteDirectory = useCallback(async (path: string) => {
+  const remoteHomeRef = useRef<{ sessionId: string; home: string } | null>(null);
+  const loadRemoteDirectory = useCallback(async (requested: string) => {
     if (!remoteSessionId || remoteSessionIdRef.current !== remoteSessionId) return;
     const requestId = ++remoteDirectoryRequestRef.current;
     const sessionId = remoteSessionId;
+    let path = normalizeRemotePath(requested);
     lastRemoteDirectory.current = { sessionId, path };
     const isCurrentRequest = () => isCurrentSessionRequest(
       requestId,
@@ -3543,6 +3545,26 @@ function App() {
     setRemotePath(path);
     setSftpStatus("loading");
     setRemoteDirectoryError(null);
+    // The home folder (`.`) and any relative path become absolute paths once, so that the path shown
+    // is the server's and the parent folder can always be computed here, even after a failed listing.
+    // If the server cannot say, the relative path is used as before.
+    if (!isAbsoluteRemotePath(path)) {
+      let home = remoteHomeRef.current?.sessionId === sessionId ? remoteHomeRef.current.home : null;
+      if (!home) {
+        try {
+          home = normalizeRemotePath(await invoke<string>("ssh_canonicalize_path", { terminalId: sessionId, path: "." }));
+          if (isAbsoluteRemotePath(home)) remoteHomeRef.current = { sessionId, home };
+        } catch {
+          home = null;
+        }
+      }
+      if (!isCurrentRequest()) return;
+      if (home && isAbsoluteRemotePath(home)) {
+        path = resolveRemotePath(home, path);
+        lastRemoteDirectory.current = { sessionId, path };
+        setRemotePath(path);
+      }
+    }
     try {
       const entries = await invoke<RemoteEntry[]>("ssh_list_directory", {
         terminalId: sessionId,
@@ -5551,7 +5573,7 @@ function RemoteFilesView({ docked, entries, path, status, error, localDropActive
     }), [entries, showHidden, sort]);
   return <section className={`remote-files${docked ? " remote-files-docked" : ""}`} aria-label={t("Remote files")}>
       <div className="remote-files-toolbar">
-      <div>{!docked && <span className="eyebrow">SFTP</span>}<strong title={path}>{docked && path === "." ? t("Home folder") : path}</strong></div>
+      <div>{!docked && <span className="eyebrow">SFTP</span>}{docked ? <strong title={path}>{path === "." ? t("Home folder") : path}</strong> : <form className="remote-path-form" onSubmit={(event) => { event.preventDefault(); const typed = String(new FormData(event.currentTarget).get("path") ?? ""); if (typed.trim()) onNavigate(typed); }}><input key={path} name="path" aria-label={t("Remote path")} title={t("Remote path")} defaultValue={path} spellCheck={false} autoComplete="off" disabled={status === "idle"} /></form>}</div>
       <div className="remote-files-toolbar-actions">
         <button className="outline-button" aria-label={docked ? t("Expand files") : t("Open terminal")} title={docked ? t("Expand files") : t("Open terminal")} onClick={onSwitchView}>{docked ? <Maximize2 size={14} /> : <TerminalIcon size={14} />}<span>{docked ? t("Expand files") : t("Open terminal")}</span></button>
         {!docked && <>
@@ -5570,7 +5592,7 @@ function RemoteFilesView({ docked, entries, path, status, error, localDropActive
     {localDropActive && <div className="remote-files-drop-zone" role="status"><Upload size={16} /><strong>{t("Drop files or folders to upload with SFTP")}</strong><span>{t("The destination and overwrite decision will still be confirmed.")}</span></div>}
     {error && <div className="remote-files-error" role="alert"><CircleX size={14} /><span>{error}</span></div>}
     <div className="remote-files-list">
-      <div className="remote-file-row parent"><button className="remote-file-main" aria-label={t("Parent directory")} title={t("Parent directory")} onClick={() => onNavigate(parentPath)} disabled={status !== "ready"}><span className="remote-file-icon"><Folder size={15} /></span><span>..</span><small>{t("parent directory")}</small></button></div>
+      {!isRemoteRoot(path) && <div className="remote-file-row parent"><button className="remote-file-main" aria-label={t("Parent directory")} title={t("Parent directory")} onClick={() => onNavigate(parentPath)} disabled={status === "idle"}><span className="remote-file-icon"><Folder size={15} /></span><span>..</span><small>{t("parent directory")}</small></button></div>}
       {visibleEntries.map((entry) => <div className={`remote-file-row ${entry.isDirectory ? "directory" : ""}`} key={entry.path}>
         <button className="remote-file-main" onClick={() => entry.isDirectory ? onNavigate(entry.path) : undefined} onDoubleClick={() => entry.isRegular && onEdit(entry, openEncoding)} aria-label={entry.isDirectory ? t("Open {name}", { name: entry.name }) : entry.name} title={entry.isRegular ? `${entry.name} · double-click to edit` : entry.name}>
           <span className="remote-file-icon">{entry.isDirectory ? <Folder size={15} /> : <FileText size={15} />}</span><span>{entry.name}</span><small>{docked ? (entry.isRegular && entry.size != null ? formatBytes(entry.size) : "") : remoteEntryDetails(entry)}</small>
