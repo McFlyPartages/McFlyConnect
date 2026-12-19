@@ -27,7 +27,7 @@ Vous pouvez aussi ouvrir un terminal local à tout moment avec **Nouveau termina
 
 ## L’interface
 
-![La fenêtre de McFlyConnect : sections et sessions dans la barre latérale, un terminal SSH et les onglets de l’espace de travail.](../images/sidebar-sections.fr.png)
+![La fenêtre de McFlyConnect : sections et sessions dans la barre latérale, un terminal local et les onglets de l’espace de travail.](../images/sidebar-sections.fr.png)
 
 - **Barre supérieure.** **Connexion rapide**, **Commandes** (la palette de commandes), le menu **Outils** (**Macros**, **Extraits**, **Coffre d’identifiants**, **Diagnostics réseau**, **Historique d’audit**), le bouton de thème (soleil ou lune), **Aide** et **Réglages**.
 - **Barre latérale.** **Nouveau terminal**, une zone **Rechercher des sessions**, les filtres **Toutes**, **Favoris** et **Récentes**, puis vos sessions regroupées en sections. Le menu **Importer** sert à importer et exporter des sessions. La barre latérale peut être repliée et redimensionnée.
@@ -46,8 +46,6 @@ La connexion rapide ouvre une nouvelle connexion sans session enregistrée. Ouvr
 4. Ouvrez les **Options avancées** si vous avez besoin d’un hôte de rebond, d’une empreinte de clé d’hôte épinglée, d’un intervalle de maintien de connexion, de variables d’environnement ou de la redirection X11.
 5. Cliquez sur **Connect SSH** (le bouton porte le nom du protocole : **Connect Telnet**, **Connect RDP**, **Connect VNC**, **Connect Serial**). Si le serveur est nouveau, McFlyConnect vous demande d’abord de confirmer son empreinte (voir [Sécurité](08-securite-et-depannage.md#clés-dhôte)).
 6. Une fois connecté, McFlyConnect propose d’enregistrer la session (**Enregistrer cette session SSH sous**). Saisissez un nom pour la garder dans la barre latérale, ou laissez le champ vide pour passer.
-
-Quelques libellés de cette fenêtre (**Protocol**, **Authentication**, **Connect SSH**…) sont encore affichés en anglais dans l’interface française.
 
 ![La fenêtre de connexion rapide avec le protocole SSH sélectionné.](../images/quick-connect.fr.png)
 

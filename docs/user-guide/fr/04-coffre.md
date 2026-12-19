@@ -8,6 +8,8 @@ Le coffre conserve vos mots de passe et vos clés privées SSH pour que vous n�
 
 ![La fenêtre Coffre d’identifiants.](../images/vault-dialog.fr.png)
 
+En haut de la fenêtre, **Références d’identifiants enregistrées** liste toutes les références connues de l’application : celles utilisées par vos sessions enregistrées, même si aucun secret n’est encore enregistré pour elles, et celles rangées dans le coffre. Chaque ligne indique la référence, qui l’utilise (**Utilisé par** suivi des noms de sessions, ou **Utilisé par aucune session enregistrée**) et son état : **Stocké · plateforme** ou **Stocké · portable**, ou **Aucun secret enregistré** en rouge quand une session pointe vers une référence qui n’a pas encore de secret. Le bouton **Set…** (libellé encore en anglais) d’une ligne remplit le formulaire en dessous pour cette référence : il ne reste qu’à saisir le secret. La liste n’affiche jamais un secret.
+
 ## Deux emplacements de stockage
 
 | Stockage | Fonctionnement | Convient pour |
@@ -39,7 +41,7 @@ Pour les clés SSH, préférez le coffre portable chiffré.
 4. Dans **Stockage des secrets**, choisissez **Coffre portable chiffré** (déverrouillé au préalable) ou **Stockage sécurisé de la plateforme**.
 5. Cliquez sur **Enregistrer le secret**. Les champs sont vidés.
 
-Pour changer un secret, saisissez la même référence avec un nouveau secret et enregistrez. Pour en supprimer un, saisissez sa référence et cliquez sur **Supprimer la référence**. La liste **Références d’identifiants enregistrées** montre les références et indique si une session enregistrée les utilise.
+Pour changer un secret, saisissez la même référence avec un nouveau secret et enregistrez. Pour en supprimer un, saisissez sa référence et cliquez sur **Supprimer la référence**. La liste **Références d’identifiants enregistrées** montre les références, leur état et si une session enregistrée les utilise.
 
 ## Ajouter une clé SSH
 

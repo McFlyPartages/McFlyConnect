@@ -8,6 +8,8 @@ The vault stores your passwords and SSH private keys so that you never type them
 
 ![The Credential vault dialog.](../images/vault-dialog.en.png)
 
+At the top of the dialog, **Registered credential references** lists every reference known to the application: the references used by your saved sessions, even if nothing is stored for them yet, and those stored in the vault. Each row shows the reference, who uses it (**Used by** followed by the session names, or **Not used by any saved session**) and its state: **Stored · platform** or **Stored · portable**, or **No stored secret** in red when a session points to a reference that has no secret yet. The **Set…** button of a row fills in the form below for that reference so you only have to type the secret. The list never shows a secret.
+
 ## Two storage backends
 
 | Backend | How it works | Good for |
@@ -39,7 +41,7 @@ For SSH keys, prefer the encrypted portable vault.
 4. In **Storage backend**, choose **Encrypted portable vault** (unlocked first) or **Platform secure store**.
 5. Click **Save secret**. The fields are cleared.
 
-To change a secret, enter the same reference with a new secret and save. To remove one, enter its reference and click **Delete reference**. The list **Registered credential references** shows the references and whether a saved session uses them.
+To change a secret, enter the same reference with a new secret and save. To remove one, enter its reference and click **Delete reference**. The list **Registered credential references** shows the references, their state and whether a saved session uses them.
 
 ## Add an SSH key
 

@@ -8,7 +8,7 @@ Tous les protocoles s’ouvrent depuis la [connexion rapide](01-premiers-pas.md#
 
 SSH donne, sur une même connexion, un terminal, le panneau Fichiers (SFTP), des tunnels et un moniteur système.
 
-![Un onglet de terminal SSH avec le panneau Fichiers à côté.](../images/ssh-terminal.fr.png)
+![Un onglet de terminal (ici un terminal local ; un terminal SSH a le même aspect et peut avoir le panneau Fichiers à côté).](../images/ssh-terminal.fr.png)
 
 ### Authentification
 
@@ -27,6 +27,8 @@ Une clé rangée dans le coffre s’utilise en écrivant `vault:<référence>` c
 ### Hôte de rebond
 
 Dans la connexion rapide, ouvrez les **Options avancées** et renseignez **Jump host** (avec **Port de rebond** et **Utilisateur de rebond**). La connexion passe par ce bastion, authentifié avec votre agent SSH.
+
+Les réglages d’hôte de rebond et de X11 (ci-dessous) n’existent que dans la connexion rapide. L’éditeur de session ne les affiche pas, mais ils sont conservés avec la session si vous l’enregistrez après la connexion. Pour les changer, reconnectez-vous depuis la connexion rapide et enregistrez sous un nouveau nom.
 
 ### Redirection X11
 
@@ -92,7 +94,7 @@ Choisissez **RDP · expérimental** dans la connexion rapide, puis renseignez l�
 | **Gateway username** | Le compte qui s’authentifie auprès de la passerelle (il peut différer de celui de la machine cible). |
 | **Gateway credential reference** | **Le nom d’une entrée du [coffre](04-coffre.md)**, pas le mot de passe lui-même. Créez d’abord cette entrée dans le **Coffre d’identifiants** (par exemple la référence `rdg-password` avec le mot de passe de la passerelle comme secret), puis saisissez `rdg-password` ici. |
 
-McFlyConnect n’utilise que la passerelle que vous saisissez : il ne lit jamais les réglages de passerelle de votre système. Ces libellés sont toujours affichés en anglais. La passerelle **n’a pas été testée** avec un vrai serveur.
+McFlyConnect n’utilise que la passerelle que vous saisissez : il ne lit jamais les réglages de passerelle de votre système. La passerelle **n’a pas été testée** avec un vrai serveur.
 
 ## Telnet
 

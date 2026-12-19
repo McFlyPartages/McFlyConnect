@@ -14,6 +14,8 @@ La première fois que vous vous connectez à un serveur, une fenêtre **Faire co
 
 Si un serveur présente plus tard une clé différente, la connexion est **refusée** avec le message « SSH host key rejected. Observed fingerprint … Verify the server's key before retrying. » (ce message s’affiche en anglais). Cela peut être anodin (un serveur réinstallé) ou le signe que quelqu’un intercepte la connexion. N’insistez pas : demandez à l’administrateur du serveur si la clé a été changée volontairement, et vérifiez avec lui la nouvelle empreinte.
 
+**Comment faire confiance à une clé réellement changée.** McFlyConnect n’a pas de bouton pour cela dans l’interface. L’empreinte que vous avez acceptée est conservée dans la session enregistrée (et, si vous avez rempli **Known hosts file** dans la connexion rapide, dans ce fichier), et l’éditeur de session ne permet pas de la modifier. Une fois la nouvelle empreinte vérifiée auprès de l’administrateur, supprimez la session et reconnectez-vous depuis la connexion rapide (on vous demandera d’approuver la nouvelle empreinte) ou, si la session utilise un fichier known_hosts, retirez l’ancienne entrée de ce fichier (par exemple avec `ssh-keygen -R <hôte> -f <fichier>`). Cette procédure n’a pas été testée.
+
 ## Bonnes pratiques
 
 - Protégez le [coffre](04-coffre.md) par une phrase secrète longue et unique, et verrouillez-le quand vous vous absentez.
@@ -55,4 +57,4 @@ N’ouvrez pas de ticket public. Suivez les instructions de [SECURITY.md](../../
 
 **Les programmes X11 ne s’ouvrent pas.** Démarrez d’abord votre serveur X local et vérifiez **Local X11 display target** (voir [Protocoles](03-protocoles.md#redirection-x11)).
 
-**Certains libellés restent en anglais.** Quelques champs de l’éditeur de session et de la connexion rapide (par exemple **Folder**, **Notes**, **Gateway endpoint**) ne sont pas encore traduits.
+**Certains libellés restent en anglais.** Voir la note sur les libellés non traduits dans l’[index du guide](index.md#libellés-non-traduits).

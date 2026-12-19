@@ -27,7 +27,7 @@ You can also open a local terminal at any time with **New terminal**.
 
 ## The interface
 
-![The McFlyConnect window: sections and sessions in the sidebar, an SSH terminal and the workspace tabs.](../images/sidebar-sections.en.png)
+![The McFlyConnect window: sections and sessions in the sidebar, a local terminal and the workspace tabs.](../images/sidebar-sections.en.png)
 
 - **Top bar.** **Quick connect**, **Commands** (the command palette), the **Tools** menu (**Macros**, **Snippets**, **Credential vault**, **Network diagnostics**, **Audit history**), the theme toggle (sun or moon), **Help** and **Settings**.
 - **Sidebar.** **New terminal**, a **Search sessions** box, the filters **All**, **Favorites** and **Recent**, then your sessions grouped in sections. The **Import** menu lets you import and export sessions. The sidebar can be collapsed and resized.

@@ -14,6 +14,8 @@ The first time you connect to a server, a **Trust this server?** window shows it
 
 If a server presents a different key later, the connection is **refused** with the message "SSH host key rejected. Observed fingerprint … Verify the server's key before retrying." This can be harmless (a reinstalled server) or a sign that someone is intercepting the connection. Do not insist: ask the administrator of the server whether the key was changed on purpose, and check the new fingerprint with them.
 
+**How to trust a key that really changed.** McFlyConnect has no button for this in the interface. The fingerprint you accepted is stored in the saved session (and, if you filled **Known hosts file** in Quick connect, in that file), and the session editor does not let you edit it. Once you have verified the new fingerprint with the administrator, either delete the session and connect again from Quick connect (you will be asked to trust the new fingerprint), or, if the session uses a known_hosts file, remove the old entry from that file (for example with `ssh-keygen -R <host> -f <file>`). This procedure has not been tested.
+
 ## Good practice
 
 - Protect the [vault](04-coffre.md) with a long, unique passphrase and lock it when you step away.

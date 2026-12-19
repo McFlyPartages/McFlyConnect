@@ -6,6 +6,10 @@ McFlyConnect est un client de bureau pour l’accès à distance et l’administ
 
 Ce guide décrit ce que fait l’application aujourd’hui. Les points marqués **non testé** existent dans le code mais n’ont pas été vérifiés par le projet en conditions réelles (par exemple les versions macOS, ou RDP face à un vrai serveur Windows).
 
+## Libellés non traduits
+
+Dans l’interface française, certains libellés ne sont pas encore traduits et s’affichent en anglais ; ce guide les cite tels quels. C’est le cas de : l’éditeur de session (Folder, Tags, Notes, Startup directory, Startup command, Keepalive interval, Remote environment, Method, Domain, Password, Server certificate SHA-256, Gateway endpoint, Gateway username, Gateway credential reference, Width, Height) ; la connexion rapide (Protocol, Host, Port, Username, Authentication, Jump host, Known hosts file, Pinned SHA-256 fingerprint, Local X11 display target, Connect SSH…) ; les listes d’extraits et de macros (« 2 saved », « Send text · … ») ; le bouton « Set… » du coffre ; l’import de paquet (messages de conflit, « Application settings »). Une traduction complète est prévue.
+
 ## Sommaire
 
 1. [Premiers pas](01-premiers-pas.md) : installation, premier lancement, l’interface, la connexion rapide, la palette de commandes.

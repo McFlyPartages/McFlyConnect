@@ -21,15 +21,15 @@ Goal: show the last 100 lines of the journal of any systemd service, by only typ
 
 1. Open **Tools → Snippets** and click **New**.
 2. **Title**: `Service logs`
-3. **Description**: `Last 100 lines of a systemd service journal`
+3. **Description**: `Show the last 100 log lines of a systemd service.`
 4. **Command**:
 
    ```text
    journalctl -u ${service} -n 100 --no-pager
    ```
 
-5. **Tags**: `systemd, logs` (separated by commas).
-6. **Variables**: leave empty. The variable `service` is detected from the command and appears in the **Preview** area.
+5. **Tags**: `logs, systemd` (separated by commas).
+6. **Variables**: you can leave it empty; the variable `service` is detected from the command, added to the field automatically and listed in the **Preview** area.
 7. Click **Save snippet**.
 
 To use it:
@@ -92,16 +92,25 @@ mcflyconnect@mcflyconnect-build:~$
 
 1. Open **Tools → Macros** and click **New**.
 2. **Title**: `Debian update`
-3. **Description**: `apt update, wait, then apt upgrade`
-4. **Tags**: `ops, maintenance`
+3. **Description**: `Refresh package lists and upgrade the system.`
+4. **Tags**: `debian, maintenance`
 5. **Approval policy**: **Confirm every action**.
-6. Click **Command** and enter `sudo apt update`.
-7. Click **Wait** and enter `30000` (30 seconds).
-8. Click **Command** and enter `sudo apt upgrade`.
-9. Under **Explicit targets**, tick the terminal of the server.
-10. Click **Save macro**, then **Run on selected**.
+6. Add five actions, in this order, with the **Text**, **Key** and **Wait** buttons:
 
-McFlyConnect first asks you to confirm the run on the selected terminal. Then, before each of the three actions, it asks "Approve macro action 1/3 …": answer yes to continue, or cancel to stop. When `apt upgrade` has started, it waits for your answer to its own question ("Do you want to continue? [Y/n]") in the terminal: the macro is finished, the terminal is yours. If you prefer a fully unattended upgrade, use `sudo apt upgrade -y` instead, only on a server you trust.
+   | # | Type | Value |
+   | --- | --- | --- |
+   | 1 | **Send text** | `sudo apt update` |
+   | 2 | **Send key** | Enter |
+   | 3 | **Wait** | `5000` (5 seconds) |
+   | 4 | **Send text** | `sudo apt upgrade` |
+   | 5 | **Send key** | Enter |
+
+7. Under **Explicit targets**, tick the terminal of the server.
+8. Click **Save macro**, then **Run on selected**.
+
+**Send text** followed by **Send key** Enter does what the single **Execute command** action does (type the line and press Enter). The example uses two actions so that each step is visible, and so that **Confirm every action** lets you check the text before the Enter key. A macro made only of **Send text**, **Send key** and **Wait** does not show the reinforced warning described above; one that contains **Execute command** does.
+
+McFlyConnect first asks you to confirm the run on the selected terminal. Then, before each of the five actions, it asks "Approve macro action 1/5 …": answer yes to continue, or cancel to stop. The 5-second wait is a fixed delay: on a slow connection `apt update` may take longer, so increase it (for example `30000`). When `apt upgrade` has started, it waits for your answer to its own question ("Do you want to continue? [Y/n]") in the terminal: the macro is finished, the terminal is yours. If you prefer a fully unattended upgrade, type `sudo apt upgrade -y` instead, only on a server you trust.
 
 ![The Macros window with the Debian update macro.](../images/macros.en.png)
 
