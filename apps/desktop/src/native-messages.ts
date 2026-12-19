@@ -66,6 +66,7 @@ const RULES: Rule[] = [
   msg("The SFTP operation failed. Check the remote path, permissions and available space."),
   msg("The server denied file access. Check your account's permissions on the remote path."),
   msg("The SFTP connection was lost. Reconnect SSH before trying again."),
+  msg("invalid SSH request: {detail}"),
   msg("SFTP transfer cancelled"),
   msg("The local destination is out of space. Free some space or choose another folder."),
   msg("The local file could not be accessed. Check its permissions or choose another location."),
@@ -86,6 +87,9 @@ const RULES: Rule[] = [
 /** Translates a known native message; other texts come back unchanged. */
 export function nativeText(text: string): string {
   const trimmed = text.trim();
+  // A request refused by the SSH manager wraps the (already translatable) reason of the SFTP layer.
+  const wrapped = /^invalid SSH request: ([\s\S]+)$/.exec(trimmed);
+  if (wrapped) return t("invalid SSH request: {detail}", { detail: nativeText(wrapped[1]) });
   for (const entry of RULES) {
     const match = entry.pattern.exec(trimmed);
     if (match) return t(entry.key, Object.fromEntries(entry.names.map((name, index) => [name, match[index + 1]])));

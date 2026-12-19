@@ -344,6 +344,12 @@ enum SshCommand {
         path: String,
         reply: oneshot::Sender<Result<Vec<mcflyconnect_ssh::RemoteEntry>, String>>,
     },
+    /// Absolute form of a path as the server sees it (SFTP `realpath`). Used once, to turn the
+    /// home folder `.` into a displayable absolute path; later navigation is lexical.
+    CanonicalizePath {
+        path: String,
+        reply: oneshot::Sender<Result<String, String>>,
+    },
     OpenTextFile {
         path: String,
         encoding: mcflyconnect_ssh::RemoteTextEncoding,
@@ -1069,6 +1075,21 @@ impl SshManager {
             .map_err(SshManagerError::InvalidRequest)
     }
 
+    pub async fn canonicalize_path(
+        &self,
+        terminal_id: &str,
+        path: String,
+    ) -> Result<String, SshManagerError> {
+        let path = validate_remote_directory_path(&path)?;
+        let (reply, response) = oneshot::channel();
+        let sender = self.sender(terminal_id)?;
+        Self::reserve_command(&sender)?.send(SshCommand::CanonicalizePath { path, reply });
+        response
+            .await
+            .map_err(|_| SshManagerError::Closed)?
+            .map_err(SshManagerError::InvalidRequest)
+    }
+
     pub async fn open_remote_text_file(
         &self,
         terminal_id: &str,
@@ -1648,6 +1669,7 @@ impl SshManager {
             && matches!(
                 command,
                 SshCommand::ListDirectory { .. }
+                    | SshCommand::CanonicalizePath { .. }
                     | SshCommand::OpenTextFile { .. }
                     | SshCommand::CollectMonitor { .. }
                     | SshCommand::SaveTextFile { .. }
@@ -1685,6 +1707,9 @@ impl SshManager {
         match command {
             SshCommand::Write(_) => {}
             SshCommand::ListDirectory { reply, .. } => {
+                let _ = reply.send(Err(reason.into()));
+            }
+            SshCommand::CanonicalizePath { reply, .. } => {
                 let _ = reply.send(Err(reason.into()));
             }
             SshCommand::OpenTextFile { reply, .. }
@@ -2552,6 +2577,12 @@ fn spawn_session_operation(
                 let _ = reply.send(result);
             });
         }
+        SshCommand::CanonicalizePath { path, reply } => {
+            workers.spawn(async move {
+                let result = canonicalize_remote_path(&connection, path).await;
+                let _ = reply.send(result);
+            });
+        }
         SshCommand::OpenTextFile {
             path,
             encoding,
@@ -2745,6 +2776,22 @@ async fn list_remote_directory(
         .await
         .map_err(|error| error.to_string())?;
     let result = sftp.read_dir(path).await.map_err(|error| error.to_string());
+    let _ = sftp.close().await;
+    result
+}
+
+async fn canonicalize_remote_path(
+    connection: &SshConnection,
+    path: String,
+) -> Result<String, String> {
+    let sftp = connection
+        .open_sftp()
+        .await
+        .map_err(|error| error.to_string())?;
+    let result = sftp
+        .canonicalize(path)
+        .await
+        .map_err(|error| error.to_string());
     let _ = sftp.close().await;
     result
 }
