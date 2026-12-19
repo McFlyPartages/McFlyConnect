@@ -116,7 +116,7 @@ La documentation utilisateur arrive bientôt. En attendant : [raccourcis clavie
 
 McFlyConnect est gratuit. S'il vous est utile et que vous souhaitez aider, vous pouvez contribuer sur [Ko-fi](https://ko-fi.com/mcflypartages) ou [Tipeee](https://fr.tipeee.com/mcflypartages). Merci.
 
-<!-- TODO réseaux sociaux : liens à fournir par McFly -->
+**Suivre McFlyPartages** : [site](https://mcflypartages.fr/) · [Mastodon](https://mastodon.social/@McFlyPartages) · [Facebook](https://www.facebook.com/McFlyPartages) · [X](https://x.com/McFlyPartages)
 
 ## Licence et attribution
 
