@@ -64,9 +64,13 @@ output directory for local releases. The collector refuses an output directory
 containing installers from another version, preserving those files for review
 instead of mixing them into a new upload.
 It requires exactly one installer of each target format before writing any
-output: EXE for Windows, DMG for macOS, and both DEB and AppImage for Linux.
-Two DEBs or two AppImages cannot substitute for the Linux pair or overwrite
-the same canonical output with duplicate checksum entries. These collection
+output: EXE and MSI for Windows, DMG for macOS, and DEB, AppImage and RPM for
+Linux. Two files of the same format cannot substitute for the full set or
+overwrite the same canonical output with duplicate checksum entries.
+`merge-checksums <dir>` then builds one `SHA256SUMS.txt` from the per-platform
+manifests and refuses missing, modified or unlisted files; the release job runs it
+before publishing. The experimental RDP helper stays out of every published
+package (the collector refuses a staging directory that contains it). These collection
 checks do not establish the package's contents or runtime behavior.
 The source installer names must also match the configured product and version
 and the requested architecture before canonical release names are assigned.

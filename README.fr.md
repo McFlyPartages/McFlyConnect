@@ -85,15 +85,21 @@ L'état à jour figure dans [SECURITY.md](SECURITY.md) et dans l'[audit des dép
 
 ### Téléchargement
 
-Les installateurs sont publiés sur la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases) lorsqu'une version sort. Le workflow de publication construit :
+Les installateurs sont publiés sur la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases) lorsqu'une version sort. Chaque version contient :
 
-| Système | Format |
+| Système | Fichiers |
 | --- | --- |
-| Windows, 64 bits | Installateur (`.exe`, NSIS) |
+| Windows, 64 bits | Installateur `.exe` (NSIS) et `.msi` |
 | Debian et Ubuntu, x64 | `.deb` |
 | Autres Linux, x64 | AppImage |
+| Fedora et autres systèmes RPM, x64 | `.rpm` |
+| macOS (Apple silicon et Intel) | `.dmg` : construit par le workflow de publication mais **non testé** |
 
-Un RPM (Fedora) peut être construit en local (ci-dessous) ; le workflow de publication n'en produit pas. Les installateurs ne sont pas signés : votre système peut afficher un avertissement.
+Chaque version comporte aussi des fichiers de sommes de contrôle (`SHA256SUMS.txt` pour tous les fichiers, plus un par plateforme). Pour vérifier un téléchargement sous Linux, lancez `sha256sum -c --ignore-missing SHA256SUMS.txt` dans le dossier qui le contient ; sous Windows, comparez la sortie de `Get-FileHash` avec la ligne correspondante. Les sommes de contrôle détectent un téléchargement corrompu, elles ne sont pas une signature de l'éditeur, et les installateurs ne sont pas signés : votre système peut afficher un avertissement.
+
+Le helper RDP expérimental n'est **inclus dans aucun paquet publié** (voir [Sécurité](#sécurité)) ; construisez le paquet vous-même pour l'obtenir.
+
+Une version portable pour Windows et un Flatpak sont à l'étude.
 
 ### Compilation depuis les sources
 

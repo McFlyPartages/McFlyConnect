@@ -85,15 +85,21 @@ The up-to-date status is in [SECURITY.md](SECURITY.md) and in the [dependency au
 
 ### Download
 
-Installers are published on the [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) when a version is released. The release workflow builds:
+Installers are published on the [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) when a version is released. Each release contains:
 
-| System | Format |
+| System | Files |
 | --- | --- |
-| Windows, 64-bit | Installer (`.exe`, NSIS) |
+| Windows, 64-bit | Installer `.exe` (NSIS) and `.msi` |
 | Debian and Ubuntu, x64 | `.deb` |
 | Other Linux, x64 | AppImage |
+| Fedora and other RPM-based systems, x64 | `.rpm` |
+| macOS (Apple silicon and Intel) | `.dmg`: built by the release workflow but **not tested** |
 
-An RPM (Fedora) can be built locally (below); the release workflow does not produce one. The installers are not signed, so your system may show a warning.
+Every release also has checksum files (`SHA256SUMS.txt` for all files, plus one per platform). To verify a download on Linux, run `sha256sum -c --ignore-missing SHA256SUMS.txt` in the folder that holds it; on Windows, compare the output of `Get-FileHash` with the matching line. The checksums detect a corrupted download, they are not a publisher signature, and the installers are not signed, so your system may show a warning.
+
+The experimental RDP helper is **not included** in any published package (see [Security](#security)); build the package yourself to get it.
+
+A portable Windows version and a Flatpak are under consideration.
 
 ### Build from source
 

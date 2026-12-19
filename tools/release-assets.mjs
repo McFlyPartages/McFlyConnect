@@ -16,7 +16,7 @@ if (process.argv[2] === 'check-version') {
   const helperDir = 'apps/desktop/src-tauri/helpers';
   const helper = `mcflyconnect-vnc-helper${platform.startsWith('windows') ? '.exe' : ''}`;
   if (!existsSync(join(helperDir, helper)) || readdirSync(helperDir).some(name => name.includes('rdp'))) throw new Error('Invalid helper staging');
-  const extensions = platform.startsWith('windows') ? ['.exe'] : platform.startsWith('linux') ? ['.deb', '.AppImage'] : ['.dmg'];
+  const extensions = platform.startsWith('windows') ? ['.exe', '.msi'] : platform.startsWith('linux') ? ['.deb', '.AppImage', '.rpm'] : ['.dmg'];
   function walk(dir) {
     return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
   }
@@ -25,8 +25,8 @@ if (process.argv[2] === 'check-version') {
     throw new Error(`Expected exactly one installer per format: ${extensions.join(', ')}`);
   }
   const stem = `${config.productName}_${config.version}`;
-  const expectedNames = platform === 'windows-x64' ? [`${stem}_x64-setup.exe`]
-    : platform === 'linux-x64' ? [`${stem}_amd64.deb`, `${stem}_amd64.AppImage`]
+  const expectedNames = platform === 'windows-x64' ? [`${stem}_x64-setup.exe`, `${stem}_x64_en-US.msi`]
+    : platform === 'linux-x64' ? [`${stem}_amd64.deb`, `${stem}_amd64.AppImage`, `${config.productName}-${config.version}-1.x86_64.rpm`]
       : [`${stem}_${platform === 'macos-arm64' ? 'aarch64' : 'x64'}.dmg`];
   for (const path of files) {
     if (!expectedNames.includes(basename(path))) {
@@ -44,7 +44,25 @@ if (process.argv[2] === 'check-version') {
     copyFileSync(path, join(out, name));
     return `${createHash('sha256').update(readFileSync(path)).digest('hex')}  ${basename(name)}`;
   });
-  writeFileSync(join(out, `SHA256SUMS-${platform}.txt`), `${checksums.join('\n')}\n`);
+  writeFileSync(join(out, `SHA256SUMS-${platform}.txt`), `${checksums.sort((x, y) => (x.split('  ')[1] < y.split('  ')[1] ? -1 : 1)).join('\n')}\n`);
+} else if (process.argv[2] === 'merge-checksums') {
+  // Merge the per-platform manifests of a release directory into one SHA256SUMS.txt
+  // and check that every listed file is present and matches its hash.
+  const dir = process.argv[3] ?? 'release-assets';
+  const manifests = readdirSync(dir).filter(name => /^SHA256SUMS-.+\.txt$/.test(name)).sort();
+  if (manifests.length === 0) throw new Error('No per-platform checksum manifest found');
+  const lines = manifests.flatMap(name => readFileSync(join(dir, name), 'utf8').trim().split('\n'));
+  const listed = new Set();
+  for (const line of lines) {
+    const [hash, file] = line.split('  ');
+    if (!/^[0-9a-f]{64}$/.test(hash) || !file || listed.has(file)) throw new Error(`Invalid or duplicate checksum entry: ${line}`);
+    if (!existsSync(join(dir, file))) throw new Error(`Checksummed file is missing: ${file}`);
+    if (createHash('sha256').update(readFileSync(join(dir, file))).digest('hex') !== hash) throw new Error(`Checksum mismatch: ${file}`);
+    listed.add(file);
+  }
+  const unlisted = readdirSync(dir).find(name => !name.startsWith('SHA256SUMS') && !listed.has(name));
+  if (unlisted) throw new Error(`Release file without checksum: ${unlisted}`);
+  writeFileSync(join(dir, 'SHA256SUMS.txt'), `${lines.join('\n')}\n`);
 } else {
-  throw new Error('Use check-version or collect <platform>');
+  throw new Error('Use check-version, collect <platform> or merge-checksums <dir>');
 }
