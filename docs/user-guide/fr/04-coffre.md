@@ -51,9 +51,9 @@ Si la clé a elle-même une phrase secrète, rangez cette phrase secrète sous u
 
 ## Utiliser le coffre dans une session
 
-Pour un **mot de passe** : dans l’éditeur de session, réglez **Method** sur **Référence du mot de passe du coffre** et saisissez la référence (par exemple `admin-ssh-password`) dans **Référence d’identifiant**. Dans la connexion rapide, choisissez **Mot de passe enregistré dans le coffre**. Le bouton **Définir ou remplacer ce secret…** de l’éditeur range un nouveau secret pour la référence dans le stockage sécurisé de la plateforme.
+Pour un **mot de passe** : dans l’éditeur de session, réglez **Méthode** sur **Référence du mot de passe du coffre** et saisissez la référence (par exemple `admin-ssh-password`) dans **Référence d’identifiant**. Dans la connexion rapide, choisissez **Mot de passe enregistré dans le coffre**. Le bouton **Définir ou remplacer ce secret…** de l’éditeur range un nouveau secret pour la référence dans le stockage sécurisé de la plateforme.
 
-Pour une **clé SSH** : réglez **Method** sur **Chemin de la clé privée** et saisissez `vault:` suivi de la référence comme chemin de clé, par exemple :
+Pour une **clé SSH** : réglez **Méthode** sur **Chemin de la clé privée** et saisissez `vault:` suivi de la référence comme chemin de clé, par exemple :
 
 ```text
 vault:deploy-key

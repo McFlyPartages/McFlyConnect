@@ -1,6 +1,8 @@
 // Pure workspace helpers: UI preferences, closed-tab history, session-group
 // trees, bounded group opening and `--open-group` name resolution.
 
+import { msg } from "./i18n.ts";
+
 const PREFIX = "mcflyconnect.ui.";
 
 export function readUiPref(key: string): string | null {
@@ -168,12 +170,12 @@ export async function runBounded<T>(
 const GROUP_HUES = 6;
 
 export const sessionAccentOptions = {
-  default: { label: "Default", hue: undefined },
-  red: { label: "Red", hue: "var(--coral)" },
-  amber: { label: "Amber", hue: "var(--warn)" },
-  green: { label: "Green", hue: "var(--mint)" },
-  blue: { label: "Blue", hue: "var(--g1)" },
-  violet: { label: "Violet", hue: "var(--g2)" },
+  default: { label: msg("Default"), hue: undefined },
+  red: { label: msg("Red"), hue: "var(--coral)" },
+  amber: { label: msg("Amber"), hue: "var(--warn)" },
+  green: { label: msg("Green"), hue: "var(--mint)" },
+  blue: { label: msg("Blue"), hue: "var(--g1)" },
+  violet: { label: msg("Violet"), hue: "var(--g2)" },
 };
 
 export type SessionAccent = keyof typeof sessionAccentOptions;

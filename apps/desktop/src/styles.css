@@ -843,3 +843,17 @@ body.dragging-session, body.dragging-session * { cursor: grabbing !important; us
 .package-conflict-copy { display: grid; min-width: 0; gap: 2px; }
 .package-conflict-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .package-conflict-copy small { color: var(--muted); font-size: 10px; }
+
+/* i18n-complet: visual fixes (unverified without a build; to be checked by captures). */
+/* (a) text cut in select boxes: let the browser centre the text instead of fixed 9px vertical padding */
+.session-editor-grid select, .quick-connect-grid select, .settings-grid select { padding-top: 0; padding-bottom: 0; line-height: 1.2; }
+/* (b) check rows: the generic grid input rule made the checkbox as wide and tall as a text field */
+.session-editor-grid .quick-connect-check-row input[type="checkbox"], .quick-connect-grid .quick-connect-check-row input[type="checkbox"] { flex: 0 0 auto; width: 14px; height: 14px; margin: 0; padding: 0; }
+.quick-connect-check-row span { min-width: 0; }
+/* (c) package dialogs: space between the label and its field, fields styled like the others */
+.package-field { gap: 8px; }
+.package-field input { height: 34px; padding: 0 9px; border: 1px solid var(--line); outline: 0; background: color-mix(in srgb, var(--shade) 52%, transparent); color: var(--text); font-family: var(--mono); font-size: 11px; }
+.package-field input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+/* (d) import conflict lists: no white rim, same look as the other select boxes */
+.package-conflict select { height: 29px; padding: 0 26px 0 8px; border: 1px solid var(--line); outline: 0; border-radius: 6px; appearance: none; -webkit-appearance: none; background-color: color-mix(in srgb, var(--shade) 52%, transparent); background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; color: var(--text); font-family: var(--mono); font-size: 10.5px; }
+.package-conflict select option { background: var(--panel-raised); color: var(--text); }

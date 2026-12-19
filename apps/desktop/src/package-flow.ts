@@ -3,6 +3,7 @@
 // names and counts, never secrets. User-facing texts go through `t()` (src/i18n).
 
 import { t } from "./i18n.ts";
+import { nativeText } from "./native-messages.ts";
 
 export const PACKAGE_EXTENSION = "mcfpkg";
 /** Same minimum as the native side (`MIN_NEW_PASSPHRASE_CHARS` in mcflyconnect-vault), which enforces it. */
@@ -98,5 +99,5 @@ export function vaultFollowUp(error: unknown): "locked" | "missing" | null {
 
 /** Native error text without the wrapper some runtimes add. */
 export function errorText(error: unknown): string {
-  return String(error).replace(/^Error:\s*/, "");
+  return nativeText(String(error).replace(/^Error:\s*/, ""));
 }
