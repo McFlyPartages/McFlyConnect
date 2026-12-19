@@ -857,3 +857,15 @@ body.dragging-session, body.dragging-session * { cursor: grabbing !important; us
 /* (d) import conflict lists: no white rim, same look as the other select boxes */
 .package-conflict select { height: 29px; padding: 0 26px 0 8px; border: 1px solid var(--line); outline: 0; border-radius: 6px; appearance: none; -webkit-appearance: none; background-color: color-mix(in srgb, var(--shade) 52%, transparent); background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; color: var(--text); font-family: var(--mono); font-size: 10.5px; }
 .package-conflict select option { background: var(--panel-raised); color: var(--text); }
+
+/* i18n-complet, second pass: footers, light vault list, package intro spacing. */
+.quick-connect-footer { align-items: center; gap: 15px; }
+.quick-connect-footer > span { flex: 1 1 0; min-width: 0; align-items: center; line-height: 1.35; }
+.quick-connect-footer > div { flex: 0 0 auto; align-items: center; }
+.quick-connect-footer button, .session-editor-footer button { white-space: nowrap; }
+.settings-modal .session-editor-footer { flex-wrap: wrap; row-gap: 10px; justify-content: space-between; align-items: center; }
+.settings-modal .session-editor-footer > div { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.settings-modal .settings-footer-left { flex-wrap: wrap; }
+.app-shell.theme-light .credential-row { background: var(--panel-raised); }
+@media (prefers-color-scheme: light) { .app-shell.theme-system .credential-row { background: var(--panel-raised); } }
+.package-dialog form > .package-note { margin-bottom: 16px; }

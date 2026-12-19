@@ -6291,11 +6291,27 @@ function newMacroAction(kind: MacroAction["kind"]): MacroAction {
   return { kind, workspaceId: "" };
 }
 
+function macroKeyLabel(key: string): string {
+  switch (key) {
+    case "enter": return t("Enter");
+    case "escape": return t("Escape");
+    case "tab": return t("Tab");
+    case "backspace": return t("Backspace");
+    case "ctrlC": return "Ctrl+C";
+    case "ctrlD": return "Ctrl+D";
+    case "arrowUp": return t("Arrow up");
+    case "arrowDown": return t("Arrow down");
+    case "arrowLeft": return t("Arrow left");
+    case "arrowRight": return t("Arrow right");
+    default: return key;
+  }
+}
+
 function macroActionSummary(action: MacroAction): string {
   if (action.kind === "sendText") return t("Send text · {text}", { text: action.text.trim() || t("empty") });
   if (action.kind === "executeCommand") return t("Execute command · {command}", { command: action.command.trim() || t("empty") });
-  if (action.kind === "wait") return `Wait · ${action.milliseconds} ms`;
-  if (action.kind === "sendKey") return t("Send key · {key}", { key: action.key });
+  if (action.kind === "wait") return t("Wait · {ms} ms", { ms: action.milliseconds });
+  if (action.kind === "sendKey") return t("Send key · {key}", { key: macroKeyLabel(action.key) });
   if (action.kind === "openSession") return t("Open saved session");
   return t("Switch workspace");
 }
@@ -6925,7 +6941,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
           <span className="settings-section-label">{t("Portable encrypted vault")}</span>
           <div className="settings-grid settings-vault-grid">
             <div className="settings-vault-status"><strong>{portableVaultStatus?.enabled ? portableVaultStatus.unlocked ? t("Unlocked") : portableVaultStatus.exists ? t("Locked") : t("Not created") : t("Unavailable")}</strong><small title={portableVaultStatus?.enabled ? portableVaultStatus.path : undefined}>{portableVaultStatus?.enabled ? t("File: {path} · copy this file to another computer to move your vault (same passphrase)", { path: portableVaultStatus.path.split(/[\\/]/).pop() || portableVaultStatus.path }) : t("Portable mode activates only when portable.flag is beside the executable.")}</small></div>
-            <label>{t("Unlock passphrase")}<input type="password" value={portablePassphrase} onChange={(event) => setPortablePassphrase(event.target.value)} autoComplete="new-password" placeholder={t("Required for explicit vault action")} /><small>{t("Cleared after the native operation; never returned to React.")}{portableVaultStatus?.enabled && !portableVaultStatus.exists ? ` ${t("At least {min} characters.", { min: MIN_VAULT_PASSPHRASE_LENGTH })}` : ""}</small></label>
+            <label>{t("Unlock passphrase")}<input type="password" value={portablePassphrase} onChange={(event) => setPortablePassphrase(event.target.value)} autoComplete="new-password" placeholder={t("Required for this action")} /><small>{t("Cleared after the native operation; never returned to React.")}{portableVaultStatus?.enabled && !portableVaultStatus.exists ? ` ${t("At least {min} characters.", { min: MIN_VAULT_PASSPHRASE_LENGTH })}` : ""}</small></label>
             <div className="settings-vault-actions">{portableVaultStatus?.enabled && !portableVaultStatus.unlocked && portableVaultStatus.exists ? <button type="button" className="outline-button" onClick={() => void runPortableAction(onPortableUnlock)} disabled={portableBusy || !portablePassphrase}>{t("Unlock")}</button> : null}{portableVaultStatus?.enabled && !portableVaultStatus.unlocked && !portableVaultStatus.exists ? <button type="button" className="outline-button" onClick={() => void runPortableAction(onPortableCreate)} disabled={portableBusy || portablePassphrase.length < MIN_VAULT_PASSPHRASE_LENGTH}>{t("Create encrypted vault")}</button> : null}{portableVaultStatus?.unlocked && <button type="button" className="outline-button danger-button" onClick={() => void onPortableLock()} disabled={portableBusy}>{t("Lock vault")}</button>}</div>
           </div>
         </div>

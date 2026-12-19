@@ -810,7 +810,6 @@ export const fr: Record<MessageKey, string> = {
   "Replace with": "Remplacer par",
   "Replace with imported": "Remplacer par l’import",
   "Replacement text": "Texte de remplacement",
-  "Required for explicit vault action": "Obligatoire pour une action explicite sur le coffre",
   "required with gateway": "obligatoire avec une passerelle",
   "Reset defaults": "Rétablir les valeurs par défaut",
   "Reset McFlyConnect settings to their safe defaults?": "Rétablir les réglages de McFlyConnect à leurs valeurs par défaut sûres ?",
@@ -1416,4 +1415,6 @@ export const fr: Record<MessageKey, string> = {
   "Violet": "Violet",
   "Width": "Largeur",
   "workspace target no longer exists": "l’espace de travail visé n’existe plus",
+  "Required for this action": "Requise pour cette action",
+  "Wait · {ms} ms": "Attente · {ms} ms",
 };
