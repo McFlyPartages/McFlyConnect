@@ -797,6 +797,13 @@ label small { font-size: 11px; }
 /* ---- McFlyConnect brand lockup ---- */
 .brand-mark { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; display: grid; place-items: center; }
 .brand-logo { display: block; width: 30px; height: 30px; }
+.brand-logo-light { display: none; }
+.app-shell.theme-light .brand-logo-dark, :root[data-theme="light"] .brand-logo-dark { display: none; }
+.app-shell.theme-light .brand-logo-light, :root[data-theme="light"] .brand-logo-light { display: block; }
+@media (prefers-color-scheme: light) {
+  .app-shell.theme-system .brand-logo-dark { display: none; }
+  .app-shell.theme-system .brand-logo-light { display: block; }
+}
 .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: var(--text); }
 .brand-name span { color: var(--accent-strong); }
 

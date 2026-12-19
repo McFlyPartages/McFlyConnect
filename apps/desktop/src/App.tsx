@@ -48,6 +48,7 @@ import { quoteRemotePromptPath } from "./remote-prompt";
 import { dropHitsPanel, MAX_DROPPED_UPLOADS, normalizeDroppedUploadPaths } from "./transfer-input";
 import desktopPackage from "../package.json";
 import brandIconUrl from "./assets/brand/mcflyconnect-app-icon.svg";
+import brandIconLightUrl from "./assets/brand/mcflyconnect-app-icon-light.svg";
 import { ServiceIcon, ServiceIconPicker } from "./ServiceIcon";
 import { broadcastTargetLabels, clampSidebarWidth, clampSftpDockWidth, folderTree, inFolder, normalizeFolder, isValidSectionPath, parentSection, addSection, renameSectionPaths, pushClosed, readUiPref, resolveGroupName, runBounded, sshSessionIdsByFolder, writeUiPref, groupHue, parsePinnedGroups, parseRestoredTabs, SFTP_DOCK_DEFAULT, SFTP_DOCK_MAX, SFTP_DOCK_MIN, parseSessionAccents, sessionAccentOptions, type SessionAccent, preapproveStartup, startupPreapproved } from "./workspace-layout";
 import { MobaXtermImportDialog } from "./MobaXtermImportDialog";
@@ -4886,7 +4887,7 @@ function App() {
     <main className={`app-shell ${sidebarOpen ? "" : "sidebar-collapsed"} ${focusMode ? "focus-mode" : ""} ${railOpen ? "rail-open" : ""} theme-${colorTheme}`} style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties} onClick={() => tabMenu && setTabMenu(null)}>
       <header className="topbar">
         <div className="brand-lockup">
-          <div className="brand-mark" aria-hidden="true"><img className="brand-logo" src={brandIconUrl} alt="" draggable={false} /></div>
+          <div className="brand-mark" aria-hidden="true"><img className="brand-logo brand-logo-dark" src={brandIconUrl} alt="" draggable={false} /><img className="brand-logo brand-logo-light" src={brandIconLightUrl} alt="" draggable={false} /></div>
           <div>
             <div className="brand-name">McFly<span>Connect</span></div>
             

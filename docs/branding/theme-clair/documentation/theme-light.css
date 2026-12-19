@@ -1,0 +1,10 @@
+:root[data-theme="light"] {
+  --mc-bg: #F1F5F9;
+  --mc-surface: #FFFFFF;
+  --mc-surface-muted: #E2E8F0;
+  --mc-primary: #087EA4;
+  --mc-accent: #0891B2;
+  --mc-text: #0F172A;
+  --mc-text-muted: #475569;
+  --mc-border: #CBD5E1;
+}

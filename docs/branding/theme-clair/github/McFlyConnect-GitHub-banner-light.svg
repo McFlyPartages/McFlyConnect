@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500">
+<rect width="1600" height="500" fill="#F1F5F9"/><rect x="55" y="55" width="1490" height="390" rx="42" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
+<g transform="translate(110 80) scale(.664)">
+<rect width="512" height="512" rx="112" fill="#F1F5F9"/><rect x="38" y="38" width="436" height="436" rx="92" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="8"/>
+<circle cx="256" cy="256" r="137" fill="none" stroke="#087EA4" stroke-width="17"/>
+<path d="M119 256h274M256 119c48 45 72 91 72 137s-24 92-72 137M256 119c-48 45-72 91-72 137s24 92 72 137" fill="none" stroke="#0891B2" stroke-width="11" stroke-linecap="round"/>
+<path d="M74 216l48 40-48 40M132 296h48" fill="none" stroke="#0F172A" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="500" y="225" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="92" font-weight="700" fill="#0F172A">McFlyConnect</text>
+<text x="505" y="300" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="29" letter-spacing="2" fill="#087EA4">REMOTE CONNECTION &amp; INFRASTRUCTURE MANAGEMENT</text>
+<text x="505" y="370" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="32" fill="#475569">RDP  •  SSH  •  SFTP  •  X11</text></svg>
