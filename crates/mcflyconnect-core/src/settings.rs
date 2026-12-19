@@ -12,6 +12,17 @@ pub enum ThemePreference {
     System,
 }
 
+/// Interface language chosen by the user. `System` follows the operating system language
+/// (English when it is not supported); the setting is optional so older files stay valid.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LanguagePreference {
+    #[default]
+    System,
+    En,
+    Fr,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GeneralSettings {
@@ -23,6 +34,9 @@ pub struct GeneralSettings {
     /// Sub-sections use `/`, for example `Production/Web`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sections: Vec<String>,
+    /// Interface language; absent means "follow the system".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<LanguagePreference>,
 }
 
 /// Upper bound on declared sections.
@@ -48,6 +62,7 @@ impl Default for GeneralSettings {
             theme: ThemePreference::default(),
             confirm_multiline_paste: true,
             sections: Vec::new(),
+            language: None,
         }
     }
 }
@@ -402,7 +417,7 @@ fn default_shortcut_emergency_broadcast_disable() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{AppSettings, SettingsValidationError, is_valid_section_path};
+    use super::{AppSettings, LanguagePreference, SettingsValidationError, is_valid_section_path};
 
     #[test]
     fn declared_sections_are_validated_and_optional() {
@@ -427,6 +442,26 @@ mod tests {
         assert_eq!(settings.validate(), Err(SettingsValidationError::InvalidSections));
         settings.general.sections = (0..201).map(|n| format!("S{n}")).collect();
         assert_eq!(settings.validate(), Err(SettingsValidationError::InvalidSections));
+    }
+
+    #[test]
+    fn interface_language_is_optional_and_round_trips() {
+        // A settings file written before the language existed still loads, with no language chosen.
+        let old = r#"{"general":{"theme":"dark","confirmMultilinePaste":true}}"#;
+        let settings: AppSettings = serde_json::from_str(old).unwrap();
+        assert_eq!(settings.general.language, None);
+        assert!(!serde_json::to_string(&settings).unwrap().contains("language"), "unchanged file for existing users");
+
+        for (text, expected) in [("fr", LanguagePreference::Fr), ("en", LanguagePreference::En), ("system", LanguagePreference::System)] {
+            let json = format!(r#"{{"general":{{"language":"{text}"}}}}"#);
+            let loaded: AppSettings = serde_json::from_str(&json).unwrap();
+            assert_eq!(loaded.general.language, Some(expected));
+            let reloaded: AppSettings = serde_json::from_str(&serde_json::to_string(&loaded).unwrap()).unwrap();
+            assert_eq!(reloaded.general.language, Some(expected));
+            assert_eq!(loaded.validate(), Ok(()));
+        }
+        // An unknown language is rejected instead of being silently ignored.
+        assert!(serde_json::from_str::<AppSettings>(r#"{"general":{"language":"de"}}"#).is_err());
     }
 
     #[test]
