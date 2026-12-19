@@ -1,6 +1,7 @@
 import { MIN_VAULT_PASSPHRASE_LENGTH } from "./package-flow";
 import { Fragment, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent as ReactUIEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { applyLanguagePreference, cacheLanguagePreference, localeTag, msg, t, tText, type LanguagePreference } from "./i18n.ts";
+import { nativeError, stateText } from "./native-messages.ts";
 import { useLanguage } from "./useLanguage.ts";
 import { Trans } from "./Trans.tsx";
 import type { RefObject } from "react";
@@ -375,7 +376,7 @@ function createWorkspaceTerminal(config: Partial<Omit<WorkspaceTerminal, "id" | 
   return {
     id: crypto.randomUUID(),
     instanceKey: terminalInstanceCounter,
-    label: "local shell",
+    label: t("Local shell"),
     remoteSessionId: null,
     remoteProtocol: null,
     localTarget: { type: "default" },
@@ -917,7 +918,7 @@ function TerminalViewport({ label, theme, workspaceId, instanceKey, remoteSessio
         // sent to the exact destinations pinned before asynchronous approval.
         if (!handled && !disposed && terminalIdRef.current === nativeId) terminal.paste(data);
       }).catch(() => {
-        if (!disposed) terminal.writeln("\r\nPaste could not be completed. Check the terminal before retrying.");
+        if (!disposed) terminal.writeln(`\r\n${t("Paste could not be completed. Check the terminal before retrying.")}`);
       });
     };
     host.addEventListener("paste", onPaste, true);
@@ -932,7 +933,7 @@ function TerminalViewport({ label, theme, workspaceId, instanceKey, remoteSessio
     const boot = async () => {
       onStatusChange(workspaceId, "starting");
       if (!IS_TAURI) {
-        terminal.writeln("McFlyConnect browser preview");
+        terminal.writeln(t("McFlyConnect browser preview"));
         terminal.writeln(t("The real PTY is enabled in the desktop runtime."));
         terminal.writeln("\x1b[38;5;179m$\x1b[0m preview --ready");
         onStatusChange(workspaceId, "connected");
@@ -1163,7 +1164,7 @@ function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChan
         if (!context) throw new Error(t("The remote desktop renderer is unavailable."));
         context.putImageData(new ImageData(pixels, width, height), 0, 0);
       },
-      (error) => setErrorAndFail(String(error)),
+      (error) => setErrorAndFail(nativeError(error)),
     );
 
     const boot = async () => {
@@ -1831,7 +1832,7 @@ function App() {
 
   const startNewTerminal = useCallback((target: LocalTerminalTarget = { type: "default" }, label?: string, savedId?: string) => {
     const terminal = createWorkspaceTerminal({
-      label: label ?? (target.type === "wsl" ? `WSL · ${target.distribution}` : localShellLabel(target) ?? "local shell"),
+      label: label ?? (target.type === "wsl" ? `WSL · ${target.distribution}` : localShellLabel(target) ?? t("Local shell")),
       localTarget: target,
       savedId,
     });
@@ -1921,7 +1922,7 @@ function App() {
     const previous = terminalAuditStateRef.current.get(workspaceId);
     terminalAuditStateRef.current.set(workspaceId, status);
     if (status !== "connected" && broadcastTargetsRef.current?.includes(workspaceId)) {
-      stopBroadcast(`Broadcast stopped because “${terminal?.label ?? "a target"}” lost its connection. Select ready terminals to start again.`);
+      stopBroadcast(t("Broadcast stopped because “{label}” lost its connection. Select ready terminals to start again.", { label: terminal?.label ?? t("a target") }));
     }
     // SSH reconnects can keep the same native ID. Invalidate old approvals.
     if (previous !== status) terminalGenerationsRef.current.set(workspaceId, (terminalGenerationsRef.current.get(workspaceId) ?? 0) + 1);
@@ -1933,7 +1934,7 @@ function App() {
       // A shell that dies at once has an error worth reading, so its tab stays open.
       const ranFor = Date.now() - (terminalConnectedAtRef.current.get(workspaceId) ?? Date.now());
       if (status === "closed" && !terminal.remoteProtocol && ranFor > 1000) closeTerminalRef.current(workspaceId);
-      else terminalInstancesRef.current.get(workspaceId)?.terminal.writeln("\r\n\x1b[2mSession ended. Press Enter to close this tab.\x1b[0m");
+      else terminalInstancesRef.current.get(workspaceId)?.terminal.writeln(`\r\n\x1b[2m${t("Session ended. Press Enter to close this tab.")}\x1b[0m`);
     }
     if (!protocol || previous === status) return;
     if (status === "connected") recordAudit("connectionSucceeded", protocol);
@@ -1991,7 +1992,7 @@ function App() {
       await invoke("serial_reconnect", { terminalId: remoteSessionId });
       setSessionNotice(t("Serial reconnect requested. The device remains local and unencrypted."));
     } catch (error) {
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, [remoteProtocol, remoteSessionId]);
 
@@ -2002,7 +2003,7 @@ function App() {
       await invoke("telnet_reconnect", { terminalId: remoteSessionId });
       setSessionNotice(t("Telnet reconnect requested. Traffic remains unencrypted."));
     } catch (error) {
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, [remoteProtocol, remoteSessionId]);
 
@@ -2099,7 +2100,7 @@ function App() {
       .catch((error) => {
         if (broadcast && broadcastTargetsRef.current !== broadcast) return;
         if (broadcast) pauseBroadcast(broadcast);
-        const detail = error instanceof Error ? error.message : String(error);
+        const detail = error instanceof Error ? error.message : nativeError(error);
         setConnectionError(broadcast ? t("Some selected terminals may have received part of the input. {detail}", { detail }) : t("Terminal input failed. {detail}", { detail }));
       });
   }, [pauseBroadcast, recordTerminalInput, writeTerminalInput]);
@@ -2154,7 +2155,7 @@ function App() {
       }));
     } catch (error) {
       if (broadcast && dispatchStarted) pauseBroadcast(broadcast);
-      setConnectionError(t("Terminal paste failed: {error}", { error: String(error) }) + (dispatchStarted ? ` ${t("Some selected terminals may have received it. Check before retrying.")}` : ""));
+      setConnectionError(t("Terminal paste failed: {error}", { error: nativeError(error) }) + (dispatchStarted ? ` ${t("Some selected terminals may have received it. Check before retrying.")}` : ""));
     }
     return true;
   }, [pauseBroadcast, recordTerminalInput, writeTerminalInput]);
@@ -2209,7 +2210,7 @@ function App() {
       }
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Terminal selection could not be copied: {error}", { error: String(error) }));
+      setConnectionError(t("Terminal selection could not be copied: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2225,13 +2226,13 @@ function App() {
         setSessionNotice(t("This terminal has no text to save."));
         return;
       }
-      const label = terminalTabsRef.current.find((item) => item.id === id)?.label || "Terminal";
+      const label = terminalTabsRef.current.find((item) => item.id === id)?.label || t("Terminal");
       if (await invoke<boolean>("local_export_text", { suggestedName: `${label}.txt`, text })) {
         setConnectionError(null);
         setSessionNotice(t("Terminal output saved to a local text file."));
       }
     } catch (error) {
-      setConnectionError(t("Could not save terminal output. {error}", { error: String(error) }));
+      setConnectionError(t("Could not save terminal output. {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2406,7 +2407,7 @@ function App() {
       })
       .catch((error) => {
         if (request === sessionListRequestRef.current) {
-          setSessionListError({ message: t("Saved sessions could not be loaded: {error}", { error: String(error) }), canRestore: false });
+          setSessionListError({ message: t("Saved sessions could not be loaded: {error}", { error: nativeError(error) }), canRestore: false });
         }
       });
   }, []);
@@ -2415,35 +2416,35 @@ function App() {
     if (!IS_TAURI) return;
     void invoke<AppSettings>("settings_get")
       .then(setSettings)
-      .catch((error) => setConnectionError(t("Settings could not be loaded: {error}", { error: String(error) })));
+      .catch((error) => setConnectionError(t("Settings could not be loaded: {error}", { error: nativeError(error) })));
   }, []);
 
   const refreshPortableVaultStatus = useCallback(() => {
     if (!IS_TAURI) return;
     void invoke<PortableVaultStatus>("portable_vault_status")
       .then(setPortableVaultStatus)
-      .catch((error) => setConnectionError(t("Portable vault status could not be loaded: {error}", { error: String(error) })));
+      .catch((error) => setConnectionError(t("Portable vault status could not be loaded: {error}", { error: nativeError(error) })));
   }, []);
 
   const refreshSnippets = useCallback(() => {
     if (!IS_TAURI) return;
     void invoke<SnippetRecord[]>("snippet_list")
       .then(setSnippets)
-      .catch((error) => setConnectionError(t("Snippets could not be loaded: {error}", { error: String(error) })));
+      .catch((error) => setConnectionError(t("Snippets could not be loaded: {error}", { error: nativeError(error) })));
   }, []);
 
   const refreshMacros = useCallback(() => {
     if (!IS_TAURI) return;
     void invoke<MacroRecord[]>("macro_list")
       .then((records) => setMacros(records.map(normalizeMacroRecord)))
-      .catch((error) => setConnectionError(t("Macros could not be loaded: {error}", { error: String(error) })));
+      .catch((error) => setConnectionError(t("Macros could not be loaded: {error}", { error: nativeError(error) })));
   }, []);
 
   const refreshAudit = useCallback(() => {
     if (!IS_TAURI) return;
     void invoke<AuditEvent[]>("audit_list")
       .then(setAuditEvents)
-      .catch((error) => setConnectionError(t("Audit history could not be loaded: {error}", { error: String(error) })));
+      .catch((error) => setConnectionError(t("Audit history could not be loaded: {error}", { error: nativeError(error) })));
   }, []);
 
   const clearAudit = useCallback(async () => {
@@ -2454,7 +2455,7 @@ function App() {
       setSessionNotice(t("Local audit history cleared."));
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Audit history could not be cleared: {error}", { error: String(error) }));
+      setConnectionError(t("Audit history could not be cleared: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2465,7 +2466,7 @@ function App() {
       setSessionNotice(t("Saved snippet “{title}”. It is never executed automatically.", { title: saved.title }));
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Snippet could not be saved: {error}", { error: String(error) }));
+      setConnectionError(t("Snippet could not be saved: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2477,7 +2478,7 @@ function App() {
       setSessionNotice(t("Deleted snippet “{title}”.", { title: snippet.title }));
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Snippet could not be deleted: {error}", { error: String(error) }));
+      setConnectionError(t("Snippet could not be deleted: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2492,7 +2493,7 @@ function App() {
       }
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Snippet could not be copied: {error}", { error: String(error) }));
+      setConnectionError(t("Snippet could not be copied: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2503,7 +2504,7 @@ function App() {
       setSessionNotice(t("Saved macro “{title}”. {approval}", { title: saved.title, approval: saved.approval === "eachAction" ? t("Each action requires approval.") : t("It requires an explicit run confirmation.") }));
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Macro could not be saved: {error}", { error: String(error) }));
+      setConnectionError(t("Macro could not be saved: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2515,7 +2516,7 @@ function App() {
       setSessionNotice(t("Deleted macro “{title}”.", { title: record.title }));
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Macro could not be deleted: {error}", { error: String(error) }));
+      setConnectionError(t("Macro could not be deleted: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2529,7 +2530,7 @@ function App() {
       setSessionNotice(t("Settings saved."));
       setConnectionError(null);
     } catch (error) {
-      setSettingsError(t("Settings could not be saved: {error}", { error: String(error) }));
+      setSettingsError(t("Settings could not be saved: {error}", { error: nativeError(error) }));
     }
   }, [updateTerminalAppearance]);
 
@@ -2542,7 +2543,7 @@ function App() {
       settingsRef.current = saved;
       setSettings(saved);
     } catch (error) {
-      setConnectionError(t("Theme could not be saved: {error}", { error: String(error) }));
+      setConnectionError(t("Theme could not be saved: {error}", { error: nativeError(error) }));
     } finally {
       setThemeSaving(false);
     }
@@ -2567,7 +2568,7 @@ function App() {
           settingsRef.current = saved;
           setSettings(saved);
         })
-        .catch((error) => setConnectionError(t("Terminal zoom could not be saved: {error}", { error: String(error) })));
+        .catch((error) => setConnectionError(t("Terminal zoom could not be saved: {error}", { error: nativeError(error) })));
     }, 250);
     setSessionNotice(t("Terminal font size: {fontSize}px.", { fontSize }));
   }, []);
@@ -2587,7 +2588,7 @@ function App() {
       setSessionNotice(t("Settings reset to defaults."));
       setConnectionError(null);
     } catch (error) {
-      setSettingsError(t("Settings could not be reset: {error}", { error: String(error) }));
+      setSettingsError(t("Settings could not be reset: {error}", { error: nativeError(error) }));
     }
   }, [updateTerminalAppearance]);
 
@@ -2605,7 +2606,7 @@ function App() {
       }
       setConnectionError(null);
     } catch (error) {
-      setSettingsError(t("Settings export failed: {error}", { error: String(error) }));
+      setSettingsError(t("Settings export failed: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2618,7 +2619,7 @@ function App() {
       setSessionNotice(t("Sanitized diagnostics downloaded. No sessions, hosts, commands, logs, paths, or credentials were included."));
       setConnectionError(null);
     } catch (error) {
-      setSettingsError(t("Diagnostic export failed: {error}", { error: String(error) }));
+      setSettingsError(t("Diagnostic export failed: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2634,7 +2635,7 @@ function App() {
       setSessionNotice(t("Settings imported after validation. Credentials and session definitions were untouched."));
       setConnectionError(null);
     } catch (error) {
-      setSettingsError(t("Settings import failed: {error}", { error: String(error) }));
+      setSettingsError(t("Settings import failed: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2647,7 +2648,7 @@ function App() {
       setSessionNotice(t("Created and unlocked the encrypted portable vault. Lock it before leaving the computer unattended."));
       setConnectionError(null);
     } catch (error) {
-      setSettingsError(t("Portable vault could not be created: {error}", { error: String(error) }));
+      setSettingsError(t("Portable vault could not be created: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2660,7 +2661,7 @@ function App() {
       setSessionNotice(t("Portable vault unlocked in native memory. The passphrase was not returned to the interface."));
       setConnectionError(null);
     } catch (error) {
-      setSettingsError(t("Portable vault could not be unlocked: {error}", { error: String(error) }));
+      setSettingsError(t("Portable vault could not be unlocked: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2673,7 +2674,7 @@ function App() {
       setSessionNotice(t("Portable vault locked and its native key material was released."));
       setConnectionError(null);
     } catch (error) {
-      setSettingsError(t("Portable vault could not be locked: {error}", { error: String(error) }));
+      setSettingsError(t("Portable vault could not be locked: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2690,7 +2691,7 @@ function App() {
       setSessionNotice(t("Saved credential reference “{savedId}”. The secret remains in the native vault.", { savedId }));
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Credential could not be saved: {error}", { error: String(error) }));
+      setConnectionError(t("Credential could not be saved: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2707,7 +2708,7 @@ function App() {
       setSessionNotice(t("Deleted credential reference “{deletedId}”.", { deletedId }));
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Credential could not be deleted: {error}", { error: String(error) }));
+      setConnectionError(t("Credential could not be deleted: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2724,7 +2725,7 @@ function App() {
       setSessionNotice(t("Saved credential reference “{savedId}” in the encrypted portable vault.", { savedId }));
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Portable credential could not be saved: {error}", { error: String(error) }));
+      setConnectionError(t("Portable credential could not be saved: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2741,7 +2742,7 @@ function App() {
       setSessionNotice(t("Deleted credential reference “{deletedId}” from the encrypted portable vault.", { deletedId }));
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Portable credential could not be deleted: {error}", { error: String(error) }));
+      setConnectionError(t("Portable credential could not be deleted: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -2799,7 +2800,7 @@ function App() {
             await invoke("session_save_ssh", { payload: { name: name.trim(), request, icon: newServiceIcon ?? undefined } });
             refreshSavedSessions();
           } catch (error) {
-            setConnectionError(t("Connected, but the session could not be saved: {error}", { error: String(error) }));
+            setConnectionError(t("Connected, but the session could not be saved: {error}", { error: nativeError(error) }));
           }
         }
       }
@@ -2808,7 +2809,7 @@ function App() {
       recordAudit("connectionFailed", "SSH");
       const failure = error && typeof error === "object" && "message" in error && typeof error.message === "string"
         ? error as SshConnectFailure
-        : { message: String(error) };
+        : { message: nativeError(error) };
       setConnectionError(failure.message);
       return failure;
     }
@@ -2856,13 +2857,13 @@ function App() {
             await invoke("session_save_telnet", { payload: { name: name.trim(), request, icon: newServiceIcon ?? undefined } });
             refreshSavedSessions();
           } catch (error) {
-            setConnectionError(t("Connected, but the Telnet session could not be saved: {error}", { error: String(error) }));
+            setConnectionError(t("Connected, but the Telnet session could not be saved: {error}", { error: nativeError(error) }));
           }
         }
       }
     } catch (error) {
       recordAudit("connectionFailed", "TELNET");
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, [recordAudit, refreshSavedSessions, showTerminalTab]);
 
@@ -2897,13 +2898,13 @@ function App() {
             await invoke("session_save_serial", { payload: { name: name.trim(), request, icon: newServiceIcon ?? undefined } });
             refreshSavedSessions();
           } catch (error) {
-            setConnectionError(t("Connected, but the serial profile could not be saved: {error}", { error: String(error) }));
+            setConnectionError(t("Connected, but the serial profile could not be saved: {error}", { error: nativeError(error) }));
           }
         }
       }
     } catch (error) {
       recordAudit("connectionFailed", "SERIAL");
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, [recordAudit, refreshSavedSessions, showTerminalTab]);
 
@@ -2936,7 +2937,7 @@ function App() {
             refreshSavedSessions();
             setSessionNotice(t("Queued {protocol} session and saved {name}.", { protocol: request.protocol.toUpperCase(), name: name.trim() }));
           })
-          .catch((error) => setConnectionError(t("Queued, but the session could not be saved: {error}", { error: String(error) })));
+          .catch((error) => setConnectionError(t("Queued, but the session could not be saved: {error}", { error: nativeError(error) })));
       }
     }
   }, [recordAudit, refreshSavedSessions, showTerminalTab]);
@@ -2963,7 +2964,7 @@ function App() {
       refreshSavedSessions();
       setSessionNotice(t("Certificate pinned for {name}.", { name: profile.name }));
     } catch (error) {
-      setConnectionError(t("Connecting, but the certificate could not be saved: {error}", { error: String(error) }));
+      setConnectionError(t("Connecting, but the certificate could not be saved: {error}", { error: nativeError(error) }));
     }
   }, [refreshSavedSessions, savedSessions, terminalTabs]);
 
@@ -2990,7 +2991,7 @@ function App() {
       setConnectionError(null);
     } catch (error) {
       setSessionNotice(null);
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, [refreshSavedSessions]);
 
@@ -3006,7 +3007,7 @@ function App() {
         await promptText(t("Copy this secret-free McFlyConnect session export"), json, { multiline: true, readOnly: true });
       }
     } catch (error) {
-      setConnectionError(t("Session export failed: {error}", { error: String(error) }));
+      setConnectionError(t("Session export failed: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -3021,7 +3022,7 @@ function App() {
       setSessionNotice(report.skipped.length > 0 ? { message, details: report.skipped.slice(0, 20), total: report.skipped.length } : message);
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Session import failed: {error}", { error: String(error) }));
+      setConnectionError(t("Session import failed: {error}", { error: nativeError(error) }));
     }
   }, [refreshSavedSessions]);
 
@@ -3034,7 +3035,7 @@ function App() {
       setSessionNotice(t("Sessions restored. The original file was saved at {backup}.", { backup }));
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(t("Session recovery failed: {error}", { error: String(error) }));
+      setConnectionError(t("Session recovery failed: {error}", { error: nativeError(error) }));
     }
   }, [refreshSavedSessions]);
 
@@ -3044,7 +3045,7 @@ function App() {
       await invoke("session_set_favorite", { sessionId: session.id, favorite: !session.favorite });
       refreshSavedSessions();
     } catch (error) {
-      setConnectionError(t("Favorite update failed: {error}", { error: String(error) }));
+      setConnectionError(t("Favorite update failed: {error}", { error: nativeError(error) }));
     }
   }, [refreshSavedSessions]);
 
@@ -3116,7 +3117,7 @@ function App() {
       refreshSavedSessions();
       setSessionNotice(t("Deleted {name}.", { name: session.name }));
     } catch (error) {
-      setConnectionError(t("Session deletion failed: {error}", { error: String(error) }));
+      setConnectionError(t("Session deletion failed: {error}", { error: nativeError(error) }));
     }
   }, [editingSession?.id, refreshSavedSessions, updateSessionAccent]);
 
@@ -3130,7 +3131,7 @@ function App() {
           await invoke<SavedSession>("session_pin_host_key", { ...key, sessionId: session.id });
           pinned = true;
         } catch (error) {
-          setConnectionError(t("Could not save the host key for {host}:{port}. {error}", { host: key.host, port: key.port, error: String(error) }));
+          setConnectionError(t("Could not save the host key for {host}:{port}. {error}", { host: key.host, port: key.port, error: nativeError(error) }));
         }
       }
     }
@@ -3233,7 +3234,7 @@ function App() {
       try {
         catalog = (await invoke<SessionListResponse>("session_list")).sessions;
       } catch (error) {
-        const message = String(error);
+        const message = nativeError(error);
         setConnectionError(message);
         return { message };
       }
@@ -3314,7 +3315,7 @@ function App() {
       try {
         catalog = (await invoke<SessionListResponse>("session_list")).sessions;
       } catch (error) {
-        setConnectionError(String(error));
+        setConnectionError(nativeError(error));
         break;
       }
       pending = catalog.filter((session) => refused.has(session.id));
@@ -3336,7 +3337,7 @@ function App() {
       if (resolved.kind === "match") void openSessionGroup(resolved.path);
       else if (resolved.kind === "ambiguous") setConnectionError(t("--open-group \"{name}\" matches several groups: {paths}. Use the full path, for example \"{first}\".", { name, paths: resolved.paths.join(", "), first: resolved.paths[0] }));
       else setConnectionError(t("--open-group \"{name}\" does not match any session group.", { name }));
-    }).catch((error) => setConnectionError(t("Could not read launch arguments: {error}", { error: String(error) })));
+    }).catch((error) => setConnectionError(t("Could not read launch arguments: {error}", { error: nativeError(error) })));
   }, [openSessionGroup, savedSessions]);
 
   useEffect(() => {
@@ -3486,7 +3487,7 @@ function App() {
         setSessionNotice(t("Macro “{title}” stopped before the next unapproved action.", { title: record.title }));
         setConnectionError(null);
       } else {
-        setConnectionError(t("Macro “{title}” stopped: {error}. Earlier actions or other targets may have received input; check before retrying.", { title: record.title, error: String(error) }));
+        setConnectionError(t("Macro “{title}” stopped: {error}. Earlier actions or other targets may have received input; check before retrying.", { title: record.title, error: nativeError(error) }));
       }
     }
   }, [connectSavedSession, savedSessions, showTerminalTab, writeToExplicitTargets]);
@@ -3526,7 +3527,7 @@ function App() {
     } catch (error) {
       if (!isCurrentRequest()) return;
       setSftpStatus("error");
-      setRemoteDirectoryError(String(error));
+      setRemoteDirectoryError(nativeError(error));
     }
   }, [remoteSessionId]);
 
@@ -3564,7 +3565,7 @@ function App() {
     } catch (error) {
       if (!isCurrentRequest()) return;
       setRemoteMonitorStatus("error");
-      setRemoteMonitorError(String(error));
+      setRemoteMonitorError(nativeError(error));
     } finally {
       if (remoteMonitorRequestRef.current?.requestId === requestId) {
         remoteMonitorRequestRef.current = null;
@@ -3609,7 +3610,7 @@ function App() {
       setConnectionError(null);
     } catch (error) {
       if (!requestIsCurrent()) return;
-      setConnectionError(t("Remote file could not be opened: {error}", { error: String(error) }));
+      setConnectionError(t("Remote file could not be opened: {error}", { error: nativeError(error) }));
     }
   }, [editingRemoteFile, pinRemoteFileConnection, remoteSessionId]);
 
@@ -3687,7 +3688,7 @@ function App() {
           suggestedName: entry.name,
         });
       } catch (error) {
-        setConnectionError(t("Local destination picker failed: {error}", { error: String(error) }));
+        setConnectionError(t("Local destination picker failed: {error}", { error: nativeError(error) }));
         return;
       }
     } else {
@@ -3707,7 +3708,7 @@ function App() {
       });
       setConnectionError(null);
     } catch (error) {
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, [pinRemoteFileConnection, remoteSessionId]);
 
@@ -3728,7 +3729,7 @@ function App() {
       try {
         paths = await invoke<string[]>("local_pick_upload_paths", { kind: pickerKind });
       } catch (error) {
-        setConnectionError(t("Local file picker failed: {error}", { error: String(error) }));
+        setConnectionError(t("Local file picker failed: {error}", { error: nativeError(error) }));
         return;
       }
     }
@@ -3756,7 +3757,7 @@ function App() {
         });
         setConnectionError(null);
       } catch (error) {
-        setConnectionError(t("Upload could not start: {error}. Remaining files were not queued; select them again after resolving the error.", { error: String(error) }));
+        setConnectionError(t("Upload could not start: {error}. Remaining files were not queued; select them again after resolving the error.", { error: nativeError(error) }));
         return;
       }
     }
@@ -3790,7 +3791,7 @@ function App() {
       if (disposed) unlisten();
       else unlistenDragDrop = unlisten;
     }).catch((error) => {
-      if (!disposed) setConnectionError(t("Native file drop is unavailable: {error}", { error: String(error) }));
+      if (!disposed) setConnectionError(t("Native file drop is unavailable: {error}", { error: nativeError(error) }));
     });
 
     return () => {
@@ -3826,7 +3827,7 @@ function App() {
       setConnectionError(null);
       setSessionNotice(t("Retry queued for {remotePath}.", { remotePath }));
     } catch (error) {
-      setConnectionError(t("Transfer retry failed: {error}", { error: String(error) }));
+      setConnectionError(t("Transfer retry failed: {error}", { error: nativeError(error) }));
     }
   }, [pinRemoteFileConnection]);
 
@@ -3842,7 +3843,7 @@ function App() {
       setConnectionError(null);
       await loadRemoteDirectory(remotePath);
     } catch (error) {
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, [loadRemoteDirectory, pinRemoteFileConnection, remotePath, remoteSessionId]);
 
@@ -3858,7 +3859,7 @@ function App() {
       setConnectionError(null);
       await loadRemoteDirectory(remotePath);
     } catch (error) {
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, [loadRemoteDirectory, pinRemoteFileConnection, remotePath, remoteSessionId]);
 
@@ -3876,7 +3877,7 @@ function App() {
       setConnectionError(null);
       await loadRemoteDirectory(remotePath);
     } catch (error) {
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, [loadRemoteDirectory, pinRemoteFileConnection, remotePath, remoteSessionId]);
 
@@ -3907,7 +3908,7 @@ function App() {
       setSessionNotice(t("Updated permissions for {name} to {normalized}.", { name: entry.name, normalized }));
       await loadRemoteDirectory(remotePath);
     } catch (error) {
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, [loadRemoteDirectory, pinRemoteFileConnection, remotePath, remoteSessionId]);
 
@@ -3921,7 +3922,7 @@ function App() {
         await promptText(t("Copy remote path"), entry.path, { multiline: true, readOnly: true });
       }
     } catch (error) {
-      setConnectionError(t("Remote path could not be copied: {error}", { error: String(error) }));
+      setConnectionError(t("Remote path could not be copied: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -3929,7 +3930,7 @@ function App() {
     try {
       await invoke("ssh_cancel_transfer", { transferId });
     } catch (error) {
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, []);
 
@@ -3947,7 +3948,7 @@ function App() {
     try {
       await invoke("ssh_cancel_tunnel", { tunnelId });
     } catch (error) {
-      setConnectionError(String(error));
+      setConnectionError(nativeError(error));
     }
   }, []);
 
@@ -3977,7 +3978,7 @@ function App() {
       setNetworkStatus("ready");
     } catch (error) {
       setNetworkAddresses([]);
-      setNetworkError(String(error));
+      setNetworkError(nativeError(error));
       setNetworkStatus("error");
     }
   }, [networkHost, networkTimeout]);
@@ -4014,7 +4015,7 @@ function App() {
       setNetworkStatus("ready");
     } catch (error) {
       setNetworkResult(null);
-      setNetworkError(String(error));
+      setNetworkError(nativeError(error));
       setNetworkStatus("error");
     }
   }, [networkHost, networkPort, networkTimeout]);
@@ -4053,7 +4054,7 @@ function App() {
     } catch (error) {
       setNetworkFingerprint(null);
       setNetworkStatus("error");
-      setNetworkError(String(error));
+      setNetworkError(nativeError(error));
     }
   }, [networkHost, networkPort, networkTimeout]);
 
@@ -4061,7 +4062,7 @@ function App() {
     try {
       await invoke("network_diagnostic_cancel", { operationId });
     } catch (error) {
-      setNetworkError(t("Diagnostic cancellation failed: {error}", { error: String(error) }));
+      setNetworkError(t("Diagnostic cancellation failed: {error}", { error: nativeError(error) }));
     }
   }, []);
 
@@ -4101,7 +4102,7 @@ function App() {
     } catch (error) {
       if (failNetworkDiagnosticStart(run, pending.generation)) {
         setNetworkDiagnosticStatus("failed");
-        setNetworkError(String(error));
+        setNetworkError(nativeError(error));
       }
     }
   }, [cancelNetworkDiagnosticId, networkHost, networkTimeout]);
@@ -4143,7 +4144,7 @@ function App() {
     } catch (error) {
       if (failNetworkDiagnosticStart(run, pending.generation)) {
         setNetworkDiagnosticStatus("failed");
-        setNetworkError(String(error));
+        setNetworkError(nativeError(error));
       }
     }
   }, [cancelNetworkDiagnosticId, networkHost, networkTimeout, networkTraceMaxHops]);
@@ -4204,7 +4205,7 @@ function App() {
       networkScanIdRef.current = null;
       setNetworkScanId(null);
       setNetworkScanStatus("failed");
-      setNetworkError(String(error));
+      setNetworkError(nativeError(error));
     }
   }, [networkHost, networkScanConcurrency, networkScanEnd, networkScanStart, networkTimeout]);
 
@@ -4214,7 +4215,7 @@ function App() {
     try {
       await invoke("network_scan_cancel", { scanId });
     } catch (error) {
-      setNetworkError(t("Scan cancellation failed: {error}", { error: String(error) }));
+      setNetworkError(t("Scan cancellation failed: {error}", { error: nativeError(error) }));
     }
   }, [networkScanId]);
 
@@ -4240,7 +4241,7 @@ function App() {
       if (disposed) stop();
       else unlisten = stop;
     }).catch((error) => {
-      if (!disposed) setConnectionError(t("SSH tunnel updates are unavailable: {error}", { error: String(error) }));
+      if (!disposed) setConnectionError(t("SSH tunnel updates are unavailable: {error}", { error: nativeError(error) }));
     });
     return () => {
       disposed = true;
@@ -4277,7 +4278,7 @@ function App() {
     }).catch((error) => {
       if (!disposed) {
         setNetworkScanStatus("failed");
-        setNetworkError(t("Network scan updates are unavailable: {error}", { error: String(error) }));
+        setNetworkError(t("Network scan updates are unavailable: {error}", { error: nativeError(error) }));
       }
     });
     return () => {
@@ -4309,7 +4310,7 @@ function App() {
     }).catch((error) => {
       if (!disposed) {
         setNetworkDiagnosticStatus("failed");
-        setNetworkError(t("Network diagnostic updates are unavailable: {error}", { error: String(error) }));
+        setNetworkError(t("Network diagnostic updates are unavailable: {error}", { error: nativeError(error) }));
       }
     });
     return () => {
@@ -4402,7 +4403,7 @@ function App() {
       if (disposed) stop();
       else unlisten = stop;
     }).catch((error) => {
-      if (!disposed) setConnectionError(t("Shutdown status updates are unavailable: {error}", { error: String(error) }));
+      if (!disposed) setConnectionError(t("Shutdown status updates are unavailable: {error}", { error: nativeError(error) }));
     });
     return () => { disposed = true; unlisten?.(); };
   }, [setBroadcast]);
@@ -4429,7 +4430,7 @@ function App() {
       if (disposed) stop();
       else unlisten = stop;
     }).catch((error) => {
-      if (!disposed) setConnectionError(t("Transfer updates are unavailable: {error}", { error: String(error) }));
+      if (!disposed) setConnectionError(t("Transfer updates are unavailable: {error}", { error: nativeError(error) }));
     });
     return () => {
       disposed = true;
@@ -4669,7 +4670,7 @@ function App() {
       setSettings(saved);
       return true;
     } catch (error) {
-      setConnectionError(t("Sections could not be saved: {error}", { error: String(error) }));
+      setConnectionError(t("Sections could not be saved: {error}", { error: nativeError(error) }));
       return false;
     }
   }, []);
@@ -4701,7 +4702,7 @@ function App() {
       refreshSavedSessions();
       setSessionNotice(t("Section renamed to “{target}”.", { target }));
     } catch (error) {
-      setConnectionError(t("The section could not be renamed: {error}", { error: String(error) }));
+      setConnectionError(t("The section could not be renamed: {error}", { error: nativeError(error) }));
     }
   }, [refreshSavedSessions, saveSections]);
   const deleteSection = useCallback(async (path: string, sessionCount: number) => {
@@ -4717,7 +4718,7 @@ function App() {
       refreshSavedSessions();
       setSessionNotice(t("Section “{path}” deleted.", { path }));
     } catch (error) {
-      setConnectionError(t("The section could not be deleted: {error}", { error: String(error) }));
+      setConnectionError(t("The section could not be deleted: {error}", { error: nativeError(error) }));
     }
   }, [refreshSavedSessions, saveSections]);
   const moveSessionToSection = useCallback(async (id: string, path: string) => {
@@ -4730,7 +4731,7 @@ function App() {
       refreshSavedSessions();
       setSessionNotice(t("Moved “{name}” to “{path}”.", { name: saved.name, path }));
     } catch (error) {
-      setConnectionError(t("The session could not be moved: {error}", { error: String(error) }));
+      setConnectionError(t("The session could not be moved: {error}", { error: nativeError(error) }));
     }
   }, [refreshSavedSessions, savedSessions]);
   const startSessionDrag = useCallback((event: ReactPointerEvent<HTMLElement>, id: string, name: string) => {
@@ -5053,7 +5054,7 @@ function App() {
                   {macroRecording && <div className="macro-recording-banner" role="alert"><Radio size={15} /><div><strong>{t("RECORDING INPUT · {label}", { label: macroRecording.terminalLabel })}</strong><span>{t("Only terminal input is captured locally. Do not type passwords, tokens, or private keys.")}</span></div><button type="button" className="danger-button" onClick={stopMacroRecording}><Square size={13} /> {t("Stop recording")}</button></div>}
                   {activeBroadcastTargets && <div className="broadcast-banner" role="alert">
                     <ShieldAlert size={15} />
-                    <div><strong>{broadcastPaused ? "BROADCAST INPUT PAUSED" : "BROADCAST INPUT ACTIVE"}</strong><span>{broadcastPaused ? t("Stop broadcast and check each terminal before enabling it again.") : t("Typing in a marked pane sends to all {count} selected", { count: activeBroadcastTargets.length })}</span></div>
+                    <div><strong>{broadcastPaused ? t("BROADCAST INPUT PAUSED") : t("BROADCAST INPUT ACTIVE")}</strong><span>{broadcastPaused ? t("Stop broadcast and check each terminal before enabling it again.") : t("Typing in a marked pane sends to all {count} selected", { count: activeBroadcastTargets.length })}</span></div>
                     <button type="button" className="danger-button" onClick={() => { stopBroadcast(); requestTerminalFocus(activeTerminalId); }}><Square size={13} /> {t("Stop broadcast")} <kbd>Esc</kbd></button>
                   </div>}
                   {macroRun && <div className="macro-run-banner" role="status"><LoaderCircle className="spin" size={15} /><div><strong>{t("MACRO RUNNING · {title}", { title: macroRun.title })}</strong><span>{t("Step {step}/{total}", { step: macroRun.step, total: macroRun.total })} · {macroRun.targets.join(", ")}</span></div><button type="button" className="danger-button" onClick={cancelMacro}><Square size={13} /> {t("Cancel macro")} <kbd>Esc</kbd></button></div>}
@@ -5068,7 +5069,7 @@ function App() {
                         <button type="button" className="outline-button" aria-label={t("Dismiss group progress")} onClick={() => setGroupRun(null)}><X size={12} /></button>
                       </>}
                     </div>
-                    <ul>{groupRun.items.map((item) => <li key={item.id} className={`group-run-${item.status}`} title={item.error?.message}><span className={`terminal-tab-dot terminal-tab-dot-${item.status === "connected" ? "connected" : item.status === "failed" ? "error" : item.status === "connecting" ? "starting" : "closed"}`} />{item.name}{item.status !== "connected" && <small>{item.status}</small>}</li>)}</ul>
+                    <ul>{groupRun.items.map((item) => <li key={item.id} className={`group-run-${item.status}`} title={item.error?.message}><span className={`terminal-tab-dot terminal-tab-dot-${item.status === "connected" ? "connected" : item.status === "failed" ? "error" : item.status === "connecting" ? "starting" : "closed"}`} />{item.name}{item.status !== "connected" && <small>{stateText(item.status)}</small>}</li>)}</ul>
                   </div>}
                   <div className="terminal-workspace-content">
                     {terminalTabs.length === 0 && <div className="terminal-empty">
@@ -5082,7 +5083,7 @@ function App() {
                     <div className={`terminal-frame terminal-tabs-frame ${terminalLayout.kind === "split" ? "terminal-frame-has-layout" : "terminal-frame-single"}`}><TerminalLayoutView node={terminalLayout} terminals={terminalTabs} background={terminalTheme.background} broadcastTargets={activeBroadcastTargets} broadcastPaused={broadcastPaused} configuringBroadcast={broadcastOpen} renderPane={renderTerminalPane} onFocus={broadcastEnabled ? setBroadcastFocusId : setActiveTerminalId} onPaneClick={(id) => terminalInstancesRef.current.get(id)?.terminal.focus()} onPaneMenu={(id, x, y) => setTabMenu({ id, x, y, inTerminal: true })} onStartResize={beginSplitResize} onAdjustResize={adjustSplitRatio} onResetResize={resetSplitRatio} /></div>
                     {sftpDockVisible && <SftpDock panelRef={sftpDockRef}>{remoteFiles}</SftpDock>}
                   </div>
-                  <div className="terminal-statusbar"><span><span className="status-square" /> {activeTerminal ? terminalStatus : "no terminal"}</span><span>{!activeTerminal ? null : remoteProtocol ? `${remoteProtocol} transport` : "local process"}</span><span>{settings.appearance.fontSize}px</span><span className="terminal-status-spacer" />{remoteProtocol === "telnet" && remoteSessionId && (terminalStatus === "reconnecting" || terminalStatus === "error") && <button type="button" className="terminal-status-action" onClick={() => void reconnectTelnet()}><RefreshCw size={12} /> {t("Reconnect Telnet")}</button>}{remoteProtocol === "serial" && remoteSessionId && (terminalStatus === "reconnecting" || terminalStatus === "error") && <button type="button" className="terminal-status-action" onClick={() => void reconnectSerial()}><RefreshCw size={12} /> {t("Reconnect serial")}</button>}<span>v{appVersion}</span></div>
+                  <div className="terminal-statusbar"><span><span className="status-square" /> {activeTerminal ? stateText(terminalStatus) : t("no terminal")}</span><span>{!activeTerminal ? null : remoteProtocol ? t("{protocol} transport", { protocol: remoteProtocol }) : t("local process")}</span><span>{settings.appearance.fontSize}px</span><span className="terminal-status-spacer" />{remoteProtocol === "telnet" && remoteSessionId && (terminalStatus === "reconnecting" || terminalStatus === "error") && <button type="button" className="terminal-status-action" onClick={() => void reconnectTelnet()}><RefreshCw size={12} /> {t("Reconnect Telnet")}</button>}{remoteProtocol === "serial" && remoteSessionId && (terminalStatus === "reconnecting" || terminalStatus === "error") && <button type="button" className="terminal-status-action" onClick={() => void reconnectSerial()}><RefreshCw size={12} /> {t("Reconnect serial")}</button>}<span>v{appVersion}</span></div>
               </section>
               {activeView === "files" && hasSshSession ? (
                 remoteFiles
@@ -5107,11 +5108,11 @@ function App() {
                 <div className="machine-card">
                 <div className="machine-icon"><Server size={18} /></div>
                 <div><div className="machine-name">{remoteHost ?? t("This computer")}</div><div className="machine-detail">{remoteHost ? (remoteProtocol === "telnet" ? t("Telnet · unencrypted") : remoteProtocol === "serial" ? t("Serial · device") : remoteProtocol === "rdp" ? t("RDP · isolated helper") : remoteProtocol === "vnc" ? t("VNC · isolated helper") : t("SSH · verified transport")) : t("Local terminal")}</div></div>
-                <span className={`machine-live machine-state-${terminalStatus}`}>{terminalStatus === "connected" ? t("LIVE") : terminalStatus.toUpperCase()}</span>
+                <span className={`machine-live machine-state-${terminalStatus}`}>{terminalStatus === "connected" ? t("LIVE") : stateText(terminalStatus).toUpperCase()}</span>
               </div>
-              <div className="rail-group"><div className="rail-label">{t("Runtime")}</div><Metric label={t("Surface")} value={remoteProtocol === "rdp" || remoteProtocol === "vnc" ? "remote desktop" : remoteHost ? "remote shell" : localShellLabel(activeTerminal?.localTarget) ?? t("Local shell")} /><Metric label={t("Renderer")} value={remoteProtocol === "rdp" || remoteProtocol === "vnc" ? t("RGBA framebuffer") : "xterm-256color"} /><Metric label={t("Process")} value={terminalStatus === "connected" ? "running" : "idle"} /></div>
+              <div className="rail-group"><div className="rail-label">{t("Runtime")}</div><Metric label={t("Surface")} value={remoteProtocol === "rdp" || remoteProtocol === "vnc" ? t("remote desktop") : remoteHost ? t("remote shell") : localShellLabel(activeTerminal?.localTarget) ?? t("Local shell")} /><Metric label={t("Renderer")} value={remoteProtocol === "rdp" || remoteProtocol === "vnc" ? t("RGBA framebuffer") : "xterm-256color"} /><Metric label={t("Process")} value={terminalStatus === "connected" ? t("running") : t("idle")} /></div>
 
-              <div className="rail-callout"><div className="callout-icon"><Network size={15} /></div><div><strong>{remoteHost && terminalStatus !== "connected" ? `${remoteProtocol?.toUpperCase()} ${terminalStatus}` : remoteProtocol === "telnet" ? t("Telnet transport active") : remoteProtocol === "serial" ? t("Serial transport active") : remoteProtocol === "rdp" ? t("RDP helper active") : remoteProtocol === "vnc" ? t("VNC helper active") : remoteHost ? t("SSH transport active") : t("Connect securely")}</strong><p>{remoteHost && terminalStatus !== "connected" ? t("Transport is not connected. Reopen the saved session or use Quick connect to try again.") : remoteProtocol === "telnet" ? t("This legacy terminal is unencrypted; use SSH for protected administration.") : remoteProtocol === "serial" ? t("Serial traffic depends on the connected hardware; McFlyConnect does not add encryption.") : remoteProtocol === "rdp" ? t("The remote desktop is isolated behind the native helper boundary; certificate and gateway options remain explicit.") : remoteProtocol === "vnc" ? t("The VNC framebuffer and input stay in the native helper boundary; legacy VNC transport is not SSH-level encryption.") : remoteHost ? t("Host-key verification and native PTY negotiation are active for this shell.") : t("Known-host verification and PTY negotiation are ready for a real SSH connection.")}</p><button onClick={() => setQuickConnectOpen(true)}>{remoteHost ? t("Open another session") : t("Quick connect")} <ExternalLink size={12} /></button></div></div>
+              <div className="rail-callout"><div className="callout-icon"><Network size={15} /></div><div><strong>{remoteHost && terminalStatus !== "connected" ? `${remoteProtocol?.toUpperCase()} ${stateText(terminalStatus)}` : remoteProtocol === "telnet" ? t("Telnet transport active") : remoteProtocol === "serial" ? t("Serial transport active") : remoteProtocol === "rdp" ? t("RDP helper active") : remoteProtocol === "vnc" ? t("VNC helper active") : remoteHost ? t("SSH transport active") : t("Connect securely")}</strong><p>{remoteHost && terminalStatus !== "connected" ? t("Transport is not connected. Reopen the saved session or use Quick connect to try again.") : remoteProtocol === "telnet" ? t("This legacy terminal is unencrypted; use SSH for protected administration.") : remoteProtocol === "serial" ? t("Serial traffic depends on the connected hardware; McFlyConnect does not add encryption.") : remoteProtocol === "rdp" ? t("The remote desktop is isolated behind the native helper boundary; certificate and gateway options remain explicit.") : remoteProtocol === "vnc" ? t("The VNC framebuffer and input stay in the native helper boundary; legacy VNC transport is not SSH-level encryption.") : remoteHost ? t("Host-key verification and native PTY negotiation are active for this shell.") : t("Known-host verification and PTY negotiation are ready for a real SSH connection.")}</p><button onClick={() => setQuickConnectOpen(true)}>{remoteHost ? t("Open another session") : t("Quick connect")} <ExternalLink size={12} /></button></div></div>
             </aside>}
           </div>
 
@@ -5391,7 +5392,7 @@ function SessionBatchEditor({ sessions, onClose, onSave }: {
         key: nextKey.trim() ? { kind: "privateKey", keyRef: nextKey, credentialRef: credentialRef.trim() || null } : undefined,
       });
     } catch (error) {
-      setError(String(error));
+      setError(nativeError(error));
     } finally {
       setSaving(false);
     }
@@ -5421,13 +5422,13 @@ function SessionBatchEditor({ sessions, onClose, onSave }: {
           <label>{t("Destination folder")}<input value={folder} disabled={!move} placeholder={t("Unfiled")} onChange={(event) => setFolder(event.target.value)} /><small>{t("Use / for subfolders. Leave blank for Unfiled.")}</small></label>
           <label>{t("SSH username")}<input value={username} disabled={sshCount === 0} onChange={(event) => setUsername(event.target.value)} placeholder={t("Keep current username")} /></label>
           <label>{t("SSH private key path")}<input value={keyRef} disabled={sshCount === 0} onChange={(event) => setKeyRef(event.target.value)} placeholder={t("Keep current authentication")} /></label>
-          {keyRef.trim() && <label className="quick-connect-wide">{t("Vault passphrase reference")} <span className="optional">optional</span><input value={credentialRef} disabled={sshCount === 0} onChange={(event) => setCredentialRef(event.target.value)} /></label>}
+          {keyRef.trim() && <label className="quick-connect-wide">{t("Vault passphrase reference")} <span className="optional">{t("optional")}</span><input value={credentialRef} disabled={sshCount === 0} onChange={(event) => setCredentialRef(event.target.value)} /></label>}
         </div>
       </fieldset>
       {error && <div className="connect-error" role="alert">{error}</div>}
       <div className="session-editor-footer">
         <span className="remote-editor-safety">{t("SSH settings apply to the {count} selected SSH profiles.", { count: sshCount })}</span>
-        <div><button type="button" className="outline-button" disabled={saving} onClick={close}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={!canSave || saving}>{saving ? "Applying…" : t("Apply changes")}</button></div>
+        <div><button type="button" className="outline-button" disabled={saving} onClick={close}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={!canSave || saving}>{saving ? t("Applying…") : t("Apply changes")}</button></div>
       </div>
     </form>
   </Modal>;
@@ -5435,7 +5436,7 @@ function SessionBatchEditor({ sessions, onClose, onSave }: {
 
 function SessionRow({ name, detail, type, icon, active, favorite, accent = "default", onSelect, onDragStart, onEdit, onDelete, onToggleFavorite }: SessionListItem & { accent?: SessionAccent; onSelect: () => void; onDragStart?: (event: ReactPointerEvent<HTMLButtonElement>) => void; onEdit?: () => void; onDelete?: () => void; onToggleFavorite: () => void }) {
   const { hue, label } = sessionAccentOptions[accent];
-  return <div className={`session-row ${active ? "active" : ""}`} style={hue ? { "--session-accent": hue } as CSSProperties : undefined} title={hue ? `${name} · ${detail} · ${label}` : `${name} · ${detail}`}><button className="session-row-main" onClick={onSelect} onPointerDown={onDragStart}><span className={`session-icon ${type === "LOCAL" ? "local" : "remote"}`}><ServiceIcon id={icon} protocol={type} size={18} fallback={type === "LOCAL" ? <TerminalIcon size={14} /> : <Server size={14} />} /></span><span className="session-copy"><strong>{name}</strong><small>{detail}</small></span>{type !== "SSH" && type !== "LOCAL" && <span className="session-type">{type}</span>}</button><div className="session-row-actions">{onEdit && <button className="session-action" onClick={onEdit} aria-label={t("Edit {name}", { name })} title={t("Edit session")}><Pencil size={12} /></button>}{onDelete && <button className="session-action danger" onClick={onDelete} aria-label={t("Delete {name}", { name })} title={t("Delete session")}><Trash2 size={12} /></button>}<button className={`session-favorite ${favorite ? "selected" : ""}`} onClick={onToggleFavorite} aria-label={(favorite ? t("Remove {name} from favorites", { name }) : t("Add {name} to favorites", { name }))} title={favorite ? t("Remove from favorites") : t("Add to favorites")}><Star size={13} fill={favorite ? "currentColor" : "none"} /></button></div></div>;
+  return <div className={`session-row ${active ? "active" : ""}`} style={hue ? { "--session-accent": hue } as CSSProperties : undefined} title={hue ? `${name} · ${detail} · ${t(label)}` : `${name} · ${detail}`}><button className="session-row-main" onClick={onSelect} onPointerDown={onDragStart}><span className={`session-icon ${type === "LOCAL" ? "local" : "remote"}`}><ServiceIcon id={icon} protocol={type} size={18} fallback={type === "LOCAL" ? <TerminalIcon size={14} /> : <Server size={14} />} /></span><span className="session-copy"><strong>{name}</strong><small>{detail}</small></span>{type !== "SSH" && type !== "LOCAL" && <span className="session-type">{type}</span>}</button><div className="session-row-actions">{onEdit && <button className="session-action" onClick={onEdit} aria-label={t("Edit {name}", { name })} title={t("Edit session")}><Pencil size={12} /></button>}{onDelete && <button className="session-action danger" onClick={onDelete} aria-label={t("Delete {name}", { name })} title={t("Delete session")}><Trash2 size={12} /></button>}<button className={`session-favorite ${favorite ? "selected" : ""}`} onClick={onToggleFavorite} aria-label={(favorite ? t("Remove {name} from favorites", { name }) : t("Add {name} to favorites", { name }))} title={favorite ? t("Remove from favorites") : t("Add to favorites")}><Star size={13} fill={favorite ? "currentColor" : "none"} /></button></div></div>;
 }
 
 function SftpDock({ panelRef, children }: { panelRef: RefObject<HTMLDivElement | null>; children: ReactNode }) {
@@ -5664,7 +5665,7 @@ function RemoteEditorModal({ document, quitBlocked, onClose, onReload, onSave, o
 
   return <Modal label={t("Edit {path}", { path: document.path })} onClose={close}><section className="remote-editor-modal">
     <div className="session-editor-heading"><div><h2>{document.path.split("/").pop()}</h2><p title={document.revision}>{document.path} · {formatBytes(document.size)}</p></div><button type="button" className="icon-button" aria-label={t("Close remote editor")} onClick={close} disabled={busy}><X size={17} /></button></div>
-    <div className="remote-editor-toolbar"><div className="remote-editor-search"><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={t("Find")} aria-label={t("Find in remote file")} /><input value={replacement} onChange={(event) => setReplacement(event.target.value)} placeholder={t("Replace with")} aria-label={t("Replacement text")} /><label className="remote-editor-case"><input type="checkbox" aria-label={t("Match case")} checked={matchCase} onChange={(event) => setMatchCase(event.target.checked)} /> Aa</label><button type="button" className="outline-button" onClick={replaceAll} disabled={!searchQuery || matchCount === 0 || busy}>{t("Replace all")}</button>{searchQuery && <span>{matchCount.toLocaleString()} match{matchCount === 1 ? "" : "es"}</span>}</div><div className="remote-editor-meta"><label>{t("Save encoding")}<select value={encoding} onChange={(event) => setEncoding(event.target.value as RemoteTextDocument["encoding"])} aria-label={t("Remote file save encoding")} disabled={busy}><option value="utf-8">UTF-8</option><option value="windows-1252">Windows-1252</option></select></label><span>{lineCount.toLocaleString()} lines</span><span className={dirty ? "remote-editor-dirty" : ""}>{dirty ? t("Unsaved changes") : t("No local changes")}</span></div></div>
+    <div className="remote-editor-toolbar"><div className="remote-editor-search"><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={t("Find")} aria-label={t("Find in remote file")} /><input value={replacement} onChange={(event) => setReplacement(event.target.value)} placeholder={t("Replace with")} aria-label={t("Replacement text")} /><label className="remote-editor-case"><input type="checkbox" aria-label={t("Match case")} checked={matchCase} onChange={(event) => setMatchCase(event.target.checked)} /> Aa</label><button type="button" className="outline-button" onClick={replaceAll} disabled={!searchQuery || matchCount === 0 || busy}>{t("Replace all")}</button>{searchQuery && <span>{t("{count, plural, one {# match} other {# matches}}", { count: matchCount })}</span>}</div><div className="remote-editor-meta"><label>{t("Save encoding")}<select value={encoding} onChange={(event) => setEncoding(event.target.value as RemoteTextDocument["encoding"])} aria-label={t("Remote file save encoding")} disabled={busy}><option value="utf-8">UTF-8</option><option value="windows-1252">Windows-1252</option></select></label><span>{t("{count, plural, one {# line} other {# lines}}", { count: lineCount })}</span><span className={dirty ? "remote-editor-dirty" : ""}>{dirty ? t("Unsaved changes") : t("No local changes")}</span></div></div>
     {error && <div className="connect-error remote-editor-error" role="alert"><CircleX size={14} /><span>{error.includes("changed since") ? t("The remote file changed after it was opened. Reload it before saving to avoid overwriting someone else’s work.") : error.includes("target already exists") ? t("That remote target already exists. Choose Replace when using Save as if overwriting is intentional.") : error}</span></div>}
     {quitBlocked && <div className="remote-editor-save-warning" role="status"><ShieldCheck size={14} /><span>{t("Close this file before quitting. Save any edits you want to keep.")}</span></div>}
     {document.backupCleanupFailed && <div className="remote-editor-save-warning" role="status"><ShieldCheck size={14} /><span>{remoteEditorSaveNotice(document.path, true)}</span></div>}
@@ -5673,7 +5674,7 @@ function RemoteEditorModal({ document, quitBlocked, onClose, onReload, onSave, o
       <pre ref={highlightRef} className="remote-editor-highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlightRemoteCode(editorText, language) }} />
       <textarea ref={editorInputRef} className="remote-editor-textarea" value={editorText} onChange={({ currentTarget: { value } }) => { setContent((current) => applyRemoteEditorInput(current, value, document.content)); setLocalDraftSaved(false); }} onScroll={syncHighlightScroll} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-label={t("Remote file contents")} disabled={busy} />
     </div>
-    <div className="session-editor-footer"><span className="remote-editor-safety"><ShieldCheck size={13} /> {t("Saving checks for changes made by others")}</span><div><button type="button" className="outline-button" onClick={close} disabled={busy}>{t("Close")}</button><button type="button" className="outline-button" onClick={() => void reload()} disabled={busy}>{t("Reload from server")}</button><button type="button" className="outline-button" onClick={() => void saveDraftLocally()} disabled={busy || !dirty}>{t("Save local draft…")}</button><button type="button" className="outline-button" onClick={() => void saveAs()} disabled={busy}>{busy ? "Working…" : t("Save as")}</button><button type="button" className="primary-button" onClick={() => void save()} disabled={busy || !dirty}>{busy ? "Saving…" : t("Save remote file")}</button></div></div>
+    <div className="session-editor-footer"><span className="remote-editor-safety"><ShieldCheck size={13} /> {t("Saving checks for changes made by others")}</span><div><button type="button" className="outline-button" onClick={close} disabled={busy}>{t("Close")}</button><button type="button" className="outline-button" onClick={() => void reload()} disabled={busy}>{t("Reload from server")}</button><button type="button" className="outline-button" onClick={() => void saveDraftLocally()} disabled={busy || !dirty}>{t("Save local draft…")}</button><button type="button" className="outline-button" onClick={() => void saveAs()} disabled={busy}>{busy ? t("Working…") : t("Save as")}</button><button type="button" className="primary-button" onClick={() => void save()} disabled={busy || !dirty}>{busy ? t("Saving…") : t("Save remote file")}</button></div></div>
   </section></Modal>;
 }
 
@@ -5681,7 +5682,7 @@ function TransferManagerView({ transfers, onCancelTransfer, onRetryTransfer }: {
   const active = transfers.filter((transfer) => !["completed", "cancelled", "failed"].includes(transfer.state)).length;
   const completed = transfers.filter((transfer) => transfer.state === "completed").length;
   return <section className="transfer-manager" aria-label={t("Global transfer manager")}>
-    <div className="transfer-manager-heading"><div><span className="eyebrow">{t("WORKSPACE / TRANSFERS")}</span><strong>{t("Global transfer manager")}</strong><p>{t("All SFTP and SCP jobs share one bounded queue. Each job can be cancelled without presenting a partial file as complete.")}</p></div><div className="transfer-manager-summary"><span><b>{active}</b> active</span><span><b>{completed}</b> completed</span><span><b>{transfers.length}</b> retained</span></div></div>
+    <div className="transfer-manager-heading"><div><span className="eyebrow">{t("WORKSPACE / TRANSFERS")}</span><strong>{t("Global transfer manager")}</strong><p>{t("All SFTP and SCP jobs share one bounded queue. Each job can be cancelled without presenting a partial file as complete.")}</p></div><div className="transfer-manager-summary"><span><b>{active}</b> {t("{count, plural, one {# active} other {# active}}", { count: active }).replace(/^\d+\s*/, "")}</span><span><b>{completed}</b> {t("{count, plural, one {# completed} other {# completed}}", { count: completed }).replace(/^\d+\s*/, "")}</span><span><b>{transfers.length}</b> {t("{count, plural, one {# transfer retained} other {# transfers retained}}", { count: transfers.length }).replace(/^\d+\s*/, "")}</span></div></div>
     <div className="transfer-manager-meta"><span>{t("Latest jobs across every SSH session")}</span><span className="remote-files-safe"><ShieldCheck size={13} /> {t("Native transport · bounded concurrency")}</span></div>
     <TransferPanel transfers={transfers} onCancelTransfer={onCancelTransfer} onRetryTransfer={onRetryTransfer} />
     <div className="transfer-manager-note">{t("Transfers are retained in memory for the current application run. Source and destination paths are displayed for operator review; secrets are never included in transfer events.")}</div>
@@ -5701,17 +5702,17 @@ function auditEventLabel(kind: AuditEventKind): string {
   if (kind === "sessionOpened") return t("Session opened");
   if (kind === "connectionSucceeded") return t("Connection succeeded");
   if (kind === "connectionFailed") return t("Connection failed");
-  if (kind === "disconnected") return "Disconnected";
+  if (kind === "disconnected") return t("Disconnected");
   if (kind === "transferCompleted") return t("Transfer completed");
   return t("Transfer failed");
 }
 
 function TransferPanel({ transfers, onCancelTransfer, onRetryTransfer }: { transfers: SshTransferEvent[]; onCancelTransfer: (transferId: string) => void; onRetryTransfer: (transfer: SshTransferEvent) => void }) {
-  return <section className="transfer-panel" aria-label={t("Transfers")}><div className="transfer-panel-heading"><span className="eyebrow">{t("TRANSFER QUEUE")}</span><span>{transfers.length} retained</span></div>{transfers.length === 0 && <div className="transfer-empty"><ArrowDownToLine size={20} /><strong>{t("No transfers yet")}</strong><span>{t("Start an upload or download from a connected SSH session. Jobs will appear here across all sessions.")}</span></div>}{transfers.slice().reverse().map((transfer) => {
+  return <section className="transfer-panel" aria-label={t("Transfers")}><div className="transfer-panel-heading"><span className="eyebrow">{t("TRANSFER QUEUE")}</span><span>{t("{count, plural, one {# transfer retained} other {# transfers retained}}", { count: transfers.length })}</span></div>{transfers.length === 0 && <div className="transfer-empty"><ArrowDownToLine size={20} /><strong>{t("No transfers yet")}</strong><span>{t("Start an upload or download from a connected SSH session. Jobs will appear here across all sessions.")}</span></div>}{transfers.slice().reverse().map((transfer) => {
     const percent = transfer.totalBytes && transfer.totalBytes > 0 ? Math.min(100, Math.round((transfer.bytesTransferred / transfer.totalBytes) * 100)) : null;
     const active = !["completed", "cancelled", "failed"].includes(transfer.state);
     const retryable = transfer.state === "failed" || transfer.state === "cancelled";
-    return <div className="transfer-row" key={transfer.transferId}><div className="transfer-row-icon">{transfer.state === "completed" ? <CheckCircle2 size={15} /> : transfer.state === "failed" ? <CircleX size={15} /> : <LoaderCircle className={active ? "spin" : ""} size={15} />}</div><div className="transfer-row-copy"><strong>{transfer.direction === "download" ? "↓" : "↑"} {transfer.destination.split(/[\\/]/).pop() || transfer.destination}</strong><small>{transfer.protocol.toUpperCase()} · {transfer.state} · {formatBytes(transfer.bytesTransferred)}{transfer.totalBytes ? ` / ${formatBytes(transfer.totalBytes)}` : ""}{percent === null ? "" : ` · ${percent}%`}{transfer.bytesPerSecond ? ` · ${formatBytesPerSecond(transfer.bytesPerSecond)}` : ""}{active && transfer.etaSeconds != null ? ` · ETA ${formatTransferEta(transfer.etaSeconds)}` : ""}</small><small className="transfer-paths" title={`${transfer.source} → ${transfer.destination}`}>{transfer.source} → {transfer.destination}</small>{transfer.error && <small className="transfer-error">{transfer.error}</small>}<div className="transfer-progress"><span style={{ width: `${percent ?? (active ? 8 : 100)}%` }} /></div></div>{active ? <button className="transfer-cancel" onClick={() => onCancelTransfer(transfer.transferId)} aria-label={t("Cancel transfer")} title={t("Cancel transfer")}><CircleX size={14} /></button> : retryable ? <button className="transfer-cancel" onClick={() => onRetryTransfer(transfer)} aria-label={t("Retry transfer")} title={t("Retry transfer")}><RefreshCw size={14} /></button> : null}</div>;
+    return <div className="transfer-row" key={transfer.transferId}><div className="transfer-row-icon">{transfer.state === "completed" ? <CheckCircle2 size={15} /> : transfer.state === "failed" ? <CircleX size={15} /> : <LoaderCircle className={active ? "spin" : ""} size={15} />}</div><div className="transfer-row-copy"><strong>{transfer.direction === "download" ? "↓" : "↑"} {transfer.destination.split(/[\\/]/).pop() || transfer.destination}</strong><small>{transfer.protocol.toUpperCase()} · {stateText(transfer.state)} · {formatBytes(transfer.bytesTransferred)}{transfer.totalBytes ? ` / ${formatBytes(transfer.totalBytes)}` : ""}{percent === null ? "" : ` · ${percent}%`}{transfer.bytesPerSecond ? ` · ${formatBytesPerSecond(transfer.bytesPerSecond)}` : ""}{active && transfer.etaSeconds != null ? ` · ETA ${formatTransferEta(transfer.etaSeconds)}` : ""}</small><small className="transfer-paths" title={`${transfer.source} → ${transfer.destination}`}>{transfer.source} → {transfer.destination}</small>{transfer.error && <small className="transfer-error">{transfer.error}</small>}<div className="transfer-progress"><span style={{ width: `${percent ?? (active ? 8 : 100)}%` }} /></div></div>{active ? <button className="transfer-cancel" onClick={() => onCancelTransfer(transfer.transferId)} aria-label={t("Cancel transfer")} title={t("Cancel transfer")}><CircleX size={14} /></button> : retryable ? <button className="transfer-cancel" onClick={() => onRetryTransfer(transfer)} aria-label={t("Retry transfer")} title={t("Retry transfer")}><RefreshCw size={14} /></button> : null}</div>;
   })}</section>;
 }
 
@@ -5734,7 +5735,7 @@ function TunnelDialog({ kind, onClose, onStart }: { kind: "local" | "remote" | "
     }
     setBusy(true); setError(null);
     try { await onStart({ bindHost: bindHost.trim(), bindPort: listener, ...(kind === "dynamic" ? {} : { targetHost: targetHost.trim(), targetPort: target! }) }); }
-    catch (failure) { setError(String(failure)); }
+    catch (failure) { setError(nativeError(failure)); }
     finally { setBusy(false); }
   };
   return <Modal label={title} onClose={() => { if (!busy) onClose(); }}>
@@ -5747,7 +5748,7 @@ function TunnelDialog({ kind, onClose, onStart }: { kind: "local" | "remote" | "
       </div>
       <p className="quick-connect-hint">{t("Loopback is the default. Choose a broader bind address only when you intend to expose the listener.")}</p>
       {error && <p role="alert" className="connection-error">{error}</p>}
-      <div className="session-editor-footer"><span>{t("Bound to the selected SSH connection")}</span><div><button type="button" className="outline-button" disabled={busy} onClick={onClose}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={busy}>{busy ? "Starting…" : t("Start tunnel")}</button></div></div>
+      <div className="session-editor-footer"><span>{t("Bound to the selected SSH connection")}</span><div><button type="button" className="outline-button" disabled={busy} onClick={onClose}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={busy}>{busy ? t("Starting…") : t("Start tunnel")}</button></div></div>
     </form>
   </Modal>;
 }
@@ -5766,7 +5767,7 @@ function TunnelView({ tunnels, onNewTunnel, onNewDynamicForward, onNewRemoteForw
       const dynamic = tunnel.kind === "dynamic";
       return <article className={`tunnel-row tunnel-${tunnel.state}`} key={tunnel.tunnelId}>
         <div className="tunnel-row-icon">{stateIcon}</div>
-        <div className="tunnel-row-copy"><div className="tunnel-endpoints"><strong>{tunnel.localHost}:{tunnel.localPort}</strong><span>{remote ? "⇢" : "→"}</span><strong>{dynamic ? "SOCKS5" : `${tunnel.targetHost}:${tunnel.targetPort}`}</strong></div><small>{remote ? "remote listener → local target" : dynamic ? "local SOCKS5 proxy" : "local listener → remote target"} · {tunnel.state} · {tunnel.connections} connection{tunnel.connections === 1 ? "" : "s"} · {formatBytes(tunnel.bytesForwarded)} forwarded</small>{tunnel.error && <small className="tunnel-error">{tunnel.error}</small>}</div>
+        <div className="tunnel-row-copy"><div className="tunnel-endpoints"><strong>{tunnel.localHost}:{tunnel.localPort}</strong><span>{remote ? "⇢" : "→"}</span><strong>{dynamic ? "SOCKS5" : `${tunnel.targetHost}:${tunnel.targetPort}`}</strong></div><small>{remote ? t("remote listener → local target") : dynamic ? t("local SOCKS5 proxy") : t("local listener → remote target")} · {stateText(tunnel.state)} · {t("{count, plural, one {# connection} other {# connections}}", { count: tunnel.connections })} · {t("{size} forwarded", { size: formatBytes(tunnel.bytesForwarded) })}</small>{tunnel.error && <small className="tunnel-error">{tunnel.error}</small>}</div>
         {active && <button className="transfer-cancel" onClick={() => onCancelTunnel(tunnel.tunnelId)} aria-label={t("Stop tunnel")} title={t("Stop tunnel")}><CircleX size={14} /></button>}
       </article>;
     })}</div>}
@@ -5778,15 +5779,15 @@ function RemoteMonitorView({ snapshot, status, error, live, intervalSeconds, onL
   const memoryUsed = snapshot?.memoryTotalBytes != null && snapshot.memoryAvailableBytes != null
     ? Math.max(0, snapshot.memoryTotalBytes - snapshot.memoryAvailableBytes)
     : null;
-  const statusLabel = status === "loading" ? t("Collecting") : status === "ready" ? t("Snapshot ready") : status === "error" ? t("Unavailable") : "Ready";
+  const statusLabel = status === "loading" ? t("Collecting") : status === "ready" ? t("Snapshot ready") : status === "error" ? t("Unavailable") : t("Ready");
   return <section className="remote-monitor" aria-label={t("Remote system monitor")}>
     <div className="remote-monitor-toolbar">
       <div><span className="eyebrow">{t("SSH / SYSTEM SNAPSHOT")}</span><strong>{t("Remote system monitor")}</strong><p>{t("Collect a bounded read-only snapshot through the active SSH connection. Live refresh is opt-in and stops when this view closes.")}</p></div>
-      <div className="remote-monitor-actions"><span className={`remote-monitor-status monitor-${status}`}><span /> {statusLabel}</span><label className="remote-monitor-live"><input type="checkbox" checked={live} onChange={(event) => onLiveChange(event.target.checked)} /> {t("Live")} <select value={intervalSeconds} onChange={(event) => { const next = Number(event.target.value); if (isRemoteMonitorRefreshInterval(next)) onIntervalChange(next); }} disabled={!live} aria-label={t("Live monitor interval")}>{REMOTE_MONITOR_REFRESH_INTERVALS.map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}</select></label><button className="primary-button" onClick={onRefresh} disabled={status === "loading"}><RefreshCw className={status === "loading" ? "spin" : ""} size={14} /> {status === "loading" ? "Collecting…" : t("Refresh snapshot")}</button></div>
+      <div className="remote-monitor-actions"><span className={`remote-monitor-status monitor-${status}`}><span /> {statusLabel}</span><label className="remote-monitor-live"><input type="checkbox" checked={live} onChange={(event) => onLiveChange(event.target.checked)} /> {t("Live")} <select value={intervalSeconds} onChange={(event) => { const next = Number(event.target.value); if (isRemoteMonitorRefreshInterval(next)) onIntervalChange(next); }} disabled={!live} aria-label={t("Live monitor interval")}>{REMOTE_MONITOR_REFRESH_INTERVALS.map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}</select></label><button className="primary-button" onClick={onRefresh} disabled={status === "loading"}><RefreshCw className={status === "loading" ? "spin" : ""} size={14} /> {status === "loading" ? t("Collecting…") : t("Refresh snapshot")}</button></div>
     </div>
     {error && <div className="connect-error remote-monitor-error" role="alert"><CircleX size={14} /><span>{error}</span></div>}
     {snapshot ? <>
-      <div className="remote-monitor-identity"><div><span>{t("Host")}</span><strong>{snapshot.hostname ?? t("Unknown host")}</strong></div><div><span>{t("Kernel")}</span><strong>{snapshot.kernel ?? t("Unavailable")}</strong></div><div><span>{t("Metrics")}</span><strong>{snapshot.supportedMetrics.length} available</strong></div></div>
+      <div className="remote-monitor-identity"><div><span>{t("Host")}</span><strong>{snapshot.hostname ?? t("Unknown host")}</strong></div><div><span>{t("Kernel")}</span><strong>{snapshot.kernel ?? t("Unavailable")}</strong></div><div><span>{t("Metrics")}</span><strong>{t("{count} available", { count: snapshot.supportedMetrics.length })}</strong></div></div>
       <div className="remote-monitor-grid">
         <MonitorMetric label={t("Uptime")} value={formatDuration(snapshot.uptimeSeconds)} detail="remote clock" />
         <MonitorMetric label={t("Load average")} value={snapshot.loadAverage ? snapshot.loadAverage.map((value) => value.toFixed(2)).join(" · ") : t("Unavailable")} detail="1 / 5 / 15 min where supported" />
@@ -5869,21 +5870,21 @@ function NetworkDiagnosticsView({ host, port, timeout, status, addresses, result
     <section className="diagnostics-scan" aria-label={t("Bounded TCP port scan")}>
       <div className="diagnostics-scan-heading"><div><span className="eyebrow">{t("TCP / BOUNDED SCAN")}</span><h3>{t("Scan an explicit range")}</h3><p>{t("Maximum 4096 ports, maximum 128 concurrent checks, and a visible cancellation control.")}</p></div><span className={`diagnostics-scan-state scan-${scanStatus}`}>{scanStatus === "idle" ? t("Ready") : scanStatus}</span></div>
       <div className="diagnostics-scan-fields"><label>{t("Start port")}<input inputMode="numeric" pattern="[0-9]+" value={scanStart} onChange={(event) => onScanStartChange(event.target.value)} disabled={scanActive} /></label><label>{t("End port")}<input inputMode="numeric" pattern="[0-9]+" value={scanEnd} onChange={(event) => onScanEndChange(event.target.value)} disabled={scanActive} /></label><label>{t("Concurrency")}<input inputMode="numeric" pattern="[0-9]+" value={scanConcurrency} onChange={(event) => onScanConcurrencyChange(event.target.value)} disabled={scanActive} /></label><div className="diagnostics-scan-action">{scanActive ? <button className="outline-button" onClick={onCancelScan}><CircleX size={14} /> {t("Cancel scan")}</button> : <button className="primary-button" onClick={onStartScan}><Search size={14} /> {t("Start bounded scan")}</button>}</div></div>
-      {(scanStatus !== "idle" || scanResults.length > 0) && <div className="diagnostics-scan-progress"><div className="diagnostics-progress-label"><span>{scanId ? `Scan ${scanId.slice(0, 8)}` : t("Scan")}</span><strong>{scanScanned}/{scanTotal || "—"} · {scanProgress}%</strong></div><div className="diagnostics-progress-track"><span style={{ width: `${scanProgress}%` }} /></div><div className="diagnostics-open-results">{scanResults.length > 0 ? scanResults.filter((item) => item.status === "open").map((item) => <code key={item.port}>{item.port} open</code>) : <span>{t("No open ports reported yet.")}</span>}</div></div>}
+      {(scanStatus !== "idle" || scanResults.length > 0) && <div className="diagnostics-scan-progress"><div className="diagnostics-progress-label"><span>{scanId ? t("Scan {id}", { id: scanId.slice(0, 8) }) : t("Scan")}</span><strong>{scanScanned}/{scanTotal || "—"} · {scanProgress}%</strong></div><div className="diagnostics-progress-track"><span style={{ width: `${scanProgress}%` }} /></div><div className="diagnostics-open-results">{scanResults.length > 0 ? scanResults.filter((item) => item.status === "open").map((item) => <code key={item.port}>{t("{port} open", { port: item.port })}</code>) : <span>{t("No open ports reported yet.")}</span>}</div></div>}
     </section>
     <div className="diagnostics-note"><ShieldCheck size={14} /><span>{t("Safety boundary: target, range, hop limit, concurrency, timeout, and action are explicit. SSH key inspection uses no credentials, agent, personal key, or known_hosts file; results are diagnostics only.")}</span></div>
   </section>;
 }
 
 function formatRemoteModified(seconds?: number | null) {
-  if (seconds == null || !Number.isFinite(seconds)) return "modified unknown";
+  if (seconds == null || !Number.isFinite(seconds)) return t("modified unknown");
   const date = new Date(seconds * 1000);
   return Number.isNaN(date.getTime()) ? t("modified unknown") : t("modified {date}", { date: date.toLocaleDateString([localeTag()], { year: "numeric", month: "short", day: "numeric" }) });
 }
 
 function remoteEntryDetails(entry: RemoteEntry) {
   const details = [
-    entry.isDirectory ? "directory" : entry.isSymlink ? "symlink" : entry.isRegular ? (entry.size == null ? "size unknown" : formatBytes(entry.size)) : "special file",
+    entry.isDirectory ? t("directory") : entry.isSymlink ? t("symlink") : entry.isRegular ? (entry.size == null ? t("size unknown") : formatBytes(entry.size)) : t("special file"),
     formatRemoteModified(entry.modifiedUnixSeconds),
     formatRemotePermissions(entry.permissions),
     formatRemoteOwner(entry),
@@ -5921,7 +5922,7 @@ function formatTransferEta(seconds: number) {
 }
 
 function formatDuration(seconds?: number | null) {
-  if (seconds == null || !Number.isFinite(seconds)) return "Unavailable";
+  if (seconds == null || !Number.isFinite(seconds)) return t("Unavailable");
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
@@ -6165,7 +6166,7 @@ function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, 
       setImportNotice(t("Key stored under “{reference}”. In a session, use the private key path vault:{reference}", { reference }));
       await refreshPresence();
     } catch (error) {
-      setImportNotice(t("Import failed: {error}", { error: String(error) }));
+      setImportNotice(t("Import failed: {error}", { error: nativeError(error) }));
     } finally {
       setBusy(false);
     }
@@ -6216,7 +6217,7 @@ function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, 
         : entries.map((entry) => <div key={entry.id} className={`credential-row${credentialId.trim() === entry.id ? " selected" : ""}`} role="listitem">
           <div><strong>{entry.id}</strong><small>{entry.users.length > 0 ? t("Used by {users}", { users: entry.users.join(", ") }) : t("Not used by any saved session")}</small></div>
           <span className={`credential-status ${entry.stored ? "ok" : "missing"}`}>{entry.stored ?? t("No stored secret")}</span>
-          <button type="button" className="outline-button" onClick={() => { setCredentialId(entry.id); setBackend(entry.backend); setSecret(""); window.setTimeout(() => secretRef.current?.focus(), 0); }}>{entry.stored ? "Replace…" : "Set…"}</button>
+          <button type="button" className="outline-button" onClick={() => { setCredentialId(entry.id); setBackend(entry.backend); setSecret(""); window.setTimeout(() => secretRef.current?.focus(), 0); }}>{entry.stored ? t("Replace…") : t("Set…")}</button>
         </div>)}
     </div>
     <div className="credential-modal-body">
@@ -6233,7 +6234,7 @@ function CredentialVaultModal({ sessions, portableVaultStatus, onClose, onSave, 
       {importNotice && <small role="status">{importNotice}</small>}
     </div>
     <div className="credential-modal-note"><KeyRound size={14} /><span>{backend === "portable" ? t("Encrypted portable storage uses the explicit unlock passphrase and is kept separate from the platform keyring.") : t("Uses macOS Keychain, Windows Credential Manager, or Linux Secret Service through Rust.")} {t("No vault operation runs until you confirm.")}</span></div>
-    <div className="session-editor-footer"><button type="button" className="outline-button danger-button" onClick={() => void remove()} disabled={busy || !credentialId.trim() || (backend === "portable" && !portableReady)}><Trash2 size={14} /> {t("Delete reference")}</button><div><button type="button" className="outline-button" onClick={close} disabled={busy}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={busy || !credentialId.trim() || !secret || (backend === "portable" && !portableReady)}>{busy ? "Saving…" : entries.some((entry) => entry.id === credentialId.trim() && entry.stored) ? t("Replace secret") : t("Save secret")}</button></div></div>
+    <div className="session-editor-footer"><button type="button" className="outline-button danger-button" onClick={() => void remove()} disabled={busy || !credentialId.trim() || (backend === "portable" && !portableReady)}><Trash2 size={14} /> {t("Delete reference")}</button><div><button type="button" className="outline-button" onClick={close} disabled={busy}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={busy || !credentialId.trim() || !secret || (backend === "portable" && !portableReady)}>{busy ? t("Saving…") : entries.some((entry) => entry.id === credentialId.trim() && entry.stored) ? t("Replace secret") : t("Save secret")}</button></div></div>
   </form></Modal>;
 }
 
@@ -6271,7 +6272,7 @@ function SnippetsModal({ snippets, onClose, onSave, onDelete, onCopy }: { snippe
   return <Modal label={t("Command snippets")} onClose={onClose}><section className="snippets-modal">
     <div className="session-editor-heading"><div><span className="eyebrow">{t("COMMAND LIBRARY")}</span><h2>{t("Snippets")}</h2><p>{t("Preview, edit, then copy for a deliberate manual paste. Nothing runs automatically.")}</p></div><button type="button" className="icon-button" aria-label={t("Close snippets")} onClick={onClose}><X size={17} /></button></div>
     <div className="snippet-layout">
-      <aside className="snippet-list" aria-label={t("Saved snippets")}><div className="snippet-list-heading"><span>{snippets.length} saved</span><button type="button" className="outline-button" onClick={() => { setSelectedId(null); setDraft(newSnippetRecord()); }}><Plus size={13} /> {t("New")}</button></div>{snippets.length === 0 ? <p className="snippet-empty">{t("No snippets yet. Start with a safe, reviewable command.")}</p> : snippets.map((snippet) => <button type="button" key={snippet.id} className={`snippet-list-item ${snippet.id === selectedId ? "selected" : ""}`} onClick={() => setSelectedId(snippet.id)}><strong>{snippet.title || t("Untitled snippet")}</strong><small>{snippet.tags.join(" · ") || t("No tags")}</small></button>)}</aside>
+      <aside className="snippet-list" aria-label={t("Saved snippets")}><div className="snippet-list-heading"><span>{t("{count, plural, one {# saved} other {# saved}}", { count: snippets.length })}</span><button type="button" className="outline-button" onClick={() => { setSelectedId(null); setDraft(newSnippetRecord()); }}><Plus size={13} /> {t("New")}</button></div>{snippets.length === 0 ? <p className="snippet-empty">{t("No snippets yet. Start with a safe, reviewable command.")}</p> : snippets.map((snippet) => <button type="button" key={snippet.id} className={`snippet-list-item ${snippet.id === selectedId ? "selected" : ""}`} onClick={() => setSelectedId(snippet.id)}><strong>{snippet.title || t("Untitled snippet")}</strong><small>{snippet.tags.join(" · ") || t("No tags")}</small></button>)}</aside>
       <SnippetForm key={active.id} snippet={active} isNew={!selected} onSave={save} onDelete={remove} onCopy={onCopy} />
     </div>
   </section></Modal>;
@@ -6290,11 +6291,27 @@ function newMacroAction(kind: MacroAction["kind"]): MacroAction {
   return { kind, workspaceId: "" };
 }
 
+function macroKeyLabel(key: string): string {
+  switch (key) {
+    case "enter": return t("Enter");
+    case "escape": return t("Escape");
+    case "tab": return t("Tab");
+    case "backspace": return t("Backspace");
+    case "ctrlC": return "Ctrl+C";
+    case "ctrlD": return "Ctrl+D";
+    case "arrowUp": return t("Arrow up");
+    case "arrowDown": return t("Arrow down");
+    case "arrowLeft": return t("Arrow left");
+    case "arrowRight": return t("Arrow right");
+    default: return key;
+  }
+}
+
 function macroActionSummary(action: MacroAction): string {
-  if (action.kind === "sendText") return `Send text · ${action.text.trim() || "empty"}`;
-  if (action.kind === "executeCommand") return `Execute command · ${action.command.trim() || "empty"}`;
-  if (action.kind === "wait") return `Wait · ${action.milliseconds} ms`;
-  if (action.kind === "sendKey") return t("Send key · {key}", { key: action.key });
+  if (action.kind === "sendText") return t("Send text · {text}", { text: action.text.trim() || t("empty") });
+  if (action.kind === "executeCommand") return t("Execute command · {command}", { command: action.command.trim() || t("empty") });
+  if (action.kind === "wait") return t("Wait · {ms} ms", { ms: action.milliseconds });
+  if (action.kind === "sendKey") return t("Send key · {key}", { key: macroKeyLabel(action.key) });
   if (action.kind === "openSession") return t("Open saved session");
   return t("Switch workspace");
 }
@@ -6324,7 +6341,7 @@ function MacrosModal({ initialDraft, macros, terminals, savedSessions, onClose, 
   return <Modal label={t("Terminal macros")} onClose={onClose}><section className="macros-modal">
     <div className="session-editor-heading"><div><span className="eyebrow">{t("OPERATOR AUTOMATION")}</span><h2>{t("Macros")}</h2><p>{t("Run only after review and confirmation. Actions are bounded, visible, and cancellable.")}</p></div><button type="button" className="icon-button" aria-label={t("Close macros")} onClick={onClose}><X size={17} /></button></div>
     <div className="macro-layout">
-      <aside className="macro-list" aria-label={t("Saved macros")}><div className="snippet-list-heading"><span>{macros.length} saved</span><button type="button" className="outline-button" onClick={() => { setSelectedId(null); setDraft(newMacroRecord()); }}><Plus size={13} /> {t("New")}</button></div>{macros.length === 0 ? <p className="snippet-empty">{t("No macros yet. Save a small, reviewable sequence.")}</p> : macros.map((record) => <button type="button" key={record.id} className={`snippet-list-item ${record.id === selectedId ? "selected" : ""}`} onClick={() => setSelectedId(record.id)}><strong>{record.title || t("Untitled macro")}</strong><small>{record.actions.length} action{record.actions.length === 1 ? "" : "s"} · {record.tags.join(" · ") || t("No tags")}</small></button>)}</aside>
+      <aside className="macro-list" aria-label={t("Saved macros")}><div className="snippet-list-heading"><span>{t("{count, plural, one {# saved} other {# saved}}", { count: macros.length })}</span><button type="button" className="outline-button" onClick={() => { setSelectedId(null); setDraft(newMacroRecord()); }}><Plus size={13} /> {t("New")}</button></div>{macros.length === 0 ? <p className="snippet-empty">{t("No macros yet. Save a small, reviewable sequence.")}</p> : macros.map((record) => <button type="button" key={record.id} className={`snippet-list-item ${record.id === selectedId ? "selected" : ""}`} onClick={() => setSelectedId(record.id)}><strong>{record.title || t("Untitled macro")}</strong><small>{t("{count, plural, one {# action} other {# actions}}", { count: record.actions.length })} · {record.tags.join(" · ") || t("No tags")}</small></button>)}</aside>
       <MacroEditor key={active.id} record={active} isNew={!selected} savedSessions={savedSessions} terminals={terminals} targets={targetIds} readyTerminals={readyTerminals} onTargetsChange={setTargetIds} onSave={save} onDelete={remove} onRun={(record) => void onRun(record, targetIds)} />
     </div>
   </section></Modal>;
@@ -6389,7 +6406,7 @@ function BroadcastModal({ terminals, selectedIds, onClose, onToggle, onEnable }:
         <strong>{t("All selected terminals receive the same input.")}</strong>
         <span><Trans id={msg("Press {key} at any time to stop broadcast.")} values={{ key: <kbd>Esc</kbd> }} /></span>
       </div></div>
-      <div className="macro-targets-heading"><span>{selectedIds.length} of {ready.size} selected</span><button type="button" className="outline-button" onClick={() => { setEnableError(null); terminals.forEach(({ id, remoteProtocol }) => { if (ready.has(id) && remoteProtocol && !selectedIds.includes(id)) onToggle(id); }); }}>{t("Select all servers")}</button></div>
+      <div className="macro-targets-heading"><span>{t("{count} of {total} selected", { count: selectedIds.length, total: ready.size })}</span><button type="button" className="outline-button" onClick={() => { setEnableError(null); terminals.forEach(({ id, remoteProtocol }) => { if (ready.has(id) && remoteProtocol && !selectedIds.includes(id)) onToggle(id); }); }}>{t("Select all servers")}</button></div>
       <div className="broadcast-target-list" onKeyDown={(event) => {
         if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
         event.preventDefault();
@@ -6440,7 +6457,7 @@ function SnippetForm({ snippet, isNew, onSave, onDelete, onCopy }: { snippet: Sn
     <label>{t("Description")}<textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t("What this command is for")} rows={2} /></label>
     <label>{t("Command")}<textarea required value={command} onChange={(event) => setCommand(event.target.value)} placeholder="docker restart ${service}" rows={5} /></label>
     <div className="snippet-form-row"><label>{t("Tags")}<input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="docker, ops" /></label><label>{t("Variables")}<input value={variables} onChange={(event) => setVariables(event.target.value)} placeholder="service, host" /><small>{t("Detected placeholders are included automatically.")}</small></label></div>
-    <div className="snippet-preview"><div className="snippet-preview-heading"><span>{t("Preview")}</span><small>{detectedVariables.length} variable{detectedVariables.length === 1 ? "" : "s"}</small></div>{detectedVariables.length > 0 && <div className="snippet-variable-grid">{detectedVariables.map((variable) => <label key={variable}>{variable}<input value={values[variable] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [variable]: event.target.value }))} placeholder={t("Value for {variable}", { variable })} /></label>)}</div>}<pre>{rendered || t("Your command preview will appear here.")}</pre></div>
+    <div className="snippet-preview"><div className="snippet-preview-heading"><span>{t("Preview")}</span><small>{t("{count, plural, one {# variable} other {# variables}}", { count: detectedVariables.length })}</small></div>{detectedVariables.length > 0 && <div className="snippet-variable-grid">{detectedVariables.map((variable) => <label key={variable}>{variable}<input value={values[variable] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [variable]: event.target.value }))} placeholder={t("Value for {variable}", { variable })} /></label>)}</div>}<pre>{rendered || t("Your command preview will appear here.")}</pre></div>
     <div className="snippet-form-footer"><span><ShieldCheck size={13} /> {t("Manual review required")}</span><div><button type="button" className="outline-button" onClick={() => void onCopy(rendered)} disabled={!rendered.trim()}>{t("Copy rendered")}</button><button type="submit" className="primary-button"><CheckCircle2 size={14} /> {t("Save snippet")}</button></div></div>
   </form>;
 }
@@ -6483,7 +6500,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
       setSecretNotice(t("Secret for “{reference}” replaced in the platform vault.", { reference }));
     } catch (error) {
       setSecretNotice("");
-      setAuthError(t("Could not store the secret: {error}", { error: String(error) }));
+      setAuthError(t("Could not store the secret: {error}", { error: nativeError(error) }));
     }
   };
   const [gatewayEndpoint, setGatewayEndpoint] = useState(session.remote_desktop_profile?.gateway?.endpoint ?? "");
@@ -6520,7 +6537,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
       const saved = await onDuplicate(session);
       if (saved) setCopyResult({ message: t("Saved copy “{saved}”.", { saved }), error: false });
     } catch (error) {
-      setCopyResult({ message: t("Could not duplicate the saved profile. {error}", { error: String(error) }), error: true });
+      setCopyResult({ message: t("Could not duplicate the saved profile. {error}", { error: nativeError(error) }), error: true });
     } finally {
       setCopying(false);
     }
@@ -6610,7 +6627,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
     try {
       await onSave(session, updated, accent, runWithoutAsking);
     } catch (error) {
-      setSaveError(String(error));
+      setSaveError(nativeError(error));
     } finally {
       setSaving(false);
     }
@@ -6653,21 +6670,21 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             <ServiceIconPicker value={serviceIcon} protocol={session.protocol} onChange={setServiceIcon} />
           </div>
           <label>
-            Folder
+            {t("Folder")}
             <input value={folder} onChange={(event) => setFolder(event.target.value)} placeholder={t("Production")} />
           </label>
           <label>
-            Tags
+            {t("Tags")}
             <input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="prod, bastion" />
             <small>{t("Separate tags with commas.")}</small>
           </label>
-          <label>{t("Session color")}<select value={accent} onChange={(event) => setAccent(event.target.value as SessionAccent)}>{Object.entries(sessionAccentOptions).map(([id, option]) => <option key={id} value={id}>{option.label}</option>)}</select><small>{t("Marks the saved profile and its tabs on this device.")}</small></label>
+          <label>{t("Session color")}<select value={accent} onChange={(event) => setAccent(event.target.value as SessionAccent)}>{Object.entries(sessionAccentOptions).map(([id, option]) => <option key={id} value={id}>{t(option.label)}</option>)}</select><small>{t("Marks the saved profile and its tabs on this device.")}</small></label>
           <label>
-            Startup directory <span className="optional">optional</span>
-            <input value={startupDirectory} onChange={(event) => setStartupDirectory(event.target.value)} placeholder={isLocal ? "~ (home folder)" : t("Home folder")} />
+            {t("Startup directory")} <span className="optional">{t("optional")}</span>
+            <input value={startupDirectory} onChange={(event) => setStartupDirectory(event.target.value)} placeholder={isLocal ? t("~ (home folder)") : t("Home folder")} />
           </label>
           <label>
-            Startup command <span className="optional">optional</span>
+            {t("Startup command")} <span className="optional">{t("optional")}</span>
             <input value={startupCommand} onChange={(event) => setStartupCommand(event.target.value)} placeholder="htop" />
             <small>{runWithoutAsking ? t("Runs as soon as this session opens.") : t("Runs when this session opens, after you confirm it.")}</small>
           </label>
@@ -6676,7 +6693,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             <span>{t("Run the startup command without asking")} <small>{t("on this computer, until the command changes")}</small></span>
           </label>}
           <label className="quick-connect-wide">
-            Notes <span className="optional">optional</span>
+            {t("Notes")} <span className="optional">{t("optional")}</span>
             <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder={t("Operational notes")} rows={3} />
           </label>
         </div>
@@ -6685,37 +6702,37 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
           <span className="settings-section-label">{t("Remote desktop parameters")}</span>
           <div className="session-editor-grid">
             {session.protocol === "RDP" && <label>
-              Domain <span className="optional">optional</span>
+              {t("Domain")} <span className="optional">{t("optional")}</span>
               <input value={desktopDomain} onChange={(event) => setDesktopDomain(event.target.value)} placeholder="WORKGROUP" />
               <small>{t("Passed as RDP session metadata; credentials remain opaque references.")}</small>
             </label>}
             {session.protocol === "RDP" && <label>
-              Server certificate SHA-256 <span className="optional">optional</span>
+              {t("Server certificate SHA-256")} <span className="optional">{t("optional")}</span>
               <input value={rdpPinnedCert} onChange={(event) => setRdpPinnedCert(event.target.value)} placeholder={t("AA:BB:CC:… (64 hex digits)")} />
               <small>{t("Trusts exactly this certificate (Windows uses a self-signed one). Connect once to read its fingerprint in the error message.")}</small>
             </label>}
             {session.protocol === "RDP" && <>
               <label>
-                Gateway endpoint <span className="optional">{t("optional · host:port")}</span>
+                {t("Gateway endpoint")} <span className="optional">{t("optional · host:port")}</span>
                 <input value={gatewayEndpoint} onChange={(event) => setGatewayEndpoint(event.target.value)} placeholder="rdg.example.com:443" />
                 <small>{t("Explicit RDS gateway only; no ambient system gateway settings are read.")}</small>
               </label>
               <label>
-                Gateway username <span className="optional">{t("required with gateway")}</span>
+                {t("Gateway username")} <span className="optional">{t("required with gateway")}</span>
                 <input value={gatewayUsername} onChange={(event) => setGatewayUsername(event.target.value)} placeholder="gateway-user" />
               </label>
               <label className="quick-connect-wide">
-                Gateway credential reference <span className="optional">{t("required with gateway")}</span>
+                {t("Gateway credential reference")} <span className="optional">{t("required with gateway")}</span>
                 <input value={gatewayCredentialRef} onChange={(event) => setGatewayCredentialRef(event.target.value)} placeholder="rdg-password" autoComplete="off" />
                 <small>{t("Separate opaque vault reference; it is delivered in a distinct native credential frame.")}</small>
               </label>
             </>}
             <label>
-              Width
+              {t("Width")}
               <input type="number" min="320" max="16384" value={desktopWidth} onChange={(event) => setDesktopWidth(event.target.value)} />
             </label>
             <label>
-              Height
+              {t("Height")}
               <input type="number" min="200" max="16384" value={desktopHeight} onChange={(event) => setDesktopHeight(event.target.value)} />
             </label>
             {session.protocol === "RDP" && <label>
@@ -6741,7 +6758,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             </label>}
             {isRemoteDesktop && <label className="quick-connect-wide quick-connect-check-row">
               <input type="checkbox" checked={desktopClipboardEnabled} disabled={!remoteDesktopClipboardAvailable} onChange={(event) => setDesktopClipboardEnabled(event.target.checked)} />
-              <span>{t("Enable clipboard redirection")} <small>{session.protocol === "VNC" ? "opt-in · local Latin-1 helper path" : nativeRdpClipboardAvailable ? "opt-in · native Windows backend" : t("Windows only · unavailable in this build")}</small></span>
+              <span>{t("Enable clipboard redirection")} <small>{session.protocol === "VNC" ? t("opt-in · local Latin-1 helper path") : nativeRdpClipboardAvailable ? t("opt-in · native Windows backend") : t("Windows only · unavailable in this build")}</small></span>
             </label>}
             <label className="quick-connect-wide quick-connect-check-row">
               <input type="checkbox" checked={desktopReconnectEnabled} onChange={(event) => setDesktopReconnectEnabled(event.target.checked)} />
@@ -6761,17 +6778,17 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
           <span className="settings-section-label">{t("SSH authentication")}</span>
           <div className="session-editor-grid">
             <label className="quick-connect-wide">
-              Keepalive interval <span className="optional">{t("optional · seconds")}</span>
+              {t("Keepalive interval")} <span className="optional">{t("optional · seconds")}</span>
               <input type="number" min="0" max={MAX_SERVER_ALIVE_INTERVAL_SECONDS} step="1" value={serverAliveInterval} placeholder="15" onChange={(event) => setServerAliveInterval(event.target.value)} />
               <small>{t("Leave blank for the 15-second default. Enter 0 to disable keepalives.")}</small>
             </label>
             <label className="quick-connect-wide">
-              Remote environment <span className="optional">{t("optional · NAME=value per line")}</span>
+              {t("Remote environment")} <span className="optional">{t("optional · NAME=value per line")}</span>
               <textarea value={environmentText} onChange={(event) => setEnvironmentText(event.target.value)} placeholder={'TERM=xterm-256color\nLANG=C.UTF-8'} rows={4} />
               <small>{t("Applied only to this SSH shell. These values are session configuration, not vault secrets; do not put passwords or tokens here.")}</small>
             </label>
             <label className="quick-connect-wide">
-              Method
+              {t("Method")}
               <select value={authKind} onChange={(event) => { setAuthKind(event.target.value as typeof authKind); setAuthError(null); }}>
                 <option value="agent">{t("Local SSH agent")}</option>
                 <option value="privateKey">{t("Private key path")}</option>
@@ -6800,7 +6817,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
         {saveError && <div className="connect-error-inline" role="alert">{saveError}</div>}
         <div className="session-editor-footer">
           <button type="button" className={`favorite-toggle ${favorite ? "selected" : ""}`} onClick={() => setFavorite((value) => !value)}><Star size={14} fill={favorite ? "currentColor" : "none"} /> {favorite ? t("Favorite") : t("Add to favorites")}</button>
-          <div><button type="button" className="outline-button" onClick={onClose} disabled={saving}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={saving || copying || !IS_TAURI}><CheckCircle2 size={14} /> {saving ? "Saving…" : t("Save changes")}</button></div>
+          <div><button type="button" className="outline-button" onClick={onClose} disabled={saving}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={saving || copying || !IS_TAURI}><CheckCircle2 size={14} /> {saving ? t("Saving…") : t("Save changes")}</button></div>
         </div>
       </form>
     </Modal>
@@ -6871,7 +6888,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
         <div className="settings-section">
           <span className="settings-section-label">{t("Keyboard shortcuts")}</span>
           <div className="settings-grid">
-            <label>{t("New terminal")}<input value={keyboard.newTerminal} onChange={(event) => setKeyboard((current) => ({ ...current, newTerminal: event.target.value }))} placeholder="Mod+N" /><small>Use `Mod` for Cmd on macOS or Ctrl elsewhere.</small></label>
+            <label>{t("New terminal")}<input value={keyboard.newTerminal} onChange={(event) => setKeyboard((current) => ({ ...current, newTerminal: event.target.value }))} placeholder="Mod+N" /><small>{t("Use `Mod` for Cmd on macOS or Ctrl elsewhere.")}</small></label>
             <label>{t("Quick connect")}<input value={keyboard.quickConnect} onChange={(event) => setKeyboard((current) => ({ ...current, quickConnect: event.target.value }))} placeholder="Mod+K" /></label>
             <label>{t("Command palette")}<input value={keyboard.commandPalette} onChange={(event) => setKeyboard((current) => ({ ...current, commandPalette: event.target.value }))} placeholder="Mod+Shift+P" /></label>
             <label>{t("Close tab")}<input value={keyboard.closeTab} onChange={(event) => setKeyboard((current) => ({ ...current, closeTab: event.target.value }))} placeholder="Mod+W" /></label>
@@ -6885,7 +6902,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
             <label>{t("Open macros")}<input value={keyboard.openMacros} onChange={(event) => setKeyboard((current) => ({ ...current, openMacros: event.target.value }))} placeholder="Mod+Shift+M" /></label>
             <label>{t("Disable broadcast")}<input value={keyboard.emergencyBroadcastDisable} onChange={(event) => setKeyboard((current) => ({ ...current, emergencyBroadcastDisable: event.target.value }))} placeholder="Escape" /><small>{t("Escape remains a universal safety cancel.")}</small></label>
           </div>
-          <small className="settings-section-note">Shortcuts use `+`-separated tokens: `Mod`, `Ctrl`, `Alt`, `Shift`, letters, `Tab`, arrows, and other named navigation keys. Collisions are rejected.</small>
+          <small className="settings-section-note">{t("Shortcuts use `+`-separated tokens: `Mod`, `Ctrl`, `Alt`, `Shift`, letters, `Tab`, arrows, and other named navigation keys. Collisions are rejected.")}</small>
         </div>
 
         <div className="settings-section">
@@ -6923,8 +6940,8 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
         <div className="settings-section">
           <span className="settings-section-label">{t("Portable encrypted vault")}</span>
           <div className="settings-grid settings-vault-grid">
-            <div className="settings-vault-status"><strong>{portableVaultStatus?.enabled ? portableVaultStatus.unlocked ? t("Unlocked") : portableVaultStatus.exists ? t("Locked") : t("Not created") : t("Unavailable")}</strong><small>{portableVaultStatus?.enabled ? t("File: {path} · copy this file to another computer to move your vault (same passphrase)", { path: portableVaultStatus.path }) : t("Portable mode activates only when portable.flag is beside the executable.")}</small></div>
-            <label>{t("Unlock passphrase")}<input type="password" value={portablePassphrase} onChange={(event) => setPortablePassphrase(event.target.value)} autoComplete="new-password" placeholder={t("Required for explicit vault action")} /><small>{t("Cleared after the native operation; never returned to React.")}{portableVaultStatus?.enabled && !portableVaultStatus.exists ? ` ${t("At least {min} characters.", { min: MIN_VAULT_PASSPHRASE_LENGTH })}` : ""}</small></label>
+            <div className="settings-vault-status"><strong>{portableVaultStatus?.enabled ? portableVaultStatus.unlocked ? t("Unlocked") : portableVaultStatus.exists ? t("Locked") : t("Not created") : t("Unavailable")}</strong><small title={portableVaultStatus?.enabled ? portableVaultStatus.path : undefined}>{portableVaultStatus?.enabled ? t("File: {path} · copy this file to another computer to move your vault (same passphrase)", { path: portableVaultStatus.path.split(/[\\/]/).pop() || portableVaultStatus.path }) : t("Portable mode activates only when portable.flag is beside the executable.")}</small></div>
+            <label>{t("Unlock passphrase")}<input type="password" value={portablePassphrase} onChange={(event) => setPortablePassphrase(event.target.value)} autoComplete="new-password" placeholder={t("Required for this action")} /><small>{t("Cleared after the native operation; never returned to React.")}{portableVaultStatus?.enabled && !portableVaultStatus.exists ? ` ${t("At least {min} characters.", { min: MIN_VAULT_PASSPHRASE_LENGTH })}` : ""}</small></label>
             <div className="settings-vault-actions">{portableVaultStatus?.enabled && !portableVaultStatus.unlocked && portableVaultStatus.exists ? <button type="button" className="outline-button" onClick={() => void runPortableAction(onPortableUnlock)} disabled={portableBusy || !portablePassphrase}>{t("Unlock")}</button> : null}{portableVaultStatus?.enabled && !portableVaultStatus.unlocked && !portableVaultStatus.exists ? <button type="button" className="outline-button" onClick={() => void runPortableAction(onPortableCreate)} disabled={portableBusy || portablePassphrase.length < MIN_VAULT_PASSPHRASE_LENGTH}>{t("Create encrypted vault")}</button> : null}{portableVaultStatus?.unlocked && <button type="button" className="outline-button danger-button" onClick={() => void onPortableLock()} disabled={portableBusy}>{t("Lock vault")}</button>}</div>
           </div>
         </div>
@@ -7162,7 +7179,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
 
         <div className="quick-connect-form-body">
           <div className="quick-connect-uri">
-            <label htmlFor="quick-connect-uri-input">{t("SSH shorthand or connection URI")} <span className="optional">optional</span></label>
+            <label htmlFor="quick-connect-uri-input">{t("SSH shorthand or connection URI")} <span className="optional">{t("optional")}</span></label>
             <div className="quick-connect-uri-row">
               <input id="quick-connect-uri-input" data-initial-focus autoComplete="off" value={uri}
                 onChange={(event) => { setUri(event.target.value); setUriError(null); }}
@@ -7180,7 +7197,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
 
           <div className="quick-connect-grid">
             <label className="quick-connect-wide">
-              Protocol
+              {t("Protocol")}
               <select
                 value={protocol}
                 onChange={(event) => {
@@ -7229,7 +7246,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                   </select>
                 </label>
                 <label>
-                  Parity
+                  {t("Parity")}
                   <select value={parity} onChange={(event) => setParity(event.target.value as SerialConnectRequest["parity"])}>
                     <option value="none">{t("None")}</option>
                     <option value="odd">{t("Odd")}</option>
@@ -7257,23 +7274,23 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
             ) : (
               <>
                 <label>
-                  Host
+                  {t("Host")}
                   <input ref={hostInput} required value={host} onChange={(event) => setHost(event.target.value)} placeholder="bastion.example.com" />
                   {protocol === "rdp" ? <small>{t("RDP accepts a hostname or IP through native certificate validation; untrusted certificates fail closed. Real-server interoperability remains experimental.")}</small> : protocol === "vnc" ? <small>{allowInsecureVnc ? t("Unencrypted TCP is explicitly enabled for this target; prefer an SSH tunnel or TLS-capable VNC server.") : t("Safe default: use 127.0.0.1 or ::1, including a local SSH-tunnel endpoint. Remote targets stay blocked until you opt in.")}</small> : null}
                 </label>
                 <label>
-                  Port
+                  {t("Port")}
                   <input required inputMode="numeric" pattern="[0-9]+" value={port} onChange={(event) => setPort(event.target.value)} />
                 </label>
 
                 {protocol === "ssh" ? (
                   <>
                     <label className="quick-connect-wide">
-                      Username
+                      {t("Username")}
                       <input required value={username} onChange={(event) => setUsername(event.target.value)} placeholder="ops" />
                     </label>
                     <label className="quick-connect-wide">
-                      Authentication
+                      {t("Authentication")}
                       <select value={method} onChange={(event) => setMethod(event.target.value as "agent" | "privateKey" | "password" | "keyboardInteractive" | "keyboardInteractivePrompt")}>
                         <option value="keyboardInteractivePrompt">{t("Password or one-time code")}</option>
                         <option value="privateKey">{t("Private key file")}</option>
@@ -7290,7 +7307,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                           <small>{t("OpenSSH, PEM and PuTTY .ppk keys. The file stays where it is.")}</small>
                         </label>
                         <label className="quick-connect-wide">
-                          Vault name of the passphrase <span className="optional">optional</span>
+                          {t("Vault name of the passphrase")} <span className="optional">{t("optional")}</span>
                           <input value={passphraseCredentialId} onChange={(event) => setPassphraseCredentialId(event.target.value)} placeholder={t("Leave empty to be asked")} />
                           <small>{t("If the key has a passphrase, McFlyConnect asks for it when you connect.")}</small>
                         </label>
@@ -7309,7 +7326,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                     )}
                     <details className="quick-connect-wide quick-connect-advanced"><summary>{t("Advanced options")}</summary><div className="quick-connect-grid">
                     <label className="quick-connect-wide">
-                      Jump host <span className="optional">{t("optional · SSH agent")}</span>
+                      {t("Jump host")} <span className="optional">{t("optional · SSH agent")}</span>
                       <input value={jumpHost} onChange={(event) => setJumpHost(event.target.value)} placeholder="bastion.internal.example" />
                     </label>
                     {jumpHost.trim() && (
@@ -7325,21 +7342,21 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                       </>
                     )}
                     <label className="quick-connect-wide">
-                      Known hosts file <span className="optional">optional</span>
+                      {t("Known hosts file")} <span className="optional">{t("optional")}</span>
                       <input value={knownHostsPath} onChange={(event) => setKnownHostsPath(event.target.value)} placeholder="/path/to/known_hosts" />
                       <small>{t("Leave empty to review the server's key yourself the first time.")}</small>
                     </label>
                     <label className="quick-connect-wide">
-                      Pinned SHA-256 fingerprint <span className="optional">optional</span>
+                      {t("Pinned SHA-256 fingerprint")} <span className="optional">{t("optional")}</span>
                       <input value={pinnedFingerprint} onChange={(event) => setPinnedFingerprint(event.target.value)} placeholder={t("SHA256:... (for deliberate first trust)")} />
                     </label>
                     <label className="quick-connect-wide">
-                      Keepalive interval <span className="optional">{t("optional · seconds")}</span>
+                      {t("Keepalive interval")} <span className="optional">{t("optional · seconds")}</span>
                       <input type="number" min="0" max={MAX_SERVER_ALIVE_INTERVAL_SECONDS} step="1" value={serverAliveInterval} placeholder="15" onChange={(event) => setServerAliveInterval(event.target.value)} />
                       <small>{t("Leave blank for the 15-second default. Enter 0 to disable keepalives.")}</small>
                     </label>
                     <label className="quick-connect-wide">
-                      Remote environment <span className="optional">{t("optional · NAME=value per line")}</span>
+                      {t("Remote environment")} <span className="optional">{t("optional · NAME=value per line")}</span>
                       <textarea value={environmentText} onChange={(event) => setEnvironmentText(event.target.value)} placeholder={'TERM=xterm-256color\nLANG=C.UTF-8'} rows={4} />
                       <small>{t("Applied only to this SSH shell. These values are session configuration, not vault secrets; do not put passwords or tokens here.")}</small>
                     </label>
@@ -7350,7 +7367,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                     {x11Enabled && (
                       <>
                         <label className="quick-connect-wide">
-                          Local X11 display target
+                          {t("Local X11 display target")}
                           <input required value={x11Display} onChange={(event) => setX11Display(event.target.value)} placeholder={navigator.platform.includes("Win") ? "tcp://127.0.0.1:6000" : "tcp://127.0.0.1:6000 or unix:///tmp/.X11-unix/X0"} />
                           <small>{navigator.platform.includes("Mac") ? t("Start a local X server such as XQuartz.") : t("Start a local X server.")} {navigator.platform.includes("Win") ? t("Enter the loopback address it listens on.") : t("Enter the loopback address it listens on or its absolute Unix socket path.")}</small>
                         </label>
@@ -7365,50 +7382,50 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                 ) : protocol === "rdp" || protocol === "vnc" ? (
                   <>
                     <label className="quick-connect-wide">
-                      Username <span className="optional">{protocol === "vnc" ? "optional for no-auth servers" : "required"}</span>
+                      {t("Username")} <span className="optional">{protocol === "vnc" ? t("optional for no-auth servers") : t("required")}</span>
                       <input required={protocol === "rdp"} value={username} onChange={(event) => setUsername(event.target.value)} placeholder={protocol === "rdp" ? "Administrator" : "viewer"} />
                     </label>
                     {protocol === "rdp" && <label>
-                      Domain <span className="optional">optional</span>
+                      {t("Domain")} <span className="optional">{t("optional")}</span>
                       <input value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="WORKGROUP" />
                     </label>}
                     {protocol === "rdp" && <label className="quick-connect-wide">
-                      Server certificate SHA-256 <span className="optional">optional</span>
+                      {t("Server certificate SHA-256")} <span className="optional">{t("optional")}</span>
                       <input value={pinnedFingerprint} onChange={(event) => setPinnedFingerprint(event.target.value)} placeholder={t("AA:BB:CC:… (64 hex digits)")} />
                       <small>{t("Windows presents a self-signed certificate. Connect once: the error shows its fingerprint; paste it here to trust exactly that certificate.")}</small>
                     </label>}
                     {protocol === "rdp" && <>
                       <label>
-                        Gateway endpoint <span className="optional">{t("optional · host:port")}</span>
+                        {t("Gateway endpoint")} <span className="optional">{t("optional · host:port")}</span>
                         <input value={gatewayEndpoint} onChange={(event) => setGatewayEndpoint(event.target.value)} placeholder="rdg.example.com:443" />
                         <small>{t("Explicit RDS gateway only; system gateway settings are never discovered.")}</small>
                       </label>
                       <label>
-                        Gateway username <span className="optional">{t("required with gateway")}</span>
+                        {t("Gateway username")} <span className="optional">{t("required with gateway")}</span>
                         <input value={gatewayUsername} onChange={(event) => setGatewayUsername(event.target.value)} placeholder="gateway-user" />
                       </label>
                       <label className="quick-connect-wide">
-                        Gateway credential reference <span className="optional">{t("required with gateway")}</span>
+                        {t("Gateway credential reference")} <span className="optional">{t("required with gateway")}</span>
                         <input value={gatewayCredentialId} onChange={(event) => setGatewayCredentialId(event.target.value)} placeholder="rdg-password" autoComplete="off" />
                         <small>{t("Separate opaque vault reference; the secret is sent only through the native helper pipe.")}</small>
                       </label>
                     </>}
                     <label className="quick-connect-wide">
-                      Credential reference <span className="optional">{protocol === "vnc" ? "optional for no-auth" : "vault reference, or type a password below"}</span>
+                      {t("Credential reference")} <span className="optional">{protocol === "vnc" ? t("optional for no-auth") : t("vault reference, or type a password below")}</span>
                       <input required={protocol === "rdp" && !desktopPassword} value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder={protocol === "rdp" ? "windows-admin-password" : "vnc-password"} />
                       <small>{t("Only an opaque vault reference crosses IPC. The secret is handed to the isolated native helper.")}</small>
                     </label>
                     {protocol === "rdp" && <label className="quick-connect-wide">
-                      Password <span className="optional">{t("this connection only · not saved")}</span>
+                      {t("Password")} <span className="optional">{t("this connection only · not saved")}</span>
                       <input type="password" value={desktopPassword} onChange={(event) => setDesktopPassword(event.target.value)} autoComplete="off" placeholder={t("Used instead of a vault reference")} />
                       <small>{t("Kept in memory only for this connection; saving the session never stores it.")}</small>
                     </label>}
                     <label>
-                      Width
+                      {t("Width")}
                       <input required inputMode="numeric" pattern="[0-9]+" value={desktopWidth} onChange={(event) => setDesktopWidth(event.target.value)} />
                     </label>
                     <label>
-                      Height
+                      {t("Height")}
                       <input required inputMode="numeric" pattern="[0-9]+" value={desktopHeight} onChange={(event) => setDesktopHeight(event.target.value)} />
                     </label>
                     {protocol === "rdp" ? <label>
@@ -7416,7 +7433,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                       <select value={desktopColorDepth} onChange={(event) => setDesktopColorDepth(event.target.value)}><option value="16">16-bit</option><option value="32">32-bit</option></select>
                       <small>{t("The current native RDP candidate supports 16-bit and 32-bit color depth.")}</small>
                     </label> : <label>
-                      Quality
+                      {t("Quality")}
                       <select value={vncQuality} onChange={(event) => setVncQuality(event.target.value as RemoteDesktopConnectRequest["vncQuality"])}><option value="balanced">{t("Balanced")}</option><option value="low-latency">{t("Low latency")}</option><option value="low-bandwidth">{t("Low bandwidth")}</option></select>
                       <small>{t("Controls the VNC encoding preference and bounded refresh cadence.")}</small>
                     </label>}
@@ -7426,7 +7443,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                     </label>}
                     {(protocol === "rdp" || protocol === "vnc") && <label className="quick-connect-wide quick-connect-check-row">
                       <input type="checkbox" checked={desktopClipboardEnabled} disabled={protocol === "rdp" && !nativeRdpClipboardAvailable} onChange={(event) => setDesktopClipboardEnabled(event.target.checked)} />
-                      <span>{t("Enable clipboard redirection")} <small>{protocol === "vnc" ? "opt-in · local Latin-1 helper path" : nativeRdpClipboardAvailable ? "opt-in · native Windows backend" : t("Windows only · unavailable in this build")}</small></span>
+                      <span>{t("Enable clipboard redirection")} <small>{protocol === "vnc" ? t("opt-in · local Latin-1 helper path") : nativeRdpClipboardAvailable ? t("opt-in · native Windows backend") : t("Windows only · unavailable in this build")}</small></span>
                     </label>}
                     <label className="quick-connect-wide quick-connect-check-row">
                       <input type="checkbox" checked={desktopReconnectEnabled} onChange={(event) => setDesktopReconnectEnabled(event.target.checked)} />
@@ -7447,7 +7464,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                       <input required value={terminal} onChange={(event) => setTerminal(event.target.value)} placeholder="xterm-256color" />
                     </label>
                     <label className="quick-connect-wide">
-                      Encoding
+                      {t("Encoding")}
                       <select value={encoding} onChange={(event) => setEncoding(event.target.value as "utf-8" | "windows-1252")}>
                         <option value="utf-8">UTF-8</option>
                         <option value="windows-1252">Windows-1252</option>
@@ -7488,7 +7505,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
             <button type="button" className="outline-button" onClick={onClose}>{t("Cancel")}</button>
             <button className="primary-button" type="submit">
               <Network size={14} />
-              Connect {protocol === "ssh" ? "SSH" : protocol === "telnet" ? "Telnet" : protocol === "rdp" ? "RDP" : protocol === "vnc" ? "VNC" : "Serial"}
+              {protocol === "ssh" ? t("Connect SSH") : protocol === "telnet" ? t("Connect Telnet") : protocol === "rdp" ? t("Connect RDP") : protocol === "vnc" ? t("Connect VNC") : t("Connect Serial")}
             </button>
           </div>
         </div>

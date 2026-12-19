@@ -20,7 +20,7 @@ Vous pouvez aussi [importer](#importer-des-sessions) des sessions depuis MobaXte
 
 ![L’éditeur de session SSH.](../images/session-editor-ssh.fr.png)
 
-Certains libellés de l’éditeur (comme **Folder**, **Tags** ou **Notes**) sont encore affichés en anglais, quelle que soit la langue de l’interface. Le champ **Folder** correspond à la section.
+Le champ **Section** de l’éditeur correspond à la section où la session est rangée ; **Étiquettes** et **Notes** servent à la retrouver et à la documenter.
 
 ### Icônes, favoris et couleurs
 
@@ -30,14 +30,14 @@ Certains libellés de l’éditeur (comme **Folder**, **Tags** ou **Notes**) son
 
 ### Commande de démarrage
 
-Une session SSH ou locale peut exécuter une **Startup command** (commande de démarrage) à son ouverture. Par défaut, McFlyConnect demande de la confirmer à chaque fois. **Exécuter la commande de démarrage sans demander** supprime la question sur cet ordinateur jusqu’à ce que la commande change.
+Une session SSH ou locale peut exécuter une **Commande de démarrage** à son ouverture. Par défaut, McFlyConnect demande de la confirmer à chaque fois. **Exécuter la commande de démarrage sans demander** supprime la question sur cet ordinateur jusqu’à ce que la commande change.
 
 ## Sections
 
 Les sections sont les dossiers de la barre latérale. Elles peuvent être imbriquées (jusqu’à 8 niveaux) et peuvent être vides.
 
 1. **Créer** : cliquez sur l’icône **Nouvelle section** à côté de **Sessions** et saisissez un nom. Utilisez `/` pour une sous-section, par exemple `Production/Web`.
-2. **Placer une session dans une section** : faites glisser la session sur une section (glisser-déposer), ou renseignez le champ **Folder** dans l’éditeur de session.
+2. **Placer une session dans une section** : faites glisser la session sur une section (glisser-déposer), ou renseignez le champ **Section** dans l’éditeur de session.
 3. **Renommer** : utilisez le crayon à côté du nom de la section (**Renommer cette section**). Vous pouvez la déplacer dans l’arborescence en changeant le chemin avec `/`.
 4. **Supprimer** : utilisez la corbeille à côté du nom de la section (**Supprimer cette section (ses sessions sont conservées)**). Ses sessions sont conservées et remontent dans la section parente (ou dans **Sans section**).
 5. **Replier et déplier** : cliquez sur le nom d’une section, ou utilisez **Replier toutes les sections** et **Déplier toutes les sections**. McFlyConnect se souvient des sections repliées.

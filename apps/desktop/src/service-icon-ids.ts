@@ -2,13 +2,15 @@
 // Pure data and helpers, free of bundler features, so they can be unit-tested with Node.
 // `test/service-icons.test.mjs` keeps SERVICE_ICON_IDS in sync with assets/service-icons.
 
+import { msg } from "./i18n.ts";
+
 export const SERVICE_ICON_FAMILIES = [
-  { id: "remote-access", label: "Remote access" },
-  { id: "servers", label: "Servers" },
-  { id: "network", label: "Network" },
-  { id: "security", label: "Security" },
-  { id: "operations", label: "Operations" },
-  { id: "communication", label: "Communication" },
+  { id: "remote-access", label: msg("Remote access") },
+  { id: "servers", label: msg("Servers") },
+  { id: "network", label: msg("Network") },
+  { id: "security", label: msg("Security") },
+  { id: "operations", label: msg("Operations") },
+  { id: "communication", label: msg("Communication") },
 ] as const;
 
 export const SERVICE_ICON_IDS: readonly string[] = [

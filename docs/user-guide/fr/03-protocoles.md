@@ -12,7 +12,7 @@ SSH donne, sur une même connexion, un terminal, le panneau Fichiers (SFTP), des
 
 ### Authentification
 
-Dans la connexion rapide, ou dans le champ **Method** de l’éditeur de session :
+Dans la connexion rapide, ou dans le champ **Méthode** de l’éditeur de session :
 
 | Méthode | Ce qu’elle fait |
 | --- | --- |
@@ -26,7 +26,9 @@ Une clé rangée dans le coffre s’utilise en écrivant `vault:<référence>` c
 
 ### Hôte de rebond
 
-Dans la connexion rapide, ouvrez les **Options avancées** et renseignez **Jump host** (avec **Port de rebond** et **Utilisateur de rebond**). La connexion passe par ce bastion, authentifié avec votre agent SSH.
+Dans la connexion rapide, ouvrez les **Options avancées** et renseignez **Hôte de rebond** (avec **Port de rebond** et **Utilisateur de rebond**). La connexion passe par ce bastion, authentifié avec votre agent SSH.
+
+![La connexion rapide avec les options avancées ouvertes.](../images/quick-connect-advanced.fr.png)
 
 ### Redirection X11
 
@@ -41,8 +43,8 @@ Si l’affichage est inaccessible, McFlyConnect indique « L’affichage X11 est
 
 ### Maintien de connexion, reconnexion et environnement
 
-- **Keepalive interval** : vide = valeur par défaut de 15 secondes ; `0` désactive le maintien de connexion.
-- **Remote environment** : une variable `NOM=valeur` par ligne, appliquée à ce shell SSH uniquement. N’y mettez pas de mots de passe.
+- **Intervalle keepalive** : vide = valeur par défaut de 15 secondes ; `0` désactive les messages keepalive.
+- **Environnement distant** : une variable `NOM=valeur` par ligne, appliquée à ce shell SSH uniquement. N’y mettez pas de mots de passe.
 - La reconnexion automatique se règle dans les [Réglages](07-reglages.md#résilience-ssh).
 
 ## SFTP, SCP et le panneau Fichiers
@@ -63,7 +65,7 @@ L’onglet **Transferts** montre la file des envois et téléchargements : vous
 VNC est **expérimental**. Choisissez **VNC · expérimental** dans la connexion rapide.
 
 - Par défaut, VNC ne se connecte qu’à des adresses de bouclage (`127.0.0.1`), car VNC en clair sur TCP n’est pas chiffré. Pour joindre un serveur distant, passez par un [tunnel SSH](#tunnels), ou cochez explicitement **Autoriser VNC non chiffré sur TCP** (une confirmation s’affiche à chaque connexion).
-- **Quality** : **Équilibré**, **Faible latence** ou **Faible bande passante**.
+- **Qualité** : **Équilibré**, **Faible latence** ou **Faible bande passante**.
 - **Activer la redirection du presse-papiers** est désactivé par défaut.
 - **Reconnecter après une perte de connexion** réessaie un nombre limité de fois.
 
@@ -73,26 +75,26 @@ RDP est **expérimental** et **n’a pas encore été testé face à un vrai ser
 
 Choisissez **RDP · expérimental** dans la connexion rapide, puis renseignez l’hôte, le port et l’utilisateur. Autres champs :
 
-- **Domain** (facultatif).
-- **Password** : utilisé pour cette connexion uniquement, gardé en mémoire, jamais enregistré. Ou indiquez une **Credential reference** (voir plus bas).
-- **Server certificate SHA-256** (facultatif) : Windows présente normalement un certificat auto-signé que McFlyConnect refuse. Connectez-vous une fois : l’erreur affiche l’empreinte du certificat ; collez-la ici pour faire confiance exactement à ce certificat.
+- **Domaine** (facultatif).
+- **Mot de passe** : utilisé pour cette connexion uniquement, gardé en mémoire, jamais enregistré. Ou indiquez une **Référence d’identifiant** (voir plus bas).
+- **Certificat du serveur SHA-256** (facultatif) : Windows présente normalement un certificat auto-signé que McFlyConnect refuse. Connectez-vous une fois : l’erreur affiche l’empreinte du certificat ; collez-la ici pour faire confiance exactement à ce certificat.
 - **Profondeur de couleur** (16 ou 32 bits), largeur et hauteur, presse-papiers (Windows uniquement), reconnexion. L’audio n’est pas pris en charge.
 
 ### Les champs de passerelle (Passerelle Bureau à distance)
 
 ![Les champs de passerelle RDP dans l’éditeur de session.](../images/rdp-gateway-fields.fr.png)
 
-**Gateway endpoint**, **Gateway username** et **Gateway credential reference** servent à une **passerelle Bureau à distance (RD Gateway, aussi appelée passerelle RDS)** : un serveur, souvent en bordure d’un réseau d’entreprise, qui relaie les connexions RDP vers des machines qu’on ne peut pas joindre directement. Votre client RDP parle à la passerelle (par exemple `rdg.example.com:443`), et la passerelle transmet à la machine cible.
+**Point de terminaison de la passerelle**, **Nom d’utilisateur de la passerelle** et **Référence d’identifiant de la passerelle** servent à une **passerelle Bureau à distance (RD Gateway, aussi appelée passerelle RDS)** : un serveur, souvent en bordure d’un réseau d’entreprise, qui relaie les connexions RDP vers des machines qu’on ne peut pas joindre directement. Votre client RDP parle à la passerelle (par exemple `rdg.example.com:443`), et la passerelle transmet à la machine cible.
 
 **Laissez les trois champs vides** si vous vous connectez directement à la machine, ce qui est le cas courant à la maison ou sur un réseau local. Ne les remplissez que si votre administrateur vous a donné l’adresse d’une passerelle. Ils vont ensemble : si vous en remplissez un, les trois sont obligatoires.
 
 | Champ | Que saisir |
 | --- | --- |
-| **Gateway endpoint** | L’adresse et le port de la passerelle, sous la forme `hôte:port`, par exemple `rdg.example.com:443`. |
-| **Gateway username** | Le compte qui s’authentifie auprès de la passerelle (il peut différer de celui de la machine cible). |
-| **Gateway credential reference** | **Le nom d’une entrée du [coffre](04-coffre.md)**, pas le mot de passe lui-même. Créez d’abord cette entrée dans le **Coffre d’identifiants** (par exemple la référence `rdg-password` avec le mot de passe de la passerelle comme secret), puis saisissez `rdg-password` ici. |
+| **Point de terminaison de la passerelle** | L’adresse et le port de la passerelle, sous la forme `hôte:port`, par exemple `rdg.example.com:443`. |
+| **Nom d’utilisateur de la passerelle** | Le compte qui s’authentifie auprès de la passerelle (il peut différer de celui de la machine cible). |
+| **Référence d’identifiant de la passerelle** | **Le nom d’une entrée du [coffre](04-coffre.md)**, pas le mot de passe lui-même. Créez d’abord cette entrée dans le **Coffre d’identifiants** (par exemple la référence `rdg-password` avec le mot de passe de la passerelle comme secret), puis saisissez `rdg-password` ici. |
 
-McFlyConnect n’utilise que la passerelle que vous saisissez : il ne lit jamais les réglages de passerelle de votre système. Ces libellés sont toujours affichés en anglais. La passerelle **n’a pas été testée** avec un vrai serveur.
+McFlyConnect n’utilise que la passerelle que vous saisissez : il ne lit jamais les réglages de passerelle de votre système.  La passerelle **n’a pas été testée** avec un vrai serveur.
 
 ## Telnet
 

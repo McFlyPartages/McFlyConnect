@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { t } from "./i18n.ts";
 import { invoke } from "@tauri-apps/api/core";
 import { Modal } from "./Modal";
+import { nativeText } from "./native-messages.ts";
 import {
   MIN_PACKAGE_PASSWORD_LENGTH, buildResolutions, conflictGroups, errorText, exportResultMessage, importResultMessage, uniformChoices, validateExportPassword, vaultFollowUp,
   type ImportChoice, type PackageExportReport, type PackageImportPreview, type PackageImportSummary, type VaultState,
@@ -169,7 +170,7 @@ export function PackageTransferDialog({ mode, onClose, onFinished }: { mode: "ex
           {groups.map((group) => <section key={group.kind}>
             <h3>{group.title}</h3>
             {group.items.map((conflict) => <div className="package-conflict" key={conflict.key}>
-              <div className="package-conflict-copy"><strong>{conflict.label}</strong><small>{conflict.detail}</small></div>
+              <div className="package-conflict-copy"><strong>{nativeText(conflict.label)}</strong><small>{nativeText(conflict.detail)}</small></div>
               <select aria-label={t("Choice for {label}", { label: conflict.label })} value={choices[conflict.key] ?? "keep"} onChange={(event) => setChoices((previous) => ({ ...previous, [conflict.key]: event.target.value as ImportChoice }))}>
                 <option value="keep">{t("Keep current")}</option>
                 <option value="replace">{t("Replace with imported")}</option>

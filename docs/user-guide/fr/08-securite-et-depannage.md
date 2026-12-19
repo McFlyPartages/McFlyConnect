@@ -12,7 +12,7 @@ La première fois que vous vous connectez à un serveur, une fenêtre **Faire co
 
 ### Une clé modifiée
 
-Si un serveur présente plus tard une clé différente, la connexion est **refusée** avec le message « SSH host key rejected. Observed fingerprint … Verify the server's key before retrying. » (ce message s’affiche en anglais). Cela peut être anodin (un serveur réinstallé) ou le signe que quelqu’un intercepte la connexion. N’insistez pas : demandez à l’administrateur du serveur si la clé a été changée volontairement, et vérifiez avec lui la nouvelle empreinte.
+Si un serveur présente plus tard une clé différente, la connexion est **refusée** avec le message « Clé d’hôte SSH refusée. Empreinte observée : … Vérifiez la clé du serveur avant de réessayer. ». Cela peut être anodin (un serveur réinstallé) ou le signe que quelqu’un intercepte la connexion. N’insistez pas : demandez à l’administrateur du serveur si la clé a été changée volontairement, et vérifiez avec lui la nouvelle empreinte.
 
 ## Bonnes pratiques
 
@@ -34,7 +34,7 @@ N’ouvrez pas de ticket public. Suivez les instructions de [SECURITY.md](../../
 
 **La connexion échoue ou expire.** Vérifiez l’adresse et le port, que le serveur est joignable depuis votre réseau (pare-feu, VPN) et la valeur **Délai de connexion (ms)** dans les [Réglages](07-reglages.md#résilience-ssh). Un hôte de rebond doit lui aussi être joignable.
 
-**« The server rejected SSH authentication. »** (message en anglais) Vérifiez l’utilisateur et la méthode choisie : nom de référence correctement saisi, fichier de clé présent, bonne clé chargée dans votre agent SSH.
+**« Le serveur a refusé l’authentification SSH. »** Vérifiez l’utilisateur et la méthode choisie : nom de référence correctement saisi, fichier de clé présent, bonne clé chargée dans votre agent SSH.
 
 **Une session ne peut pas lire son mot de passe ou sa clé.** Le coffre portable est fermé. Ouvrez **Réglages → Coffre portable chiffré**, saisissez la phrase secrète et cliquez sur **Déverrouiller**. Voir [Le coffre](04-coffre.md#déverrouiller-et-verrouiller).
 
@@ -42,7 +42,7 @@ N’ouvrez pas de ticket public. Suivez les instructions de [SECURITY.md](../../
 
 **J’ai oublié le mot de passe d’un paquet.** Il ne peut pas non plus être récupéré : le fichier ne peut pas être ouvert. Utilisez une autre sauvegarde si vous en avez une.
 
-**« The password is too short: use at least 12 characters. »** (message en anglais) La phrase secrète du coffre et le mot de passe d’un paquet doivent comporter au moins 12 caractères à leur création.
+**Mot de passe ou phrase secrète trop court.** La phrase secrète du coffre et le mot de passe d’un paquet doivent comporter au moins 12 caractères à leur création.
 
 **Import : « Rien n’a été importé. »** L’import est atomique : tout ou rien. Lisez le message affiché avec (mauvais mot de passe, coffre verrouillé ou absent, fichier non pris en charge) et réessayez.
 
@@ -53,6 +53,5 @@ N’ouvrez pas de ticket public. Suivez les instructions de [SECURITY.md](../../
 - Si McFlyConnect refuse le certificat, lisez l’empreinte dans le message d’erreur et collez-la dans **Server certificate SHA-256**.
 - Les champs de passerelle Bureau à distance ne concernent qu’une passerelle : laissez-les vides pour une connexion directe (voir [Protocoles](03-protocoles.md#rdp-expérimental)).
 
-**Les programmes X11 ne s’ouvrent pas.** Démarrez d’abord votre serveur X local et vérifiez **Local X11 display target** (voir [Protocoles](03-protocoles.md#redirection-x11)).
+**Les programmes X11 ne s’ouvrent pas.** Démarrez d’abord votre serveur X local et vérifiez **Affichage X11 local (cible)** (voir [Protocoles](03-protocoles.md#redirection-x11)).
 
-**Certains libellés restent en anglais.** Quelques champs de l’éditeur de session et de la connexion rapide (par exemple **Folder**, **Notes**, **Gateway endpoint**) ne sont pas encore traduits.

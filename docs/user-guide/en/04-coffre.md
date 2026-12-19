@@ -17,6 +17,8 @@ The vault stores your passwords and SSH private keys so that you never type them
 
 For SSH keys, prefer the encrypted portable vault.
 
+In **Settings**, the portable vault status shows the file name; hover over it to see the full path on your own computer. Avoid publishing that path in a screenshot, as it reveals your data folder.
+
 ## Create the portable vault
 
 1. Open **Settings** and go to **Portable encrypted vault**. The status shows **Not created**.
