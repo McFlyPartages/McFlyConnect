@@ -18,7 +18,7 @@ e interface); **manual** = not automated; **partial** = the automated part is st
 - [ ] Lock / unlock in the interface: **manual**
 - [ ] Wrong password refused: **auto c**
 - [ ] Add a password / a key, associate a `vault:` reference, delete: **partial** (c: key held in the vault authenticates, b; interface flow: manual)
-- [ ] Real system keyring: **manual** unless `gnome-keyring-daemon` is installed (reported as skipped otherwise)
+- [ ] Real system keyring: **auto c** (throw-away gnome-keyring in a private D-Bus session, write/read/delete, checked with `secret-tool`; skipped with a reason if the tools are missing)
 
 ## 3. Sessions and sections
 - [ ] Create / edit / delete a session, icon: **manual**
@@ -28,8 +28,8 @@ e interface); **manual** = not automated; **partial** = the automated part is st
 - [ ] SSH password, key, vault key, jump host: **auto b**
 - [ ] SSH unknown then changed host key refused: **auto b**
 - [ ] X11 forwarding (channel, real Xvfb display, refused by server, local display errors): **auto b**
-- [ ] SFTP/SCP upload, download, symbolic links never followed: **auto b**; SFTP rename: **manual**
-- [ ] VNC: **partial** (b: helper protocol fixture; a real VNC server is skipped if none is installed)
+- [ ] SFTP/SCP upload, download, rename, symbolic links never followed: **auto b**
+- [ ] VNC: **auto b** (protocol fixture and a real x11vnc server under Xvfb: authentication, frame, pointer, keyboard, resize notice)
 - [ ] Telnet, serial (pseudo-terminal pair), local terminal: **auto b**
 - [ ] RDP: **partial** (b: IronRDP loopback fixture); **real Windows server: manual** (RDP stays experimental)
 - [ ] Native file dialogs: **manual**
@@ -47,7 +47,7 @@ e interface); **manual** = not automated; **partial** = the automated part is st
 ## 7. Interface
 - [ ] Themes and languages render, no residual "MOBA" text: **partial** (e: source text check and captures EN/FR, dark/light, two sizes in `target/release-check/`; reading them: manual)
 - [ ] Clipped text, English text left in French mode, resizing, multiple tabs: **manual**
-- [ ] Interactive scenario (Settings, language and theme switch, console errors): **manual** (no WebDriver tooling installed)
+- [ ] Interactive scenario (Settings, French, light theme, English, no "MOBA" text, console errors): **auto e** (tauri-driver + WebKitWebDriver under Xvfb; console errors are only collected from startup of the scenario)
 - [ ] Feel of the interface: **manual**
 
 ## 8. Security
@@ -72,4 +72,5 @@ cargo xtask release-check --rpm path/to/McFlyConnect.rpm --app target/release/mc
 - Console output plus `target/release-check/report.md` (passed / failed / skipped with the reason for each skip); per-step logs in `target/release-check/logs/`; captures in `target/release-check/*.png`.
 - Exit code is non-zero if a check fails. The two failures already present on `main` (`terminal::tests::a_non_reading_pty_does_not_block_async_input_or_close`, `ssh::backpressure_tests::finite_session_operations_settle_before_transport_cleanup`) are tolerated and listed in the report.
 - Protocol and data checks reuse the workspace tests: a check fails if a required test is missing (renamed) or failing. Tests that skip themselves when a tool is missing (Xvfb, xauth) are reported as skipped here when the tool is absent.
-- Optional tools that unlock more checks: `x11vnc` or TigerVNC (real VNC server), `gnome-keyring-daemon` (real keyring), `cargo-audit`, `cargo-deny`.
+- Optional tools that unlock more checks (skipped with the list of what is missing otherwise): `Xvfb`, `x11vnc`, `xev`, `xdotool` (real VNC); `gnome-keyring-daemon`, `secret-tool`, `dbus-run-session` (real keyring); `tauri-driver`, `WebKitWebDriver`, `xvfb-run`, `python3` (WebDriver); `cargo-audit`, `cargo-deny`.
+- Only RDP against a real Windows host stays skipped (no server available to the automation).
