@@ -43,7 +43,7 @@ McFlyConnect s'est appuyé sur la base de MobaRust, mais a été profondément m
 | --- | --- | --- |
 | SSH, SFTP, tunnels, transfert X11, Telnet, série, VNC, terminaux locaux | Oui | Hérité |
 | Vérification des clés d'hôte, import MobaXterm et OpenSSH | Oui | Hérité |
-| Coffre d'identifiants | Trousseau du système, plus un coffre portable chiffré en mode portable | Coffre chiffré disponible en installation normale ; les clés privées SSH peuvent y être stockées (`vault:<référence>`) |
+| Coffre d'identifiants | Coffre chiffré par défaut ; le trousseau du système reste une option avancée | Coffre chiffré (Argon2id, AES-256-GCM) avec verrouillage automatique ; les clés privées SSH peuvent y être stockées (`vault:<référence>`) |
 | RDP | Expérimental, hors des installateurs | Expérimental ; épinglage du certificat, et option pour inclure le helper dans les paquets locaux |
 | Sections de la barre latérale | Dossiers | Sections repliables, glisser-déposer et icône par session |
 | Export et import complets (sessions, sections, réglages, extraits, macros, et clés et secrets du coffre) dans un paquet chiffré unique, ce qui facilite le changement de matériel sans tout refaire | Partiel : les sessions et les réglages s'exportent et s'importent dans deux fichiers JSON distincts, sans secrets (les extraits et les macros n'en font pas partie) | Un paquet `.mcfpkg` chiffré avec tout, secrets compris |
@@ -58,7 +58,7 @@ McFlyConnect est un fork qui s'est complètement détaché des évolutions futur
 Le modèle complet est décrit dans le [modèle de menaces](docs/security/threat-model.md) (en anglais). En bref :
 
 - **Clés d'hôte SSH** : un serveur inconnu n'est jamais approuvé silencieusement. Vous comparez son empreinte et choisissez de lui faire confiance ; une clé modifiée est refusée.
-- **Coffre** : le coffre portable est chiffré en AES-256-GCM, avec une clé dérivée de votre mot de passe par Argon2id.
+- **Coffre** : le coffre chiffré est le mode par défaut pour conserver les secrets (AES-256-GCM, clé dérivée de votre phrase secrète par Argon2id) ; il se verrouille tout seul après inactivité et sa clé est effacée de la mémoire. Le trousseau du système est une option avancée, non recommandée.
 - **Paquet chiffré** : les fichiers `.mcfpkg` utilisent le même schéma (Argon2id et AES-256-GCM), avec leur propre mot de passe.
 - **Pas de mise à jour automatique** : l’application ne télécharge ni n’installe jamais de mise à jour ; elle peut seulement vous informer qu’une nouvelle version existe (désactivable). Cette vérification est une seule requête HTTPS vers `api.github.com`, qui ne contient que le numéro de version, au plus une fois par jour.
 - **Helpers isolés** : RDP et VNC tournent dans des processus séparés. Les secrets leur parviennent par un canal natif, pas par l'interface.
@@ -75,10 +75,10 @@ L'état à jour figure dans [SECURITY.md](SECURITY.md) et dans l'[audit des dép
 
 ## Utiliser le coffre
 
-1. **Créer le coffre.** Dans les réglages, ouvrez **Coffre portable chiffré**, choisissez une phrase secrète et cliquez sur **Créer le coffre chiffré**. Le coffre est un seul fichier protégé par cette phrase secrète ; copiez-le sur un autre ordinateur pour le déplacer (même phrase secrète). L'autre option est le trousseau du système (Trousseau macOS, Gestionnaire d'identifiants Windows ou Secret Service), qui n'a pas besoin de phrase secrète mais reste lié à votre compte sur cet ordinateur.
+1. **Créer le coffre.** Le coffre est le mode par défaut pour conserver les secrets : au premier lancement, McFlyConnect propose de le créer. Choisissez une phrase secrète d’au moins 12 caractères et cliquez sur **Créer le coffre**. Le coffre est un seul fichier protégé par cette phrase secrète ; copiez-le sur un autre ordinateur pour le déplacer (même phrase secrète). **Si vous perdez la phrase secrète, vos secrets sont perdus : exportez régulièrement un paquet.** Le trousseau du système (Trousseau macOS, Gestionnaire d’identifiants Windows ou Secret Service) reste une option avancée, non recommandée, et une migration déplace dans le coffre les secrets qu’il contient.
 2. **Ajouter un secret.** Ouvrez **Coffre d'identifiants**. Saisissez une référence de votre choix (lettres, chiffres, points, tirets et tirets bas), par exemple `web-prod`, saisissez le secret, choisissez le **stockage des secrets** (**Coffre portable chiffré**) et cliquez sur **Enregistrer le secret**. Les secrets sont en écriture seule : les valeurs enregistrées ne sont jamais réaffichées, on peut seulement les remplacer ou utiliser **Supprimer la référence**. Pour une clé SSH, indiquez le chemin du fichier sous **Fichier de clé privée SSH** et cliquez sur **Importer un fichier de clé dans le coffre** ; elle est stockée sous la référence saisie plus haut.
 3. **L'utiliser dans une session.** Pour une clé, indiquez `vault:<référence>` comme chemin de la clé privée de la session, par exemple `vault:deploy-key`. Pour un mot de passe, saisissez la référence comme référence du mot de passe du coffre.
-4. **Verrouiller et déverrouiller.** **Verrouiller le coffre** retire la clé de la mémoire ; **Déverrouiller le coffre** redemande la phrase secrète. Verrouillez-le quand vous quittez l'ordinateur.
+4. **Verrouiller et déverrouiller.** Le cadenas en haut (ou **Verrouiller le coffre**) retire la clé de la mémoire ; le coffre se verrouille aussi tout seul après 15 minutes d’inactivité par défaut (réglable). Le déverrouillage redemande la phrase secrète.
 5. **Sauvegarder.** Utilisez **Exporter un paquet…** (avec un mot de passe de paquet) pour enregistrer sessions et secrets dans un fichier `.mcfpkg`, et **Importer un paquet…** pour les restaurer. L'export demande un coffre déverrouillé.
 
 ## Installation

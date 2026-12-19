@@ -36,7 +36,7 @@ Please do not open a public issue. Follow the instructions in [SECURITY.md](../.
 
 **"The server rejected SSH authentication."** Check the username and the selected method: reference name typed correctly, key file present, the matching key loaded in your SSH agent.
 
-**A session cannot read its password or key.** The portable vault is closed. Open **Settings → Portable encrypted vault**, type the passphrase and click **Unlock**. See [The vault](04-coffre.md#unlock-and-lock).
+**A session cannot read its password or key.** The vault is locked (it locks itself after a period of inactivity). Click the padlock at the top, type the passphrase and click **Unlock**. See [The vault](04-coffre.md#unlock-and-lock).
 
 **I forgot the vault passphrase.** It cannot be recovered. Create a new vault and add your secrets again, or restore a [package](06-export-import-paquet.md) if you made one.
 

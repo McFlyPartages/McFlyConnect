@@ -649,6 +649,23 @@ impl Context {
             ],
             &[],
         );
+        self.named(
+            'c',
+            "Vault by default: new secrets go to the vault, create/unlock, idle auto-lock, keyring to vault migration (names only, verified copy, removal on request)",
+            &[
+                "new_secrets_go_to_the_vault_by_default_and_never_to_the_keyring",
+                "a_missing_or_locked_vault_gives_a_recognisable_error_and_stores_nothing",
+                "lookups_read_the_vault_first_then_fall_back_to_the_keyring",
+                "an_idle_vault_locks_and_activity_postpones_it",
+                "never_means_the_vault_stays_unlocked",
+                "secrets_are_copied_verified_and_the_keyring_is_kept_by_default",
+                "the_keyring_entry_is_removed_only_on_request_and_only_if_identical",
+                "a_partial_failure_does_not_stop_the_others_or_lose_anything",
+                "secrets_of_an_old_installation_are_found_under_the_legacy_service_too",
+                "the_vault_is_the_default_backend_and_old_files_stay_valid",
+            ],
+            &[],
+        );
         self.real_keyring();
     }
 
@@ -970,8 +987,8 @@ impl Context {
             &root,
             &[],
         );
-        let outcome = if ok && output.contains("1 passed") {
-            Outcome::Pass("PlatformVault put/get/delete confirmed independently with secret-tool; user keyring untouched".into())
+        let outcome = if ok && output.contains("2 passed") {
+            Outcome::Pass("PlatformVault put/get/delete confirmed independently with secret-tool, keyring to vault migration (current and pre-rename service) verified; user keyring untouched".into())
         } else {
             Outcome::Fail(format!("see logs/keyring-real.log: {}", last_line(&output)))
         };

@@ -19,6 +19,7 @@ use thiserror::Error;
 use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
 
+pub mod migration;
 pub mod sealed;
 
 const DEFAULT_SERVICE: &str = "fr.mcflypartages.mcflyconnect";
@@ -211,6 +212,11 @@ impl PlatformVault {
         Self {
             service: service.into(),
         }
+    }
+
+    /// The keyring service used before the rename: secrets of an old MobaRust installation.
+    pub fn legacy() -> Self {
+        Self::new(migration::LEGACY_KEYRING_SERVICE)
     }
 
     pub fn put(

@@ -36,7 +36,7 @@ N’ouvrez pas de ticket public. Suivez les instructions de [SECURITY.md](../../
 
 **« Le serveur a refusé l’authentification SSH. »** Vérifiez l’utilisateur et la méthode choisie : nom de référence correctement saisi, fichier de clé présent, bonne clé chargée dans votre agent SSH.
 
-**Une session ne peut pas lire son mot de passe ou sa clé.** Le coffre portable est fermé. Ouvrez **Réglages → Coffre portable chiffré**, saisissez la phrase secrète et cliquez sur **Déverrouiller**. Voir [Le coffre](04-coffre.md#déverrouiller-et-verrouiller).
+**Une session ne peut pas lire son mot de passe ou sa clé.** Le coffre est verrouillé (il se verrouille tout seul après un temps d’inactivité). Cliquez sur le cadenas en haut, saisissez la phrase secrète et cliquez sur **Déverrouiller**. Voir [Le coffre](04-coffre.md#déverrouiller-et-verrouiller).
 
 **J’ai oublié la phrase secrète du coffre.** Elle ne peut pas être récupérée. Créez un nouveau coffre et ajoutez de nouveau vos secrets, ou restaurez un [paquet](06-export-import-paquet.md) si vous en avez fait un.
 

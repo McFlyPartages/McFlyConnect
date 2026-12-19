@@ -73,4 +73,4 @@ Sous macOS, `Ctrl` devient `Cmd` pour la plupart d’entre eux (voir la [liste c
 
 - **Diagnostics réseau** : délai par défaut et simultanéité d’analyse.
 - **Diagnostics d’assistance** : **Exporter un diagnostic épuré** produit un rapport sans sessions, hôtes, commandes, journaux, chemins ni identifiants, à joindre à une demande d’assistance.
-- **Coffre portable chiffré** et **Paquet de sauvegarde** : voir [le coffre](04-coffre.md) et [les paquets](06-export-import-paquet.md).
+- **Coffre chiffré** : **Où stocker les nouveaux secrets** (le coffre, recommandé, ou le trousseau du système, avancé et non recommandé) et **Verrouiller le coffre après inactivité** (5, 15 par défaut, 30, 60 minutes ou jamais). Un cadenas en haut indique si le coffre est verrouillé. Voir [le coffre](04-coffre.md) et [les paquets](06-export-import-paquet.md).

@@ -32,6 +32,8 @@ assert.equal(nativeError("invalid SSH request: something unknown"), "requête SS
 setLanguage("en");
 assert.equal(nativeError("invalid SSH request: The server denied file access. Check your account's permissions on the remote path."), "invalid SSH request: The server denied file access. Check your account's permissions on the remote path.");
 setLanguage("fr");
+assert.equal(nativeError("portable vault is locked"), "le coffre est verrouillé");
+assert.equal(nativeError("portable vault has not been created"), "le coffre n’a pas encore été créé");
 setLanguage("en");
 assert.equal(stateText("queued"), "queued");
 console.log("native-messages tests passed");
