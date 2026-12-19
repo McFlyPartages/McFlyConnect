@@ -58,7 +58,7 @@ Le modèle complet est décrit dans le [modèle de menaces](docs/security/threat
 - **Clés d'hôte SSH** : un serveur inconnu n'est jamais approuvé silencieusement. Vous comparez son empreinte et choisissez de lui faire confiance ; une clé modifiée est refusée.
 - **Coffre** : le coffre portable est chiffré en AES-256-GCM, avec une clé dérivée de votre mot de passe par Argon2id.
 - **Paquet chiffré** : les fichiers `.mcfpkg` utilisent le même schéma (Argon2id et AES-256-GCM), avec leur propre mot de passe.
-- **Pas de mise à jour automatique** : McFlyConnect ne se met jamais à jour tout seul. Vous choisissez quand installer une nouvelle version.
+- **Pas de mise à jour automatique** : l’application ne télécharge ni n’installe jamais de mise à jour ; elle peut seulement vous informer qu’une nouvelle version existe (désactivable). Cette vérification est une seule requête HTTPS vers `api.github.com`, qui ne contient que le numéro de version, au plus une fois par jour.
 - **Helpers isolés** : RDP et VNC tournent dans des processus séparés. Les secrets leur parviennent par un canal natif, pas par l'interface.
 
 ### Avis passé : RUSTSEC-2023-0071 (corrigé)

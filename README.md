@@ -58,7 +58,7 @@ The full model is in the [threat model](docs/security/threat-model.md). In short
 - **SSH host keys**: an unknown server is never trusted silently. You compare its fingerprint and choose to trust it; a changed key is refused.
 - **Vault**: the portable vault is encrypted with AES-256-GCM, with a key derived from your password by Argon2id.
 - **Encrypted package**: `.mcfpkg` files use the same scheme (Argon2id and AES-256-GCM), with their own password.
-- **No automatic update**: McFlyConnect never updates itself. You choose when to install a new version.
+- **No automatic update**: the application never downloads or installs an update; it can only tell you that a new version exists (can be turned off). That check is a single HTTPS request to `api.github.com` carrying only the version number, at most once a day.
 - **Isolated helpers**: RDP and VNC run in separate helper processes. Secrets reach them through a native channel, not through the interface.
 
 ### Past advisory: RUSTSEC-2023-0071 (fixed)

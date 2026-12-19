@@ -53,6 +53,7 @@ e interface); **manual** = not automated; **partial** = the automated part is st
 ## 8. Security
 - [ ] `cargo audit` of the 4 lockfiles, `cargo deny`, `pnpm audit --prod`: **auto a** (skipped with a reason if a tool or the network is missing)
 - [ ] No secret in data files, packages or debug output (sentinel values): **auto c**
+- [ ] Update notice: the only network request is one HTTPS `GET` to `api.github.com` (version number in the User-Agent), at most once a day, none when the setting is off; no download or install; invalid answers, oversized answers, timeouts and off-domain redirects refused: **auto c** (local fake server; real behaviour against a published release: **manual**)
 - [ ] Files mode 600: **auto c** (vault, package); release CSP: **manual** (check `tauri.release.conf.json`)
 
 ## 9. Distribution

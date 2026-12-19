@@ -40,6 +40,7 @@ import { parseTunnelPort } from "./tunnel-port";
 import { retainOperationHistory } from "./operation-history";
 import { findLayoutPath, layoutTerminalIds, neighborPane, paneBounds, removeLayoutNode, replaceLayoutNode, resizePane, swapWithNextPane, updateLayoutRatio, type ArrowDirection, type SplitPath, type TerminalLayoutNode } from "./terminal-layout";
 import { chooseOverwrite, confirmAction, confirmSessionStartup, promptText } from "./text-prompt";
+import { bannerOffer, updateErrorKind, type UpdateCheckResult, type UpdateOffer } from "./update-notice";
 import { PackageTransferDialog } from "./PackageTransferDialog";
 import { remoteSessionCloseError, remoteSessionCloseStatus, remoteSessionStateError, sanitizeTerminalErrorDetail } from "./terminal-session-close";
 import { cachedTheme, terminalAppearanceFromPrefs, terminalFonts, terminalPaletteLabels, terminalThemes, type ColorTheme, type TerminalAppearance } from "./theme";
@@ -139,6 +140,7 @@ type AppSettings = {
   general: {
     theme: "dark" | "light" | "system";
     confirmMultilinePaste: boolean;
+    checkUpdates: boolean;
     sections?: string[];
     language?: LanguagePreference;
   };
@@ -186,7 +188,7 @@ type PortableVaultStatus = {
 type VaultBackend = "platform" | "portable";
 
 const defaultSettings: AppSettings = {
-  general: { theme: "dark", confirmMultilinePaste: true },
+  general: { theme: "dark", confirmMultilinePaste: true, checkUpdates: true },
   appearance: { fontSize: 13 },
   terminal: { scrollbackLines: 5000, cursorBlink: true, copyOnSelect: false },
   keyboard: {
@@ -387,6 +389,15 @@ function createWorkspaceTerminal(config: Partial<Omit<WorkspaceTerminal, "id" | 
 }
 
 const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+/** The one way to open an external address: after the user's confirmation, without access to this window. */
+async function confirmExternalUrl(url: string): Promise<boolean> {
+  return confirmAction(t("Open this external URL?\n\n{url}", { url }));
+}
+
+async function openExternalUrl(url: string): Promise<void> {
+  if (await confirmExternalUrl(url)) window.open(url, "_blank", "noopener,noreferrer");
+}
 
 function downloadDiagnosticReport(report: string) {
   const blob = new Blob([report], { type: "application/json;charset=utf-8" });
@@ -875,7 +886,7 @@ function TerminalViewport({ label, theme, workspaceId, instanceKey, remoteSessio
     const terminalLinks = terminal.registerLinkProvider(createTerminalHttpLinkProvider(
       (bufferLineNumber) => terminal.buffer.active.getLine(bufferLineNumber),
       async (url) => {
-        if (await confirmAction(t("Open this external URL?\n\n{url}", { url })) && !disposed) window.open(url, "_blank", "noopener,noreferrer");
+        if (await confirmExternalUrl(url) && !disposed) window.open(url, "_blank", "noopener,noreferrer");
       },
     ));
     onTerminalReady(workspaceId, terminal, searchAddon);
@@ -1534,6 +1545,7 @@ function App() {
   const pendingServiceIcon = useRef<string | null>(null);
   const [wslTerminalOpen, setWslTerminalOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [updateOffer, setUpdateOffer] = useState<UpdateOffer | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [packageDialog, setPackageDialog] = useState<"export" | "import" | null>(null);
@@ -2410,6 +2422,22 @@ function App() {
           setSessionListError({ message: t("Saved sessions could not be loaded: {error}", { error: nativeError(error) }), canRestore: false });
         }
       });
+  }, []);
+
+  // Update notice: the native side decides whether to ask GitHub (setting on, at most once a day) and
+  // stays silent on failure. Never in the browser preview.
+  useEffect(() => {
+    if (!IS_TAURI) return;
+    let cancelled = false;
+    invoke<UpdateCheckResult | null>("update_check_auto")
+      .then((result) => { if (!cancelled) setUpdateOffer(bannerOffer(result)); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  const ignoreUpdate = useCallback((offer: UpdateOffer) => {
+    setUpdateOffer(null);
+    void invoke("update_ignore", { version: offer.latest }).catch(() => undefined);
   }, []);
 
   const refreshSettings = useCallback(() => {
@@ -4921,6 +4949,17 @@ function App() {
         </div>
       </header>
 
+      {updateOffer && (
+        <div className="update-banner" role="status">
+          <span className="update-banner-text">
+            {t("Update available: v{version}", { version: updateOffer.latest })}
+            {updateOffer.published && <span className="update-banner-date"> · {updateOffer.published}</span>}
+          </span>
+          <button type="button" className="outline-button" onClick={() => void openExternalUrl(updateOffer.url)}>{t("View release")}</button>
+          <button type="button" className="outline-button" onClick={() => ignoreUpdate(updateOffer)}>{t("Ignore this version")}</button>
+        </div>
+      )}
+
       <div className="app-body">
         <aside className="sidebar">
           <div className="sidebar-toolbar">
@@ -6828,6 +6867,15 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
   const [theme, setTheme] = useState(settings.general.theme);
   const [languagePreference, setLanguagePreference] = useState<LanguagePreference>(settings.general.language ?? "system");
   const [confirmMultilinePaste, setConfirmMultilinePaste] = useState(settings.general.confirmMultilinePaste);
+  const [checkUpdates, setCheckUpdates] = useState(settings.general.checkUpdates ?? true);
+  const [updateCheck, setUpdateCheck] = useState<{ state: "idle" | "busy" } | { state: "done"; result: UpdateCheckResult } | { state: "error"; kind: ReturnType<typeof updateErrorKind> }>({ state: "idle" });
+  const checkForUpdates = () => {
+    if (!IS_TAURI) return;
+    setUpdateCheck({ state: "busy" });
+    invoke<UpdateCheckResult>("update_check_manual")
+      .then((result) => setUpdateCheck({ state: "done", result }))
+      .catch((error) => setUpdateCheck({ state: "error", kind: updateErrorKind(error) }));
+  };
   const [fontSize, setFontSize] = useState(String(settings.appearance.fontSize));
   const [appearance, setAppearance] = useState(terminalAppearance);
   const [scrollbackLines, setScrollbackLines] = useState(String(settings.terminal.scrollbackLines));
@@ -6864,7 +6912,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSave({
-      general: { ...settings.general, theme, confirmMultilinePaste, language: languagePreference === "system" ? undefined : languagePreference },
+      general: { ...settings.general, theme, confirmMultilinePaste, checkUpdates, language: languagePreference === "system" ? undefined : languagePreference },
       appearance: { fontSize: Number(fontSize) },
       terminal: { scrollbackLines: Number(scrollbackLines), cursorBlink, copyOnSelect },
       keyboard,
@@ -6917,6 +6965,29 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
             <label className="settings-check"><input type="checkbox" checked={copyOnSelect} onChange={(event) => setCopyOnSelect(event.target.checked)} /> {t("Copy on select")}</label>
             <label className="settings-check"><input type="checkbox" checked={appearance.rightClickPaste} onChange={(event) => setAppearance((current) => ({ ...current, rightClickPaste: event.target.checked }))} /> {t("Right-click paste")}</label>
             <label className="settings-check"><input type="checkbox" checked={confirmMultilinePaste} onChange={(event) => setConfirmMultilinePaste(event.target.checked)} /> {t("Confirm multiline paste")}</label>
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <span className="settings-section-label">{t("Updates")}</span>
+          <div className="settings-grid">
+            <label className="settings-check"><input type="checkbox" checked={checkUpdates} onChange={(event) => setCheckUpdates(event.target.checked)} /> {t("Check for updates at launch")}</label>
+          </div>
+          <p className="settings-section-note">{t("McFlyConnect never downloads or installs an update. When this is on, it sends one HTTPS request to api.github.com at most once a day, carrying only the application version number in the User-Agent and no other identifier, to learn whether a newer release exists. Off: nothing is sent unless you click the button below.")}</p>
+          <div className="update-check-row">
+            <button type="button" className="outline-button" disabled={!IS_TAURI || updateCheck.state === "busy"} onClick={checkForUpdates}>{updateCheck.state === "busy" ? t("Checking…") : t("Check for updates now")}</button>
+            <span className="update-check-result" role="status">
+              {updateCheck.state === "done" && updateCheck.result.status === "upToDate" && t("You are running the latest version (v{version}).", { version: updateCheck.result.current })}
+              {updateCheck.state === "done" && updateCheck.result.status === "available" && (() => {
+                const offer = bannerOffer({ ...updateCheck.result, ignored: false });
+                return offer ? <>{t("Update available: v{version}", { version: offer.latest })} <button type="button" className="outline-button" onClick={() => void openExternalUrl(offer.url)}>{t("View release")}</button></> : t("The update server sent an invalid response.");
+              })()}
+              {updateCheck.state === "error" && updateCheck.kind === "offline" && t("No connection: the update server could not be reached.")}
+              {updateCheck.state === "error" && updateCheck.kind === "timeout" && t("The update check timed out.")}
+              {updateCheck.state === "error" && updateCheck.kind === "rateLimited" && t("GitHub rate limit reached: try again later.")}
+              {updateCheck.state === "error" && updateCheck.kind === "invalid" && t("The update server sent an invalid response.")}
+              {updateCheck.state === "error" && updateCheck.kind === "failed" && t("The update check failed.")}
+            </span>
           </div>
         </div>
 

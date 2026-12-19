@@ -317,6 +317,13 @@ button:not(:disabled) { cursor: pointer; }
 .settings-grid input:not([type="checkbox"]):focus, .settings-grid select:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .settings-grid small { color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Ubuntu", "Cantarell", sans-serif; font-size: 10.5px; letter-spacing: 0; line-height: 1.4; text-transform: none; }
 .settings-check { flex-direction: row !important; align-items: center; align-self: end; min-height: 34px; gap: 8px !important; color: var(--text) !important; letter-spacing: 0 !important; text-transform: none !important; }
+/* Update notice: discreet strip under the top bar, colours from the charter variables only. */
+.update-banner { display: flex; align-items: center; gap: 10px; padding: 6px 25px; border-bottom: 1px solid var(--line); background: var(--accent-soft); color: var(--text); font-size: 12px; }
+.update-banner-text { margin-right: auto; }
+.update-banner-date { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+.update-banner .outline-button { height: 24px; }
+.update-check-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.update-check-result { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 8px; }
 .settings-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
 .settings-vault-grid { grid-template-columns: 1fr 1fr; align-items: end; }
 .settings-vault-status { display: flex; flex-direction: column; gap: 7px; min-height: 54px; padding: 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--shade) 22%, transparent); }

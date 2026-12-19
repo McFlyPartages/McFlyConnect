@@ -21,7 +21,7 @@ If a server presents a different key later, the connection is **refused** with t
 - Do not put passwords, tokens or private keys in notes, environment variables, startup commands, snippets or macros.
 - Telnet and serial are not encrypted, and plain VNC over TCP is not either: use a trusted network or an SSH tunnel.
 - Pasting several lines asks for confirmation by default: read them before accepting.
-- McFlyConnect **never updates itself**. Check the [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) from time to time and install new versions yourself.
+- McFlyConnect **never downloads or installs an update**; it can only tell you that a new version exists (this can be turned off, see [Settings](07-reglages.md)). Install new versions from the [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) yourself.
 - RDP and VNC run in separate helper processes. RDP is experimental (see below).
 
 More details in the [threat model](../../security/threat-model.md).

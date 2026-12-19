@@ -37,6 +37,10 @@ pub struct GeneralSettings {
     /// Interface language; absent means "follow the system".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<LanguagePreference>,
+    /// Ask GitHub, at launch and at most once a day, whether a newer release exists
+    /// (notification only: nothing is downloaded). Absent in older files means "on".
+    #[serde(default = "default_true")]
+    pub check_updates: bool,
 }
 
 /// Upper bound on declared sections.
@@ -63,6 +67,7 @@ impl Default for GeneralSettings {
             confirm_multiline_paste: true,
             sections: Vec::new(),
             language: None,
+            check_updates: true,
         }
     }
 }
@@ -442,6 +447,21 @@ mod tests {
         assert_eq!(settings.validate(), Err(SettingsValidationError::InvalidSections));
         settings.general.sections = (0..201).map(|n| format!("S{n}")).collect();
         assert_eq!(settings.validate(), Err(SettingsValidationError::InvalidSections));
+    }
+
+    #[test]
+    fn the_update_check_setting_defaults_to_on_and_round_trips() {
+        let old = r#"{"general":{"theme":"dark","confirmMultilinePaste":true}}"#;
+        let settings: AppSettings = serde_json::from_str(old).expect("old file");
+        assert!(settings.general.check_updates);
+        assert!(AppSettings::default().general.check_updates);
+        let off: AppSettings =
+            serde_json::from_str(r#"{"general":{"checkUpdates":false}}"#).expect("off");
+        assert!(!off.general.check_updates);
+        let json = serde_json::to_string(&off).expect("json");
+        assert!(json.contains(r#""checkUpdates":false"#), "{json}");
+        let again: AppSettings = serde_json::from_str(&json).expect("reload");
+        assert!(!again.general.check_updates);
     }
 
     #[test]

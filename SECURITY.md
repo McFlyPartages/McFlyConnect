@@ -40,6 +40,17 @@ acknowledgement within about a week, not a fixed response time.
   without any ignore (see
   [the dependency audit record](docs/security/dependency-audit.md)). RDP stays
   experimental regardless.
+* **Update notification (network).** The application never downloads or installs
+  an update and never launches a downloaded program; it can only tell you that a
+  newer version exists (it can be turned off in Settings). When on, it sends at
+  most one HTTPS `GET` a day (and one per click on "Check for updates now") to
+  `api.github.com`, with `User-Agent: McFlyConnect/<version>` and no other
+  identifier. The request is made by the native side (the webview CSP is
+  unchanged), certificates are verified, redirects outside `api.github.com` and
+  `github.com` are refused, the answer is limited to 256 KiB and 10 seconds, and
+  only a validated version number and date are displayed: the link to the
+  release page is rebuilt by the application from a validated tag, never copied
+  from the answer.
 * Passwords for exported packages (`.mcfpkg`) and for the portable vault must
   be at least 12 characters when they are created; older, shorter ones remain
   readable.

@@ -77,6 +77,29 @@ loaders validate their schema and reject corrupt or unknown data rather than
 overwriting it with defaults. Import remains explicit, and importing session
 definitions never imports password or private-key material.
 
+## Update notification boundary
+
+The application never downloads or installs an update, and never launches a binary
+obtained from the network. It may only learn that a newer release exists (setting
+`general.checkUpdates`, on by default, with a manual button). The native side performs
+one HTTPS `GET https://api.github.com/repos/McFlyPartages/McFlyConnect/releases/latest`
+(`User-Agent: McFlyConnect/<version>`, `Accept: application/vnd.github+json`), at most once
+every 24 hours; with the setting off, no request is made unless the user clicks.
+
+- **Transport**: TLS verified (rustls, platform certificate verifier), no option to accept invalid
+  certificates, 10-second timeout, 256 KiB limit read incrementally, at most 3 redirects and only
+  to `api.github.com` / `github.com` over HTTPS. The endpoint is a constant: no setting or
+  environment variable changes it (tests inject a local one through a test-only constructor).
+- **Answer**: the tag must be at most 64 characters among `[0-9A-Za-z.+-]` and valid semantic
+  versioning; drafts and pre-releases are ignored. The release link is rebuilt from the validated tag;
+  nothing else from the answer (notes, HTML, URLs) is displayed. The interface re-checks the link
+  shape before showing it and opens it through the usual confirmation of external addresses.
+- **State**: `update-check.json` (last check, last answer, ignored version) next to the settings;
+  no secret.
+- **Residual exposure**: GitHub sees the IP address and the application version of the request, like
+  any web request. A compromised GitHub account could publish a misleading release; the user
+  still installs by hand.
+
 ## Non-goals
 
 MobaRust cannot protect secrets from a fully compromised operating system, an attacker with equivalent local-user access, or a user who explicitly exports or pastes the secret. These limitations must remain visible in security documentation and UI copy.
