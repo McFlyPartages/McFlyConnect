@@ -676,12 +676,12 @@ mod tests {
 
     #[tokio::test]
     async fn the_request_carries_only_the_agreed_headers() {
-        let fixture = serve_json(r#"{"tag_name":"v0.3.0"}"#).await;
-        check(&fixture, "0.3.0").await.expect("check");
+        let fixture = serve_json(r#"{"tag_name":"v26.12.0"}"#).await;
+        check(&fixture, "26.12.0").await.expect("check");
         let request = fixture.requests.lock().unwrap()[0].to_lowercase();
         assert!(request.starts_with("get /latest http/1.1"), "{request}");
         assert!(
-            request.contains("user-agent: mcflyconnect/0.3.0\r\n"),
+            request.contains("user-agent: mcflyconnect/26.12.0\r\n"),
             "{request}"
         );
         assert!(
@@ -1198,5 +1198,68 @@ mod tests {
         let path = dir.path().join("update-check.json");
         std::fs::write(&path, r#"{"lastCheckUnix":1,"latestTag":"v1.0.0"}"#).expect("write");
         assert!(!UpdateStateStore::open(path).state.checked_with_prereleases);
+    }
+
+    #[test]
+    fn the_aa_m_n_version_scheme_orders_correctly() {
+        let v = |text: &str| parse_tag(text).expect(text);
+        assert!(v("26.12.0") > v("0.3.0"));
+        assert!(v("26.12.10") > v("26.12.9"), "numeric, not lexical");
+        assert!(v("26.12.1-beta.1") < v("26.12.1"));
+        assert!(v("26.12.1-beta.1") > v("26.12.0"));
+        assert!(v("27.1.0") > v("26.12.7"));
+        assert!(v("v26.12.0") == v("26.12.0"));
+        assert!(parse_tag("v26.12.0").is_some());
+        assert!(parse_tag("26.12").is_none(), "two components are not a semantic version");
+        assert!(parse_tag("v26.12").is_none());
+        assert_eq!(
+            release_url("v26.12.0").as_deref(),
+            Some("https://github.com/McFlyPartages/McFlyConnect/releases/tag/v26.12.0")
+        );
+    }
+
+    #[tokio::test]
+    async fn the_running_26_12_0_is_compared_with_the_published_releases() {
+        // The tag of the running version, with or without `v`: nothing to announce.
+        for tag in ["v26.12.0", "26.12.0"] {
+            let body: &'static str = Box::leak(format!(r#"{{"tag_name":"{tag}"}}"#).into_boxed_str());
+            let fixture = serve_json(body).await;
+            assert!(matches!(check(&fixture, "26.12.0").await, Ok(CheckResult::UpToDate { .. })), "{tag}");
+        }
+        // A newer stable release is announced, from the old 0.x versions too.
+        let fixture = serve_json(r#"{"tag_name":"v26.12.10"}"#).await;
+        assert!(matches!(check(&fixture, "26.12.9").await, Ok(CheckResult::Available { .. })));
+        assert!(matches!(check(&fixture, "0.3.0").await, Ok(CheckResult::Available { .. })));
+        let fixture = serve_json(r#"{"tag_name":"v27.1.0"}"#).await;
+        assert!(matches!(check(&fixture, "26.12.7").await, Ok(CheckResult::Available { .. })));
+        // A two-component tag is refused as an invalid answer.
+        let fixture = serve_json(r#"{"tag_name":"v26.12"}"#).await;
+        assert_eq!(check(&fixture, "26.12.0").await, Err(UpdateError::InvalidResponse));
+    }
+
+    #[tokio::test]
+    async fn a_beta_after_the_running_26_12_0_is_visible_only_with_the_option() {
+        // Option off: `releases/latest` never returns a pre-release, so the stable answer is the running one.
+        let fixture = serve_json(r#"{"tag_name":"v26.12.0"}"#).await;
+        assert!(matches!(check(&fixture, "26.12.0").await, Ok(CheckResult::UpToDate { .. })));
+        // Option on: the list holds the beta, which is above the running version.
+        let fixture = list_endpoint(
+            serve_json(r#"[{"tag_name":"v26.12.1-beta.1","prerelease":true},{"tag_name":"v26.12.0"}]"#).await,
+        );
+        assert!(matches!(
+            check(&fixture, "26.12.0").await.expect("check"),
+            CheckResult::Available { latest, prerelease: true, .. } if latest == "26.12.1-beta.1"
+        ));
+        // Even with the option on, the running version is not announced to itself.
+        let fixture = list_endpoint(serve_json(r#"[{"tag_name":"v26.12.0"}]"#).await);
+        assert!(matches!(check(&fixture, "26.12.0").await, Ok(CheckResult::UpToDate { .. })));
+        // The beta is installed and its stable release is out: announced as stable.
+        let fixture = list_endpoint(
+            serve_json(r#"[{"tag_name":"v26.12.1"},{"tag_name":"v26.12.1-beta.1","prerelease":true}]"#).await,
+        );
+        assert!(matches!(
+            check(&fixture, "26.12.1-beta.1").await.expect("check"),
+            CheckResult::Available { latest, prerelease: false, .. } if latest == "26.12.1"
+        ));
     }
 }
