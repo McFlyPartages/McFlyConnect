@@ -44,9 +44,9 @@ Les diagnostics réseau et l’historique d’audit ne sont pas couverts par ce 
 
 La connexion rapide ouvre une nouvelle connexion sans session enregistrée. Ouvrez-la avec le bouton **Connexion rapide** ou avec le raccourci affiché dessus (par défaut `Ctrl+K`).
 
-1. Choisissez le **Protocol** : **SSH**, **Telnet · non chiffré**, **RDP · expérimental**, **VNC · expérimental** ou **Périphérique série**.
+1. Choisissez le **Protocole** : **SSH**, **Telnet · non chiffré**, **RDP · expérimental**, **VNC · expérimental** ou **Périphérique série**.
 2. Renseignez l’hôte, le port et l’utilisateur. Vous pouvez aussi coller un lien comme `ssh://admin@192.0.2.10:22` dans **Raccourci SSH ou URI de connexion** puis cliquer sur **Appliquer** ; les liens `ssh://`, `telnet://`, `rdp://` et `vnc://` sont acceptés.
-3. Pour SSH, choisissez l’**Authentication** : **Mot de passe ou code à usage unique** (saisi quand le serveur le demande, jamais enregistré), **Fichier de clé privée**, **Agent SSH**, **Mot de passe enregistré dans le coffre** ou **Réponse à usage unique enregistrée dans le coffre**.
+3. Pour SSH, choisissez l’**Authentification** : **Mot de passe ou code à usage unique** (saisi quand le serveur le demande, jamais enregistré), **Fichier de clé privée**, **Agent SSH**, **Mot de passe enregistré dans le coffre** ou **Réponse à usage unique enregistrée dans le coffre**.
 4. Ouvrez les **Options avancées** si vous avez besoin d’un hôte de rebond, d’une empreinte de clé d’hôte épinglée, d’un intervalle de maintien de connexion, de variables d’environnement ou de la redirection X11.
 5. Cliquez sur **Se connecter en SSH** (le bouton porte le nom du protocole : **Se connecter en Telnet**, **Se connecter en RDP**, **Se connecter en VNC**, **Se connecter au port série**). Si le serveur est nouveau, McFlyConnect vous demande d’abord de confirmer son empreinte (voir [Sécurité](08-securite-et-depannage.md#clés-dhôte)).
 6. Une fois connecté, McFlyConnect propose d’enregistrer la session (**Enregistrer cette session SSH sous**). Saisissez un nom pour la garder dans la barre latérale, ou laissez le champ vide pour passer.

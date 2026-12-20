@@ -27,8 +27,8 @@ McFlyConnect est parti d'un fork de [MobaRust](https://github.com/OthmaneBlial/M
 - **Protocoles** : SSH (avec transfert X11), SFTP, SCP, RDP, VNC, Telnet, série et terminaux locaux. Sous Windows, les distributions WSL peuvent aussi être ouvertes.
 - **Coffre d'identifiants** : mots de passe et clés privées SSH sont conservés dans un coffre protégé par un mot de passe. Les sessions y font référence par un nom ; l'interface ne récupère jamais le secret.
 - **Sections** : la barre latérale regroupe les sessions en sections repliables (sous-sections avec `/`, glisser-déposer, renommage, suppression).
-- **Paquet chiffré** (`.mcfpkg`) : export et import des sessions, sections, réglages, snippets, macros et secrets dans un seul fichier chiffré, pour sauvegarder ou changer d'ordinateur.
-- **Snippets et macros** : commandes réutilisables, et macros composées d'actions typées qui demandent votre accord avant de s'exécuter.
+- **Paquet chiffré** (`.mcfpkg`) : export et import des sessions, sections, réglages, extraits, macros et secrets dans un seul fichier chiffré, pour sauvegarder ou changer d'ordinateur.
+- **Extraits et macros** : commandes réutilisables, et macros composées d'actions typées qui demandent votre accord avant de s'exécuter.
 - **Thèmes et langue** : thèmes sombre et clair, interface en anglais ou en français.
 
 RDP est **expérimental** et n'a pas encore été testé face à un vrai serveur Windows. Son helper est inclus dans tous les paquets publiés. VNC est lui aussi expérimental.
