@@ -47,7 +47,7 @@ If the package contains secrets of the portable vault:
     - **Import without secrets**: the sessions, sections, settings, snippets and macros are imported; the secrets of the package are **not** stored. The imported sessions keep their vault references (for example `vault:homelab_key`). At the end, a message lists the references that were left out (names only, never values): define them afterwards in **Credential vault**, or import the same package again once the vault exists.
     - **Cancel**.
 
-In every case the package file is not modified. When you import the same package a second time, sessions that are already present are not conflicts if identical, missing secrets are written, and a secret you defined by hand in the meantime is only replaced if you choose **Replace**.
+A secret of the package that has the same name as a different secret you already hold elsewhere (for example in the system keyring, from before the vault) is also a conflict: nothing is overwritten or hidden unless you choose **Replace**. Importing never deletes anything from the system keyring. In every case the package file is not modified. When you import the same package a second time, sessions that are already present are not conflicts if identical, missing secrets are written, and a secret you defined by hand in the meantime is only replaced if you choose **Replace**.
 
 ## Back up and move to another computer
 

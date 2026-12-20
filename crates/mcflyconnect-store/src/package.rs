@@ -396,7 +396,19 @@ pub fn merge(
     // Credentials.
     let mut credential_writes = Vec::new();
     for credential in &contents.credentials {
-        match existing_secret(credential.store, &credential.id) {
+        // The application reads the vault first, then the keyring: a package entry written to one
+        // store would silently shadow a different secret of the same name already held by the
+        // other one (typically a keyring entry from before the vault). So the other store counts
+        // as "existing" too, and a difference is a conflict the user settles.
+        let other_store = match credential.store {
+            CredentialStoreKind::Portable => CredentialStoreKind::Platform,
+            CredentialStoreKind::Platform => CredentialStoreKind::Portable,
+        };
+        let (existing, existing_store) = match existing_secret(credential.store, &credential.id) {
+            Some(secret) => (Some(secret), credential.store),
+            None => (existing_secret(other_store, &credential.id), other_store),
+        };
+        match existing {
             None => {
                 credential_writes.push(CredentialWrite {
                     store: credential.store,
@@ -412,7 +424,7 @@ pub fn merge(
                     key: key.clone(),
                     kind: ConflictKind::Credential,
                     label: credential.id.clone(),
-                    detail: match credential.store {
+                    detail: match existing_store {
                         CredentialStoreKind::Portable => "Entry of the encrypted vault".into(),
                         CredentialStoreKind::Platform => "Entry of the system keyring".into(),
                     },
