@@ -118,7 +118,7 @@ Run `cargo xtask check` before sending a change; see [CONTRIBUTING.md](CONTRIBUT
 
 ## Documentation
 
-The [user guide](docs/user-guide/en/index.md) covers installation, sessions, protocols, the vault, snippets and macros, packages and settings. See also: [keyboard shortcuts](docs/keyboard-shortcuts.md), [architecture](docs/architecture.md), [roadmap](ROADMAP.md).
+The [user guide](docs/user-guide/en/index.md) covers installation, sessions, protocols, the vault, snippets and macros, packages and settings. See also: [keyboard shortcuts](docs/keyboard-shortcuts.md), [architecture](docs/architecture.md), [roadmap (inherited from MobaRust)](ROADMAP.md).
 
 ## Support the project
 

@@ -8,11 +8,13 @@ Les installateurs sont publiés sur la [page des versions](https://github.com/Mc
 
 | Système | Format | Remarques |
 | --- | --- | --- |
-| Windows, 64 bits | Installateur (`.exe`) | Non signé : Windows peut afficher un avertissement. |
+| Windows, 64 bits | Installateur (`.exe`) et `.msi` | Non signé : Windows peut afficher un avertissement. |
 | Debian et Ubuntu, x64 | `.deb` | |
 | Autres Linux, x64 | AppImage | Rendez-le exécutable (`chmod +x`) puis lancez-le. |
-| Fedora et autres systèmes RPM | `.rpm` | Non publié par le workflow de publication : à construire vous-même. Pour `dnf`, le paquet s’appelle `mc-fly-connect`. |
-| macOS | `.dmg` | Construit par le workflow de publication hérité, **non testé** par McFlyConnect. |
+| Fedora et autres systèmes RPM | `.rpm` | Publié avec chaque version, préversions comprises. Pour `dnf`, le paquet s’appelle `mc-fly-connect`. |
+| macOS | `.dmg` | Construit par le workflow de publication, **non testé** par McFlyConnect. |
+
+Les versions sont numérotées `AA.M.N` (par exemple `26.12.0`, voir le [versionnement](../../release/versioning.md)) ; une préversion (`-beta.N`) ne contient que le `.rpm`. Chaque version comporte un fichier `SHA256SUMS.txt` pour vérifier votre téléchargement (voir le [README](../../../README.fr.md#téléchargement)).
 
 Pour compiler depuis les sources ou construire un RPM, voir [Installation dans le README](../../../README.fr.md#installation). Le helper RDP est inclus dans les paquets, mais RDP est expérimental (voir [Protocoles](03-protocoles.md#rdp-expérimental)).
 
@@ -22,6 +24,8 @@ Au premier lancement, la barre latérale affiche un panneau **Ajoutez vos serveu
 
 - **Importer depuis MobaXterm** et **Importer une configuration OpenSSH** reprennent vos sessions existantes (voir [Sessions et sections](02-sessions-et-sections.md#importer-des-sessions)).
 - **Connectez-vous à un serveur** ouvre la connexion rapide.
+
+Au premier lancement, McFlyConnect propose aussi de créer votre coffre chiffré (voir [Le coffre](04-coffre.md#créer-le-coffre)) ; **Plus tard** le reporte.
 
 Vous pouvez aussi ouvrir un terminal local à tout moment avec **Nouveau terminal**.
 

@@ -118,7 +118,7 @@ Lancez `cargo xtask check` avant de proposer une modification ; voir [CONTRIBUT
 
 ## Documentation
 
-Le [guide utilisateur](docs/user-guide/fr/index.md) couvre l’installation, les sessions, les protocoles, le coffre, les extraits et macros, les paquets et les réglages. Voir aussi : [raccourcis clavier](docs/keyboard-shortcuts.md), [architecture](docs/architecture.md), [feuille de route](ROADMAP.md) (en anglais).
+Le [guide utilisateur](docs/user-guide/fr/index.md) couvre l’installation, les sessions, les protocoles, le coffre, les extraits et macros, les paquets et les réglages. Voir aussi : [raccourcis clavier](docs/keyboard-shortcuts.md), [architecture](docs/architecture.md), [feuille de route (héritée de MobaRust)](ROADMAP.md) (en anglais).
 
 ## Soutenir le projet
 
