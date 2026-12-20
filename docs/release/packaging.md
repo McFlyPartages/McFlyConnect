@@ -12,7 +12,7 @@ These unsigned previews are separate from the signed production distribution
 gates below. They do not establish publisher authenticity, notarization, full
 GUI clean-install behavior, or real-server interoperability.
 
-MobaRust packages the native VNC helper as an isolated resource. The desktop
+McFlyConnect packages the native VNC helper as an isolated resource. The desktop
 process resolves it from its Tauri resource directory and never launches a
 helper from an arbitrary user-provided path. The experimental IronRDP helper is
 built and bundled in every release package (the release workflow sets
@@ -78,14 +78,14 @@ this. Every installer carries the same `YY.M.N` version
 checks do not establish the package's contents or runtime behavior.
 The source installer names must also match the configured product and version
 and the requested architecture before canonical release names are assigned.
-For MobaRust, the current Tauri filename patterns are:
+For McFlyConnect, the current Tauri filename patterns are:
 
 | Target | Source installer names |
 | --- | --- |
-| Windows x64 | `MobaRust_<version>_x64-setup.exe` |
-| Linux x64 | `MobaRust_<version>_amd64.deb` and `MobaRust_<version>_amd64.AppImage` |
-| macOS ARM64 | `MobaRust_<version>_aarch64.dmg` |
-| macOS x64 | `MobaRust_<version>_x64.dmg` |
+| Windows x64 | `McFlyConnect_<version>_x64-setup.exe` and `McFlyConnect_<version>_x64_en-US.msi` |
+| Linux x64 | `McFlyConnect_<version>_amd64.deb`, `McFlyConnect_<version>_amd64.AppImage` and `McFlyConnect-<version>-1.x86_64.rpm` |
+| macOS ARM64 | `McFlyConnect_<version>_aarch64.dmg` |
+| macOS x64 | `McFlyConnect_<version>_x64.dmg` |
 
 These match Tauri 2.12.1's [NSIS](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.12.1/crates/tauri-bundler/src/bundle/windows/nsis/mod.rs),
 [Debian](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.12.1/crates/tauri-bundler/src/bundle/linux/debian.rs)
@@ -95,19 +95,19 @@ mounted package metadata and executable architecture checks remain separate.
 
 `cargo xtask package-check` builds an unsigned current-platform debug app
 bundle and verifies that the Tauri resource step completes. The bundle
-configuration uses the versioned MobaRust mark from
+configuration uses the versioned McFlyConnect mark from
 `apps/desktop/src-tauri/icons/icon.png`. On macOS the bundler uses the
 checked-in `icon.icns` generated from that PNG with `pnpm tauri icon`, so
 local bundles also build from a clean checkout. The macOS check verifies the
 app executable and the VNC helper are regular files in the bundle and the RDP
-candidate is absent. It writes a `MobaRust.sha256` manifest beside the generated
+helper is absent (the local default staging leaves the experimental RDP helper out; release builds set `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` and include it). It writes a `McFlyConnect.sha256` manifest beside the generated
 bundle and verifies it immediately; the manifest uses the portable two-space
 SHA-256 format accepted by both `sha256sum` and macOS `shasum`, and covers every
 regular file in the artifact scope. It is a packaging smoke test, not code-signing,
 notarization, or interoperability evidence.
 
 After the bundle layout is verified, `package-check` also runs the built
-`mobarust --version` path five times through the repository-bounded startup
+`mcflyconnect --version` path five times through the repository-bounded startup
 probe. This confirms that the packaged executable can take its minimal CLI
 path without opening a window, contacting a network, or initializing the
 application data stores. It reports process-launch timing and binary size; it
@@ -151,9 +151,9 @@ gates:
 
 | Target | App root | Runtime | VNC helper |
 | --- | --- | --- | --- |
-| macOS | `MobaRust.app/` | `Contents/MacOS/mobarust` | `Contents/Resources/helpers/mobarust-vnc-helper` |
-| Windows | unpacked app directory | `mobarust.exe` | `helpers/mobarust-vnc-helper.exe` |
-| Linux | unpacked app directory | `mobarust` | `helpers/mobarust-vnc-helper` |
+| macOS | `McFlyConnect.app/` | `Contents/MacOS/mcflyconnect` | `Contents/Resources/helpers/mcflyconnect-vnc-helper` |
+| Windows | unpacked app directory | `mcflyconnect.exe` | `helpers/mcflyconnect-vnc-helper.exe` |
+| Linux | unpacked app directory | `mcflyconnect` | `helpers/mcflyconnect-vnc-helper` |
 
 This is an implementation contract and a safe local test of path policy. It
 does not build Windows/Linux artifacts, validate their runtime behavior, sign
@@ -165,7 +165,7 @@ After a target-specific build exists, the same verifier can inspect one
 explicit unpacked app root without scanning elsewhere:
 
 ```text
-cargo xtask verify-platform-layout macos target/debug/bundle/macos/MobaRust.app
+cargo xtask verify-platform-layout macos target/debug/bundle/macos/McFlyConnect.app
 cargo xtask verify-platform-layout windows <unpacked-windows-app>
 cargo xtask verify-platform-layout linux <unpacked-linux-app>
 ```
@@ -182,12 +182,12 @@ an unsigned .tar.gz archive. The copy routine refuses symlinks and
 non-regular files, so a bundle entry cannot redirect packaging outside the
 repository-owned artifact tree. The package contains:
 
-* MobaRust.app
+* McFlyConnect.app
 * LICENSE, containing the complete Apache License 2.0 terms for redistribution
 * NOTICE, containing the project attribution
-* MobaRust.app/Contents/MacOS/portable.flag, beside the macOS executable
+* McFlyConnect.app/Contents/MacOS/portable.flag, beside the macOS executable
 * PORTABLE-UNSIGNED.txt
-* MobaRust.sha256, covering the extracted package contents
+* McFlyConnect.sha256, covering the extracted package contents
 
 The archive is inspected with tar for required entries and path traversal,
 extracted into a temporary generated directory, and checked again with the

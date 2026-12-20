@@ -52,7 +52,7 @@ Si des sessions enregistrées pointent encore vers des secrets du trousseau du s
 1. Ouvrez **Outils → Coffre d’identifiants**.
 2. Dans **Référence d’identifiant**, saisissez un nom composé de lettres, chiffres, points, tirets et tirets bas, par exemple `admin-ssh-password`.
 3. Saisissez le mot de passe dans **Secret**. **Afficher pendant la saisie** permet de le vérifier.
-4. Dans **Stockage des secrets**, choisissez **Coffre portable chiffré** (déverrouillé au préalable) ou **Stockage sécurisé de la plateforme**.
+4. **Stockage des secrets** propose par défaut **Coffre chiffré (recommandé)** (l’application vous propose de le créer ou de le déverrouiller si besoin) ; **Trousseau du système (avancé, non recommandé)** est l’option avancée.
 5. Cliquez sur **Enregistrer le secret**. Les champs sont vidés.
 
 Pour changer un secret, saisissez la même référence avec un nouveau secret et enregistrez. Pour en supprimer un, saisissez sa référence et cliquez sur **Supprimer la référence**. La liste **Références d’identifiants enregistrées** montre les références, leur état et si une session enregistrée les utilise.
@@ -67,7 +67,7 @@ Si la clé a elle-même une phrase secrète, rangez cette phrase secrète sous u
 
 ## Utiliser le coffre dans une session
 
-Pour un **mot de passe** : dans l’éditeur de session, réglez **Méthode** sur **Référence du mot de passe du coffre** et saisissez la référence (par exemple `admin-ssh-password`) dans **Référence d’identifiant**. Dans la connexion rapide, choisissez **Mot de passe enregistré dans le coffre**. Le bouton **Définir ou remplacer ce secret…** de l’éditeur range un nouveau secret pour la référence dans le stockage sécurisé de la plateforme.
+Pour un **mot de passe** : dans l’éditeur de session, réglez **Méthode** sur **Référence du mot de passe du coffre** et saisissez la référence (par exemple `admin-ssh-password`) dans **Référence d’identifiant**. Dans la connexion rapide, choisissez **Mot de passe enregistré dans le coffre**. Le bouton **Définir ou remplacer ce secret…** de l’éditeur range un nouveau secret pour la référence dans le stockage choisi dans les Réglages (le coffre par défaut).
 
 Pour une **clé SSH** : réglez **Méthode** sur **Chemin de la clé privée** et saisissez `vault:` suivi de la référence comme chemin de clé, par exemple :
 

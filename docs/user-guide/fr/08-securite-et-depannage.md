@@ -23,7 +23,7 @@ Si un serveur présente plus tard une clé différente, la connexion est **refus
 - Ne mettez ni mot de passe, ni jeton, ni clé privée dans les notes, les variables d’environnement, les commandes de démarrage, les extraits ou les macros.
 - Telnet et série ne sont pas chiffrés, et VNC en clair sur TCP non plus : utilisez un réseau de confiance ou un tunnel SSH.
 - Coller plusieurs lignes demande une confirmation par défaut : relisez-les avant d’accepter.
-- McFlyConnect **ne télécharge ni n’installe jamais de mise à jour** ; il peut seulement vous signaler qu’une nouvelle version existe (désactivable, voir les [Réglages](07-reglages.md)). Installez les nouvelles versions vous-même depuis la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases).
+- McFlyConnect **ne télécharge ni n’installe jamais de mise à jour** ; il peut seulement vous signaler qu’une nouvelle version existe. La vérification a lieu au démarrage par défaut ; vous pouvez la désactiver, et les versions bêta ne sont proposées que si vous cochez **Inclure les préversions (bêta)** (voir les [Réglages](07-reglages.md#mises-à-jour)). Installez les nouvelles versions vous-même depuis la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases).
 - RDP et VNC s’exécutent dans des processus d’assistance séparés. RDP est expérimental (voir plus bas).
 
 Plus de détails dans le [modèle de menaces](../../security/threat-model.md) (en anglais).
@@ -52,7 +52,7 @@ N’ouvrez pas de ticket public. Suivez les instructions de [SECURITY.md](../../
 
 **RDP ne se connecte pas.** RDP est expérimental : l’auteur l’a testé depuis Fedora vers Windows (connexion et saisie OK), mais le presse-papiers est indisponible et la passerelle RDS n’est pas testée.
 - Le helper RDP est inclus dans les paquets publiés ; dans un paquet que vous avez construit vous-même, il n’y est que si vous avez défini `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (voir le [README](../../../README.fr.md#installation)).
-- Si McFlyConnect refuse le certificat, lisez l’empreinte dans le message d’erreur et collez-la dans **Server certificate SHA-256**.
+- Si McFlyConnect refuse le certificat, lisez l’empreinte dans le message d’erreur et collez-la dans **Certificat du serveur SHA-256**.
 - Les champs de passerelle Bureau à distance ne concernent qu’une passerelle : laissez-les vides pour une connexion directe (voir [Protocoles](03-protocoles.md#rdp-expérimental)).
 
 **Les programmes X11 ne s’ouvrent pas.** Démarrez d’abord votre serveur X local et vérifiez **Affichage X11 local (cible)** (voir [Protocoles](03-protocoles.md#redirection-x11)).

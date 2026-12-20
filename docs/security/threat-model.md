@@ -1,4 +1,4 @@
-# MobaRust threat model
+# McFlyConnect threat model
 
 This document describes the security boundary for the first vertical slice and the constraints future protocol work must preserve.
 
@@ -14,7 +14,7 @@ This document describes the security boundary for the first vertical slice and t
 1. **Rust/native boundary** — owns PTYs, network connections, credential access, process lifecycle, and future vault integrations.
 2. **React/webview boundary** — receives display-safe state and terminal output only; it is not a secret store and has no general shell/filesystem command.
 3. **Remote host boundary** — terminal output and filenames are untrusted input. They must never become HTML or an implicit command.
-4. **Local OS boundary** — malicious local processes, crash reporters, backups, and clipboard managers may observe data outside MobaRust's control.
+4. **Local OS boundary** — malicious local processes, crash reporters, backups, and clipboard managers may observe data outside McFlyConnect's control.
 
 ## Threats and mitigations
 
@@ -33,8 +33,8 @@ This document describes the security boundary for the first vertical slice and t
 | Reused SFTP handles after shutdown | Source after v0.1.24 retires handle operations on the first shutdown poll and prevents duplicate CLOSE on cancellation/drop or completed retry. Metadata mutation, fsync/flush, nonempty I/O and end-seek refuse before another packet; a failed shutdown cannot become retry success. [Memory wire checks and limits](dependency-audit.md#sftp-handle-retirement-after-v0124--2026-10-03) reproduce extra requests but do not claim a real server reused a handle. Lost/failed close replies remain uncertain server outcomes; the v0.1.25 Mac previews include the correction, while native acceptance and Windows/Linux alignment remain pending. |
 | Malicious local process | Documented as an OS limitation; minimize plaintext lifetime and never claim protection from a process with equivalent user privileges. |
 | Compromised application database | The current session store contains metadata and opaque references only. Native session, settings, snippet, macro, and audit files are bounded before parsing. Platform vault entries are separate; portable credentials use a separate encrypted vault file and remain unavailable while locked. |
-| Logs and crash dumps | Native `tracing` is structured, defaults to `WARN`, writes to stderr only, and uses redacted fields for credential boundaries. Passwords, key material, tokens, and sensitive environment values are forbidden in logs. Native helper credentials and clipboard commands are not cloneable, reducing accidental in-memory duplication. MobaRust does not submit crash dumps; an OS crash reporter or debugger may still capture process memory and is outside the app boundary. The optional audit file is a separate bounded lifecycle journal, not a terminal transcript. The explicit diagnostic export contains only stable runtime metadata and excludes sessions, targets, paths, environment values, logs, and credentials. |
-| Clipboard exposure | Paste is explicit; MobaRust intercepts multiline terminal paste and asks for confirmation before sending it. RDP and VNC clipboard input are disabled by default and opt-in per profile; RDP's native backend is Windows-only, while VNC uses its bounded negotiated text channel. The VNC transport defaults to loopback-only and its remote unencrypted-TCP mode requires a separate explicit opt-in and connection confirmation. The parent and helper both reject non-requested clipboard input, and a loopback fixture verifies that no RFB `ClientCutText` is sent without opt-in. Remote content is never copied into the Mac clipboard automatically. |
+| Logs and crash dumps | Native `tracing` is structured, defaults to `WARN`, writes to stderr only, and uses redacted fields for credential boundaries. Passwords, key material, tokens, and sensitive environment values are forbidden in logs. Native helper credentials and clipboard commands are not cloneable, reducing accidental in-memory duplication. McFlyConnect does not submit crash dumps; an OS crash reporter or debugger may still capture process memory and is outside the app boundary. The optional audit file is a separate bounded lifecycle journal, not a terminal transcript. The explicit diagnostic export contains only stable runtime metadata and excludes sessions, targets, paths, environment values, logs, and credentials. |
+| Clipboard exposure | Paste is explicit; McFlyConnect intercepts multiline terminal paste and asks for confirmation before sending it. RDP and VNC clipboard input are disabled by default and opt-in per profile; RDP's native backend is Windows-only, while VNC uses its bounded negotiated text channel. The VNC transport defaults to loopback-only and its remote unencrypted-TCP mode requires a separate explicit opt-in and connection confirmation. The parent and helper both reject non-requested clipboard input, and a loopback fixture verifies that no RFB `ClientCutText` is sent without opt-in. Remote content is never copied into the Mac clipboard automatically. |
 | Exported profiles | Export configuration and secret references separately. Never include secret values by default; warn before exporting sensitive references. Settings export is a separate non-secret schema and cannot include sessions or vault material. |
 | Secret storage backend | The encrypted vault (`vault.bin`, Argon2id + AES-256-GCM, atomic private writes, explicit native unlock/lock) is the **default** backend for new secrets (`general.secretBackend = portable`), whatever the data directory; the operating-system keyring is an advanced, not recommended option that will be removed. Reads try the unlocked vault first, then the keyring. The vault locks itself after `general.vaultAutoLockMinutes` of inactivity (default 15; the interface reports activity, the native side drops the vault, which zeroizes the derived key and the secrets in memory); connected sessions are not cut. A keyring to vault migration copies each secret, reads the copy back and compares it, never overwrites a vault entry, reports names only, and removes a keyring entry only on explicit request and only if the vault copy is identical; entries under the pre-rename keyring service are included. No secret value crosses to the interface or the logs. |
 | Portable mode | Portable mode is marker-gated by `portable.flag` and only relocates the data directory; the vault is the same Argon2id + AES-256-GCM file, with atomic private writes, and explicit native unlock/lock. The vault path must be a regular file and symlinks/directories are rejected. It is not a plaintext JSON exception. |
@@ -66,7 +66,7 @@ than silently replaced.
 
 ## Backup and recovery boundary
 
-MobaRust does not silently synchronize its session store or vault to a cloud
+McFlyConnect does not silently synchronize its session store or vault to a cloud
 service. A normal session/settings export is intentionally secret-free, but a
 filesystem backup can still include profile metadata, application state, or
 the encrypted portable vault file. Operators must protect those backups with
@@ -103,7 +103,7 @@ every 24 hours; with the setting off, no request is made unless the user clicks.
 
 ## Non-goals
 
-MobaRust cannot protect secrets from a fully compromised operating system, an attacker with equivalent local-user access, or a user who explicitly exports or pastes the secret. These limitations must remain visible in security documentation and UI copy.
+McFlyConnect cannot protect secrets from a fully compromised operating system, an attacker with equivalent local-user access, or a user who explicitly exports or pastes the secret. These limitations must remain visible in security documentation and UI copy.
 
 ## Release gates
 

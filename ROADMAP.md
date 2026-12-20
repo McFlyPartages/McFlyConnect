@@ -1,3 +1,5 @@
+> **Note.** This roadmap is inherited from the upstream MobaRust project and kept for history. McFlyConnect is an independent fork that no longer follows it; its current state is described in the [README](README.md) and the [user guide](docs/user-guide/en/index.md).
+
 # MobaRust roadmap
 
 **Updated 2026-12-08.** MobaRust is published as [v0.3.0](https://github.com/OthmaneBlial/MobaRust/releases/tag/v0.3.0): a terminal-first workspace, MobaXterm import and one-click server groups, with installers for macOS (Apple Silicon and Intel), Windows and Linux built from the same source.
