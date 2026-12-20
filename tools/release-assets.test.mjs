@@ -15,9 +15,13 @@ function fixture(run) {
     mkdirSync(resolve(destination, '..'), { recursive: true });
     writeFileSync(destination, content);
   };
-  const invokeEnv = (env, ...args) => spawnSync(process.execPath, [script, ...args], {
-    cwd, encoding: 'utf8', env: { ...process.env, GITHUB_REF_NAME: 'v0.1.0', ...env },
-  });
+  // The CI job exports RELEASE_PACKAGES (and GITHUB_*) for the real collect step: the fixture
+  // must not inherit them, only what a test passes explicitly.
+  const invokeEnv = (env, ...args) => {
+    const base = { ...process.env, GITHUB_REF_NAME: 'v0.1.0' };
+    delete base.RELEASE_PACKAGES;
+    return spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', env: { ...base, ...env } });
+  };
   const invoke = (...args) => invokeEnv({}, ...args);
   try {
     put('apps/desktop/src-tauri/tauri.conf.json', '{"productName":"McFlyConnect","version":"0.1.0"}');
@@ -212,4 +216,20 @@ test('Linux packages and a pre-release RPM accept the YY.M.N scheme', () => {
     assert.equal(invoke('collect', 'linux-x64').status, 0);
     assert.ok(readFileSync(join(cwd, 'target/release-assets/McFlyConnect-26.12.1-beta.1-linux-x64.rpm')));
   });
+});
+
+test('the collector tests ignore RELEASE_PACKAGES exported by the CI job', () => {
+  const previous = process.env.RELEASE_PACKAGES;
+  process.env.RELEASE_PACKAGES = 'rpm-only';
+  try {
+    fixture(({ put, invoke }) => {
+      put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper.exe', 'helper');
+      put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper.exe', 'helper');
+      put('target/release/bundle/nsis/McFlyConnect_0.1.0_x64-setup.exe', 'exe');
+      put('target/release/bundle/msi/McFlyConnect_0.1.0_x64_en-US.msi', 'msi');
+      assert.equal(invoke('collect', 'windows-x64').status, 0, 'a stable Windows collect must not inherit rpm-only');
+    });
+  } finally {
+    if (previous === undefined) delete process.env.RELEASE_PACKAGES; else process.env.RELEASE_PACKAGES = previous;
+  }
 });
