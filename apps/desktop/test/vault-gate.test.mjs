@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import console from "node:console";
 import {
-  ACTIVITY_INTERVAL_MS, AUTO_LOCK_CHOICES, allCredentialRefs, isValidAutoLockMinutes, migrationSummary, neededVaultAction,
+  migrationHintCount, ACTIVITY_INTERVAL_MS, AUTO_LOCK_CHOICES, allCredentialRefs, isValidAutoLockMinutes, migrationSummary, neededVaultAction,
   passphraseProblem, sessionCredentialRefs, shouldOfferMigration, shouldReportActivity, startupVaultAction, vaultErrorKind,
 } from "../src/vault-gate.ts";
 
@@ -61,5 +61,11 @@ assert.equal(shouldOfferMigration("portable", status(true, false), 2, false), fa
 assert.equal(shouldOfferMigration("portable", status(true, true), 2, true), false);
 assert.equal(shouldOfferMigration("platform", status(true, true), 2, false), false);
 assert.deepEqual(migrationSummary({ migrated: ["a", "b"], skipped: ["c"], failed: [{ id: "d", reason: "verifyFailed" }] }), { migrated: 2, skipped: 1, failed: 1 });
+
+// The automatic offer is a notice: how many secrets it announces, nothing once dismissed or when none.
+assert.equal(migrationHintCount(["a", "b"], false), 2);
+assert.equal(migrationHintCount(["a", "b"], true), 0);
+assert.equal(migrationHintCount([], false), 0);
+assert.equal(migrationHintCount(null, false), 0);
 
 console.log("vault gate tests passed");

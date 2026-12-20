@@ -916,7 +916,7 @@ body.dragging-session, body.dragging-session * { cursor: grabbing !important; us
 /* SFTP path field */
 .remote-files-toolbar > div:first-child { flex: 1 1 0; min-width: 160px; }
 .remote-path-form { display: flex; width: 100%; }
-.remote-path-form input { flex: 1 1 auto; width: 100%; max-width: 70ch; }
+.remote-path-form input { flex: 1 1 auto; width: 100%; max-width: none; min-width: 12ch; }
 
 /* finitions 2 */
 /* package dialog: nothing may overflow, long French labels wrap */

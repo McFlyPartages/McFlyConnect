@@ -40,7 +40,7 @@ import { parseTunnelPort } from "./tunnel-port";
 import { retainOperationHistory } from "./operation-history";
 import { findLayoutPath, layoutTerminalIds, neighborPane, paneBounds, removeLayoutNode, replaceLayoutNode, resizePane, swapWithNextPane, updateLayoutRatio, type ArrowDirection, type SplitPath, type TerminalLayoutNode } from "./terminal-layout";
 import { chooseOverwrite, confirmAction, confirmSessionStartup, promptText } from "./text-prompt";
-import { AUTO_LOCK_CHOICES, MIN_PASSPHRASE_CHARS, allCredentialRefs, migrationSummary, neededVaultAction, passphraseProblem, shouldOfferMigration, shouldReportActivity, startupVaultAction, vaultErrorKind, type MigrationReport, type VaultGateMode } from "./vault-gate";
+import { AUTO_LOCK_CHOICES, MIN_PASSPHRASE_CHARS, allCredentialRefs, migrationHintCount, migrationSummary, neededVaultAction, passphraseProblem, shouldOfferMigration, shouldReportActivity, startupVaultAction, vaultErrorKind, type MigrationReport, type VaultGateMode } from "./vault-gate";
 import { bannerOffer, updateErrorKind, type UpdateCheckResult, type UpdateOffer } from "./update-notice";
 import { PackageTransferDialog } from "./PackageTransferDialog";
 import { remoteSessionCloseError, remoteSessionCloseStatus, remoteSessionStateError, sanitizeTerminalErrorDetail } from "./terminal-session-close";
@@ -1580,6 +1580,8 @@ function App() {
   const [settingsLoaded, setSettingsLoaded] = useState(!IS_TAURI);
   const [vaultGate, setVaultGate] = useState<{ mode: VaultGateMode; resolve: ((ok: boolean) => void) | null } | null>(null);
   const [migrationPending, setMigrationPending] = useState<string[] | null>(null);
+  // Found at start-up: announced by a notice (not a modal, which would take the user's next click).
+  const [migrationHint, setMigrationHint] = useState<string[] | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [packageDialog, setPackageDialog] = useState<"export" | "import" | null>(null);
@@ -2791,7 +2793,8 @@ function App() {
         if (manual) setSessionNotice(null);
       }
     }
-    if (manual || shouldOfferMigration(settings.general.secretBackend ?? "portable", portableStatusRef.current, pending.length, false)) setMigrationPending(pending);
+    if (manual) setMigrationPending(pending);
+    else if (shouldOfferMigration(settings.general.secretBackend ?? "portable", portableStatusRef.current, pending.length, false)) setMigrationHint(pending);
   }, [requestVault, savedSessions, settings.general.secretBackend]);
   const migrationCheckedRef = useRef(false);
   useEffect(() => {
@@ -5127,6 +5130,14 @@ function App() {
         </div>
       )}
 
+      {migrationHintCount(migrationHint, false) > 0 && migrationHint && (
+        <div className="update-banner" role="status">
+          <span className="update-banner-text">{t("{count, plural, one {# secret is still in the operating-system keyring.} other {# secrets are still in the operating-system keyring.}}", { count: migrationHint.length })}</span>
+          <button type="button" className="outline-button" onClick={() => { setMigrationPending(migrationHint); setMigrationHint(null); }}>{t("Review and migrate…")}</button>
+          <button type="button" className="outline-button" onClick={() => setMigrationHint(null)}>{t("Not now")}</button>
+        </div>
+      )}
+
       <div className="app-body">
         <aside className="sidebar">
           <div className="sidebar-toolbar">
@@ -5720,7 +5731,7 @@ function RemoteFilesView({ docked, entries, path, status, error, localDropActive
     }), [entries, showHidden, sort]);
   return <section className={`remote-files${docked ? " remote-files-docked" : ""}`} aria-label={t("Remote files")}>
       <div className="remote-files-toolbar">
-      <div>{!docked && <span className="eyebrow">SFTP</span>}{docked ? <strong title={path}>{path === "." ? t("Home folder") : path}</strong> : <form className="remote-path-form" onSubmit={(event) => { event.preventDefault(); const typed = String(new FormData(event.currentTarget).get("path") ?? ""); if (typed.trim()) onNavigate(typed); }}><input key={path} name="path" aria-label={t("Remote path")} title={t("Remote path")} defaultValue={path} spellCheck={false} autoComplete="off" disabled={status === "idle"} /></form>}</div>
+      <div>{!docked && <span className="eyebrow">SFTP</span>}{docked ? <strong title={path}>{path === "." ? t("Home folder") : path}</strong> : <form className="remote-path-form" onSubmit={(event) => { event.preventDefault(); const typed = String(new FormData(event.currentTarget).get("path") ?? ""); if (typed.trim()) onNavigate(typed); }}><input key={path} name="path" aria-label={t("Remote path")} title={path} defaultValue={path} spellCheck={false} autoComplete="off" disabled={status === "idle"} /></form>}</div>
       <div className="remote-files-toolbar-actions">
         <button className="outline-button" aria-label={docked ? t("Expand files") : t("Open terminal")} title={docked ? t("Expand files") : t("Open terminal")} onClick={onSwitchView}>{docked ? <Maximize2 size={14} /> : <TerminalIcon size={14} />}<span>{docked ? t("Expand files") : t("Open terminal")}</span></button>
         {!docked && <>
