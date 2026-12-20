@@ -92,13 +92,22 @@ const ALIASES: Array<[string, MessageKey]> = [
   ["portable vault passphrase is incorrect or the file is corrupt", msg("The vault passphrase is incorrect, or the vault file is corrupted.")],
 ];
 
+function isKnownMessage(text: string): boolean {
+  return ALIASES.some(([source]) => source === text) || RULES.some((entry) => entry.pattern.test(text));
+}
+
 /** Translates a known native message; other texts come back unchanged. */
 export function nativeText(text: string): string {
   const trimmed = text.trim();
   for (const [source, key] of ALIASES) if (trimmed === source) return t(key);
   // A request refused by the SSH manager wraps the (already translatable) reason of the SFTP layer.
+  // When the reason is a known message, it says everything: the wrapper is dropped. Otherwise the
+  // wrapper is kept (translated) so that an unknown detail is still labelled.
   const wrapped = /^invalid SSH request: ([\s\S]+)$/.exec(trimmed);
-  if (wrapped) return t("invalid SSH request: {detail}", { detail: nativeText(wrapped[1]) });
+  if (wrapped) {
+    const detail = wrapped[1].trim();
+    return isKnownMessage(detail) ? nativeText(detail) : t("invalid SSH request: {detail}", { detail });
+  }
   for (const entry of RULES) {
     const match = entry.pattern.exec(trimmed);
     if (match) return t(entry.key, Object.fromEntries(entry.names.map((name, index) => [name, match[index + 1]])));
