@@ -258,3 +258,14 @@ is an application-level boundary, not a replacement for an OS sandbox.
 These guarantees cover MobaRust's test behavior. They cannot protect secrets
 from a fully compromised operating system, a malicious process with the same
 user privileges, or an operator who explicitly exports or pastes a secret.
+
+## X displays used by the tests
+
+Tests that start a disposable `Xvfb` (real VNC server, X11 forwarding) pick a free display number
+between `:90` and `:199`. Interrupted runs and screen captures can leave a socket in `/tmp/.X11-unix`
+and a `/tmp/.X<N>-lock` file behind; before using a number, the tests remove these leftovers **only
+when the display is provably dead**: the files belong to the current user, nobody accepts connections
+on the socket (connection refused) and the process named in the lock file no longer exists. A live
+display, another user's files and anything that is not a socket or a regular lock file are never
+touched. The behaviour is covered by `stale_x_displays_are_cleaned_but_live_ones_are_kept`
+(in `tools/vnc-helper/tests/real_vnc_server.rs` and `crates/mcflyconnect-ssh/tests/local_sshd.rs`).
