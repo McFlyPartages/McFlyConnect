@@ -2656,7 +2656,7 @@ dependencies = [
 
 [[package]]
 name = "mcflyconnect"
-version = "26.12.0"
+version = "26.12.1-beta.1"
 dependencies = [
  "anyhow",
  "libc",
@@ -2693,7 +2693,7 @@ dependencies = [
 
 [[package]]
 name = "mcflyconnect-benchmarks"
-version = "26.12.0"
+version = "26.12.1-beta.1"
 dependencies = [
  "mcflyconnect-core",
  "serde_json",
@@ -2701,7 +2701,7 @@ dependencies = [
 
 [[package]]
 name = "mcflyconnect-core"
-version = "26.12.0"
+version = "26.12.1-beta.1"
 dependencies = [
  "proptest",
  "serde",
@@ -2712,7 +2712,7 @@ dependencies = [
 
 [[package]]
 name = "mcflyconnect-network"
-version = "26.12.0"
+version = "26.12.1-beta.1"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -2721,7 +2721,7 @@ dependencies = [
 
 [[package]]
 name = "mcflyconnect-remote-desktop"
-version = "26.12.0"
+version = "26.12.1-beta.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2732,7 +2732,7 @@ dependencies = [
 
 [[package]]
 name = "mcflyconnect-serial"
-version = "26.12.0"
+version = "26.12.1-beta.1"
 dependencies = [
  "libc",
  "mcflyconnect-core",
@@ -2744,7 +2744,7 @@ dependencies = [
 
 [[package]]
 name = "mcflyconnect-ssh"
-version = "26.12.0"
+version = "26.12.1-beta.1"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -2768,7 +2768,7 @@ dependencies = [
 
 [[package]]
 name = "mcflyconnect-store"
-version = "26.12.0"
+version = "26.12.1-beta.1"
 dependencies = [
  "libc",
  "mcflyconnect-core",
@@ -2784,7 +2784,7 @@ dependencies = [
 
 [[package]]
 name = "mcflyconnect-telnet"
-version = "26.12.0"
+version = "26.12.1-beta.1"
 dependencies = [
  "encoding_rs",
  "mcflyconnect-core",
@@ -2795,7 +2795,7 @@ dependencies = [
 
 [[package]]
 name = "mcflyconnect-vault"
-version = "26.12.0"
+version = "26.12.1-beta.1"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -6592,7 +6592,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "26.12.0"
+version = "26.12.1-beta.1"
 dependencies = [
  "sha2",
 ]
