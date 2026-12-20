@@ -71,7 +71,7 @@ overwrite the same canonical output with duplicate checksum entries.
 `merge-checksums <dir>` then builds one `SHA256SUMS.txt` from the per-platform
 manifests and refuses missing, modified or unlisted files; the release job runs it
 before publishing. Both the VNC and the RDP helper must be
-staged. A pre-release (a version containing `-`) collects only the RPM, and the
+staged. A pre-release (a version containing `-`) collects only the package of its label (`-beta`: the RPM, `-win`: the NSIS installer), and the
 collector refuses any other installer; `RELEASE_PACKAGES=all|rpm-only` overrides
 this. Every installer carries the same `YY.M.N` version
 (see [versioning](versioning.md)). These collection

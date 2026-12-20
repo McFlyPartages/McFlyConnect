@@ -233,3 +233,36 @@ test('the collector tests ignore RELEASE_PACKAGES exported by the CI job', () =>
     if (previous === undefined) delete process.env.RELEASE_PACKAGES; else process.env.RELEASE_PACKAGES = previous;
   }
 });
+
+test('a -win pre-release collects only the Windows NSIS installer', () => fixture(({ cwd, put, invoke, invokeEnv }) => {
+  put('apps/desktop/src-tauri/tauri.conf.json', '{"productName":"McFlyConnect","version":"0.1.1-win.1"}');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper.exe', 'helper');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper.exe', 'helper');
+  put('target/release/bundle/nsis/McFlyConnect_0.1.1-win.1_x64-setup.exe', 'nsis');
+  assert.equal(invoke('collect', 'windows-x64').status, 0, 'mode derived from the -win label');
+  assert.equal(readFileSync(join(cwd, 'target/release-assets/McFlyConnect-0.1.1-win.1-windows-x64.exe'), 'utf8'), 'nsis');
+  assert.match(readFileSync(join(cwd, 'target/release-assets/SHA256SUMS-windows-x64.txt'), 'utf8'), /McFlyConnect-0\.1\.1-win\.1-windows-x64\.exe\n$/);
+  rmSync(join(cwd, 'target/release-assets'), { recursive: true });
+  put('target/release/bundle/msi/McFlyConnect_26.12.1_x64_en-US.msi', 'msi');
+  const withMsi = invoke('collect', 'windows-x64');
+  assert.notEqual(withMsi.status, 0, 'no MSI in a windows-only pre-release');
+  assert.match(withMsi.stderr, /Unexpected installer/);
+  rmSync(join(cwd, 'target/release/bundle/msi'), { recursive: true });
+  put('target/release/bundle/rpm/McFlyConnect-0.1.1-win.1-1.x86_64.rpm', 'rpm');
+  const withRpm = invoke('collect', 'windows-x64');
+  assert.notEqual(withRpm.status, 0, 'no RPM in a windows-only pre-release');
+  assert.match(withRpm.stderr, /Unexpected installer/);
+  assert.notEqual(invoke('collect', 'linux-x64').status, 0, 'no Linux collection for a windows-only release');
+  assert.match(invoke('collect', 'linux-x64').stderr, /windows-only/);
+  assert.notEqual(invokeEnv({ RELEASE_PACKAGES: 'windows-only' }, 'collect', 'macos-arm64').status, 0);
+}));
+
+test('windows-only refuses a setup installer with another name or version', () => fixture(({ put, invoke }) => {
+  put('apps/desktop/src-tauri/tauri.conf.json', '{"productName":"McFlyConnect","version":"0.1.1-win.1"}');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper.exe', 'helper');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper.exe', 'helper');
+  put('target/release/bundle/nsis/McFlyConnect_0.1.0_x64-setup.exe', 'old');
+  const result = invoke('collect', 'windows-x64');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Installer name does not match/);
+}));

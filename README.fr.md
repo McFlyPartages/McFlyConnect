@@ -85,7 +85,7 @@ L'état à jour figure dans [SECURITY.md](SECURITY.md) et dans l'[audit des dép
 
 ### Téléchargement
 
-Les installateurs sont publiés sur la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases) lorsqu'une version sort. Les versions ressemblent à `26.12.0` (voir [versionnement](docs/release/versioning.md)) ; une préversion (`-beta.N`) ne contient que le RPM. Chaque version contient :
+Les installateurs sont publiés sur la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases) lorsqu'une version sort. Les versions ressemblent à `26.12.0` (voir [versionnement](docs/release/versioning.md)) ; une préversion ne contient que le paquet de son suffixe (`-beta.N` : le RPM, `-win.N` : l'installateur Windows). Chaque version contient :
 
 | Système | Fichiers |
 | --- | --- |
