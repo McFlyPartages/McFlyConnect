@@ -3808,8 +3808,52 @@ fn find_xvfb() -> Option<PathBuf> {
 
 const X11_SOCKET_DIR: &str = "/tmp/.X11-unix";
 
+/// Removes the leftovers of an X display nobody uses any more, so that a crashed or interrupted run
+/// (captures, tests) cannot exhaust the display numbers. Only the current user's own files are ever
+/// removed, and only when the display is provably dead: nobody accepts connections on the socket and
+/// the process named in the lock file no longer exists. A live display, a file owned by someone else
+/// and anything that is not a socket / regular lock file are left alone.
+fn clear_stale_display(socket_dir: &Path, lock_dir: &Path, number: u32) {
+    use std::os::unix::fs::{FileTypeExt, MetadataExt};
+    use std::os::unix::net::UnixStream;
+    let me = match std::fs::metadata("/proc/self") {
+        Ok(metadata) => metadata.uid(),
+        Err(_) => return,
+    };
+    let socket = socket_dir.join(format!("X{number}"));
+    let lock = lock_dir.join(format!(".X{number}-lock"));
+    let socket_meta = std::fs::symlink_metadata(&socket).ok();
+    let lock_meta = std::fs::symlink_metadata(&lock).ok();
+    let mut removable: Vec<&Path> = Vec::new();
+    if let Some(meta) = &socket_meta {
+        if !meta.file_type().is_socket() || meta.uid() != me {
+            return;
+        }
+        match UnixStream::connect(&socket) {
+            Err(error) if error.kind() == std::io::ErrorKind::ConnectionRefused => removable.push(&socket),
+            _ => return, // alive (or unknown): never touch it
+        }
+    }
+    if let Some(meta) = &lock_meta {
+        if !meta.file_type().is_file() || meta.uid() != me {
+            return;
+        }
+        let pid = std::fs::read_to_string(&lock)
+            .ok()
+            .and_then(|text| text.trim().parse::<u32>().ok());
+        if pid.is_some_and(|pid| Path::new(&format!("/proc/{pid}")).exists()) {
+            return; // the server of this display is running
+        }
+        removable.push(&lock);
+    }
+    for path in removable {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 fn reserve_xvfb_display() -> Option<(u16, PathBuf)> {
     (90..200).find_map(|display_number| {
+        clear_stale_display(Path::new(X11_SOCKET_DIR), Path::new("/tmp"), u32::from(display_number));
         let socket = PathBuf::from(format!("{X11_SOCKET_DIR}/X{display_number}"));
         let lock = PathBuf::from(format!("/tmp/.X{display_number}-lock"));
         match (fs::symlink_metadata(&socket), fs::symlink_metadata(lock)) {
@@ -3977,4 +4021,40 @@ fn a_private_key_held_in_a_vault_authenticates_without_a_key_file() {
             .await
             .expect("disconnect vault-key fixture");
     });
+}
+
+#[test]
+fn stale_x_displays_are_cleaned_but_live_ones_are_kept() {
+    use std::os::unix::net::UnixListener;
+    let dir = std::env::temp_dir().join(format!("mc-stale-x-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let make_stale_socket = |number: u32| {
+        let path = dir.join(format!("X{number}"));
+        drop(UnixListener::bind(&path).unwrap()); // the file stays, nobody listens
+        path
+    };
+    // 91: dead socket + lock of a process that does not exist: removed.
+    let (stale_socket, stale_lock) = (make_stale_socket(91), dir.join(".X91-lock"));
+    std::fs::write(&stale_lock, "999999999\n").unwrap();
+    clear_stale_display(&dir, &dir, 91);
+    assert!(!stale_socket.exists() && !stale_lock.exists());
+    // 92: socket with an answering server: kept, with its lock.
+    let live = dir.join("X92");
+    let _listener = UnixListener::bind(&live).unwrap();
+    std::fs::write(dir.join(".X92-lock"), format!("{}\n", std::process::id())).unwrap();
+    clear_stale_display(&dir, &dir, 92);
+    assert!(live.exists() && dir.join(".X92-lock").exists());
+    // 93: dead socket but the lock names a live process: kept (the server may be restarting).
+    let socket = make_stale_socket(93);
+    std::fs::write(dir.join(".X93-lock"), format!("{}\n", std::process::id())).unwrap();
+    clear_stale_display(&dir, &dir, 93);
+    assert!(socket.exists() && dir.join(".X93-lock").exists());
+    // 94: a plain file named like a socket is not ours to delete.
+    std::fs::write(dir.join("X94"), b"not a socket").unwrap();
+    clear_stale_display(&dir, &dir, 94);
+    assert!(dir.join("X94").exists());
+    // 95: nothing there: nothing happens.
+    clear_stale_display(&dir, &dir, 95);
+    let _ = std::fs::remove_dir_all(&dir);
 }
