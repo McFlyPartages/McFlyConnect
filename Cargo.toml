@@ -16,7 +16,7 @@ exclude = ["vendor/russh", "vendor/russh-sftp", "vendor/ssh-key"]
 resolver = "2"
 
 [workspace.package]
-version = "26.12.1-beta.1"
+version = "26.12.1-win.1"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/McFlyPartages/McFlyConnect"
