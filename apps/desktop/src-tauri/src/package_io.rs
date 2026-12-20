@@ -1293,6 +1293,94 @@ mod tests {
         assert_eq!(sessions.list().len(), 2);
     }
 
+    /// What `CredentialResolver` does at connection time: the vault first, then the keyring.
+    fn resolve(backend: &Fake, id: &str) -> Option<String> {
+        backend.portable.get(id).or_else(|| backend.platform.get(id)).cloned()
+    }
+
+    /// A package whose only secret is a vault entry named like one already in the user's keyring.
+    fn package_with_vault_secret(id: &str, secret: &str) -> PackageContents {
+        let source_dir = tempfile::tempdir().unwrap();
+        let (mut sessions, settings) = stores(source_dir.path());
+        sessions.save(password_session("homelab", id)).unwrap();
+        let mut credentials = Fake::default();
+        credentials.portable.insert(id.into(), secret.into());
+        open_bytes(&export_bytes(&sessions, &settings, &credentials, "export-password"), "export-password").unwrap()
+    }
+
+    /// A secret stored in the keyring before the vault existed (session `test`, reference `test-pw`).
+    fn user_with_keyring_secret(dir: &std::path::Path) -> (SessionStore, SettingsStore, Fake) {
+        let (mut sessions, settings) = stores(dir);
+        sessions.save(password_session("test", "test-pw")).unwrap();
+        let mut backend = missing_vault();
+        backend.platform.insert("test-pw".into(), "MY-KEYRING-SECRET".into());
+        (sessions, settings, backend)
+    }
+
+    #[test]
+    fn an_import_never_shadows_a_keyring_secret_with_a_vault_entry_of_the_same_name_unless_asked() {
+        let contents = package_with_vault_secret("test-pw", "PACKAGE-VALUE");
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings, mut backend) = user_with_keyring_secret(dir.path());
+        let mut library = lib_in(dir.path());
+
+        // The conflict is shown even though the vault does not hold `test-pw` yet.
+        backend.state = Some(VaultState::Unlocked);
+        let preview = preview_import(&contents, &sessions, &settings, &library.snippets, &library.macros, &backend).unwrap();
+        assert!(preview.conflicts.iter().any(|c| c.kind == mcflyconnect_store::ConflictKind::Credential && c.label == "test-pw"), "{:?}", preview.conflicts);
+        backend.state = Some(VaultState::Missing);
+
+        // Keep: the vault is created, the application still reads the keyring secret.
+        import_creating_vault(&contents, &Resolutions::all(Resolution::Keep), "a-long-enough-phrase", "a-long-enough-phrase", &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap();
+        assert_eq!(resolve(&backend, "test-pw").as_deref(), Some("MY-KEYRING-SECRET"));
+        assert_eq!(backend.platform.get("test-pw").map(String::as_str), Some("MY-KEYRING-SECRET"), "the keyring entry is never removed");
+
+        // Replace: only when the user says so.
+        apply_import(&contents, &Resolutions::all(Resolution::Replace), &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap();
+        assert_eq!(resolve(&backend, "test-pw").as_deref(), Some("PACKAGE-VALUE"));
+        assert_eq!(backend.platform.get("test-pw").map(String::as_str), Some("MY-KEYRING-SECRET"), "even then the keyring is untouched");
+    }
+
+    #[test]
+    fn keyring_secrets_survive_every_kind_of_import() {
+        let contents = homelab_contents(); // does not contain `test-pw`
+        // (a)+(b) create the vault and import a package without the secret.
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings, mut backend) = user_with_keyring_secret(dir.path());
+        let mut library = lib_in(dir.path());
+        import_creating_vault(&contents, &Resolutions::all(Resolution::Replace), "a-long-enough-phrase", "a-long-enough-phrase", &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap();
+        assert_eq!(resolve(&backend, "test-pw").as_deref(), Some("MY-KEYRING-SECRET"));
+        assert!(sessions.list().iter().any(|s| s.name == "test"), "the user's session is still there");
+
+        // (c) import without the secrets.
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings, mut backend) = user_with_keyring_secret(dir.path());
+        let mut library = lib_in(dir.path());
+        apply_import_with(&contents, &Resolutions::all(Resolution::Replace), true, &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap();
+        assert_eq!(resolve(&backend, "test-pw").as_deref(), Some("MY-KEYRING-SECRET"));
+
+        // (d) a package session of the same name as the user's, kept or replaced: the keyring is untouched.
+        for choice in [Resolution::Keep, Resolution::Replace] {
+            let dir = tempfile::tempdir().unwrap();
+            let (mut sessions, mut settings, mut backend) = user_with_keyring_secret(dir.path());
+            let mut library = lib_in(dir.path());
+            let mut contents = homelab_contents();
+            contents.sessions[0].name = "test".into();
+            import_creating_vault(&contents, &Resolutions::all(choice), "a-long-enough-phrase", "a-long-enough-phrase", &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend).unwrap();
+            assert_eq!(backend.platform.get("test-pw").map(String::as_str), Some("MY-KEYRING-SECRET"), "{choice:?}");
+        }
+
+        // (e) a failing import restores everything and leaves the keyring alone.
+        let dir = tempfile::tempdir().unwrap();
+        let (mut sessions, mut settings, mut backend) = user_with_keyring_secret(dir.path());
+        let mut library = lib_in(dir.path());
+        backend.fail_on = Some("db-key".into());
+        let error = import_creating_vault(&contents, &Resolutions::all(Resolution::Keep), "a-long-enough-phrase", "a-long-enough-phrase", &mut sessions, &mut settings, &mut library.snippets, &mut library.macros, &mut backend);
+        assert!(error.is_err());
+        assert_eq!(backend.platform.get("test-pw").map(String::as_str), Some("MY-KEYRING-SECRET"));
+        assert_eq!(sessions.list().len(), 1);
+    }
+
     #[test]
     fn a_bad_new_passphrase_creates_nothing() {
         let contents = homelab_contents();

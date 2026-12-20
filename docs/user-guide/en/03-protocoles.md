@@ -22,6 +22,8 @@ In Quick connect, or in the **Method** field of the session editor:
 | **Password or one-time code** | You type it when the server asks. It is not saved. |
 | **One-time response saved in the vault** / **Keyboard-interactive vault response** | Answers the server's hidden prompts with a secret from the vault. |
 
+The **Browse…** button next to a key path (and next to **Known hosts file** in Quick connect) opens the system file chooser, in `~/.ssh` when it exists; only the chosen path is used, the file is not read by the chooser.
+
 A key stored in the vault is used by writing `vault:<reference>` as the private key path (see [the vault](04-coffre.md#use-the-vault-in-a-session)).
 
 ### Jump host

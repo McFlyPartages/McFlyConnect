@@ -22,6 +22,8 @@ Dans la connexion rapide, ou dans le champ **Méthode** de l’éditeur de sessi
 | **Mot de passe ou code à usage unique** | Vous le saisissez quand le serveur le demande. Il n’est pas enregistré. |
 | **Réponse à usage unique enregistrée dans le coffre** / **Réponse du coffre au clavier interactif** | Répond aux invites masquées du serveur avec un secret du coffre. |
 
+Le bouton **Parcourir…** à côté d’un chemin de clé (et de **Fichier known_hosts** dans la connexion rapide) ouvre le sélecteur de fichiers du système, dans `~/.ssh` s’il existe ; seul le chemin choisi est utilisé, le sélecteur ne lit pas le fichier.
+
 Une clé rangée dans le coffre s’utilise en écrivant `vault:<référence>` comme chemin de la clé privée (voir [le coffre](04-coffre.md#utiliser-le-coffre-dans-une-session)).
 
 ### Hôte de rebond

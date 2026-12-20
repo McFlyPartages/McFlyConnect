@@ -60,7 +60,7 @@ Pour changer un secret, saisissez la même référence avec un nouveau secret et
 ## Ajouter une clé SSH
 
 1. Dans le **Coffre d’identifiants**, saisissez une **Référence d’identifiant**, par exemple `deploy-key`, et choisissez le stockage.
-2. Sous **Fichier de clé privée SSH**, saisissez le chemin du fichier de clé (par exemple `~/.ssh/id_ed25519`).
+2. Sous **Fichier de clé privée SSH**, saisissez le chemin du fichier de clé (par exemple `~/.ssh/id_ed25519`), ou cliquez sur **Parcourir…** pour le choisir dans le sélecteur de fichiers du système (il s’ouvre dans `~/.ssh` si ce dossier existe).
 3. Cliquez sur **Importer un fichier de clé dans le coffre**. Le fichier est lu par l’application et rangé sous la référence. Le fichier d’origine n’est pas modifié ; supprimez-le ou protégez-le vous-même si vous le souhaitez.
 
 Si la clé a elle-même une phrase secrète, rangez cette phrase secrète sous une autre référence et indiquez-la dans la session (voir ci-dessous), ou laissez vide : McFlyConnect la demandera à la connexion.

@@ -1256,75 +1256,91 @@ fn migration_ids(ids: &[String]) -> Result<(), String> {
 /// References (names only) that have a secret in the keyring (current or pre-rename service)
 /// and none in the unlocked vault.
 #[tauri::command]
-fn vault_migration_pending(
+async fn vault_migration_pending(
     vault: State<'_, PlatformVault>,
     portable: State<'_, PortableVaultState>,
     credential_ids: Vec<String>,
 ) -> Result<Vec<String>, String> {
     migration_ids(&credential_ids)?;
-    let legacy = PlatformVault::legacy();
-    let guard = portable
-        .vault
-        .lock()
-        .map_err(|_| "portable vault state lock poisoned".to_owned())?;
-    let unlocked = guard.as_ref().ok_or(vault_service::VAULT_LOCKED)?;
-    Ok(mcflyconnect_vault::migration::pending(
-        &[&*vault, &legacy],
-        unlocked,
-        &credential_ids,
-    ))
+    let (vault, portable) = (vault.inner().clone(), portable.inner().clone());
+    // Keyring calls can wait for the system (D-Bus, an unlock prompt): never on the interface thread.
+    tauri::async_runtime::spawn_blocking(move || {
+        let legacy = PlatformVault::legacy();
+        let guard = portable
+            .vault
+            .lock()
+            .map_err(|_| "portable vault state lock poisoned".to_owned())?;
+        let unlocked = guard.as_ref().ok_or(vault_service::VAULT_LOCKED)?;
+        Ok(mcflyconnect_vault::migration::pending(
+            &[&vault, &legacy],
+            unlocked,
+            &credential_ids,
+        ))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// Copies each listed secret from the keyring into the vault and verifies the copy.
 /// The keyring is left untouched: removing it is a separate, explicit action.
 #[tauri::command]
-fn vault_migrate(
+async fn vault_migrate(
     vault: State<'_, PlatformVault>,
     portable: State<'_, PortableVaultState>,
     credential_ids: Vec<String>,
 ) -> Result<mcflyconnect_vault::migration::MigrationReport, String> {
     migration_ids(&credential_ids)?;
-    let legacy = PlatformVault::legacy();
-    let mut guard = portable
-        .vault
-        .lock()
-        .map_err(|_| "portable vault state lock poisoned".to_owned())?;
-    let unlocked = guard.as_mut().ok_or(vault_service::VAULT_LOCKED)?;
-    let report = mcflyconnect_vault::migration::migrate(
-        &[&*vault, &legacy],
-        unlocked,
-        &credential_ids,
-    );
-    drop(guard);
-    portable.touch();
-    tracing::info!(
-        event = "vault_migration",
-        migrated = report.migrated.len(),
-        skipped = report.skipped.len(),
-        failed = report.failed.len()
-    );
-    Ok(report)
+    let (vault, portable) = (vault.inner().clone(), portable.inner().clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let legacy = PlatformVault::legacy();
+        let mut guard = portable
+            .vault
+            .lock()
+            .map_err(|_| "portable vault state lock poisoned".to_owned())?;
+        let unlocked = guard.as_mut().ok_or(vault_service::VAULT_LOCKED)?;
+        let report = mcflyconnect_vault::migration::migrate(
+            &[&vault, &legacy],
+            unlocked,
+            &credential_ids,
+        );
+        drop(guard);
+        portable.touch();
+        tracing::info!(
+            event = "vault_migration",
+            migrated = report.migrated.len(),
+            skipped = report.skipped.len(),
+            failed = report.failed.len()
+        );
+        Ok(report)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// Removes from the keyring the entries whose vault copy is present and identical.
 #[tauri::command]
-fn vault_migration_cleanup(
+async fn vault_migration_cleanup(
     vault: State<'_, PlatformVault>,
     portable: State<'_, PortableVaultState>,
     credential_ids: Vec<String>,
 ) -> Result<mcflyconnect_vault::migration::MigrationReport, String> {
     migration_ids(&credential_ids)?;
-    let legacy = PlatformVault::legacy();
-    let guard = portable
-        .vault
-        .lock()
-        .map_err(|_| "portable vault state lock poisoned".to_owned())?;
-    let unlocked = guard.as_ref().ok_or(vault_service::VAULT_LOCKED)?;
-    Ok(mcflyconnect_vault::migration::remove_migrated(
-        &[&*vault, &legacy],
-        unlocked,
-        &credential_ids,
-    ))
+    let (vault, portable) = (vault.inner().clone(), portable.inner().clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let legacy = PlatformVault::legacy();
+        let guard = portable
+            .vault
+            .lock()
+            .map_err(|_| "portable vault state lock poisoned".to_owned())?;
+        let unlocked = guard.as_ref().ok_or(vault_service::VAULT_LOCKED)?;
+        Ok(mcflyconnect_vault::migration::remove_migrated(
+            &[&vault, &legacy],
+            unlocked,
+            &credential_ids,
+        ))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 fn portable_vault_status_for(state: &PortableVaultState) -> Result<PortableVaultStatus, String> {
@@ -2290,6 +2306,43 @@ fn local_pick_download_path(
     .transpose()
 }
 
+/// Which kind of file a path field expects; only sets the picker title and its start folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum LocalFilePurpose {
+    PrivateKey,
+    KnownHosts,
+}
+
+/// `~/.ssh` when it exists: where private keys and `known_hosts` usually are.
+fn ssh_start_directory(home: Option<&Path>) -> Option<PathBuf> {
+    let directory = home?.join(".ssh");
+    directory.is_dir().then_some(directory)
+}
+
+/// Native "open file" dialog for a path field (private key, known_hosts). It returns only the path
+/// the user chose: the file is not opened or read here, and the webview gets no file-system access.
+#[tauri::command]
+fn local_pick_file(purpose: LocalFilePurpose) -> Result<Option<String>, String> {
+    let title = match purpose {
+        LocalFilePurpose::PrivateKey => "Choose an SSH private key file",
+        LocalFilePurpose::KnownHosts => "Choose a known_hosts file",
+    };
+    let mut dialog = rfd::FileDialog::new().set_title(title);
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from);
+    if let Some(start) = ssh_start_directory(home.as_deref()) {
+        dialog = dialog.set_directory(start);
+    }
+    dialog
+        .pick_file()
+        .map(|path| {
+            path.to_str()
+                .map(str::to_owned)
+                .ok_or_else(|| "selected path cannot be represented safely".to_owned())
+        })
+        .transpose()
+}
+
 /// Open an OS file picker only after an explicit upload action in the UI.
 ///
 /// This command returns selected path metadata only. It does not read file
@@ -3095,6 +3148,7 @@ fn main() {
             ssh_upload,
             local_pick_upload_paths,
             local_pick_download_path,
+            local_pick_file,
             local_export_text,
             ssh_cancel_transfer,
             ssh_start_local_forward,
@@ -3193,6 +3247,19 @@ mod tests {
         super::migrate_legacy_data_dir(&current);
         assert_eq!(std::fs::read_to_string(current.join("sessions.json")).unwrap(), "new-sessions");
         assert_eq!(std::fs::read_to_string(current.join("vault.bin")).unwrap(), "old-vault");
+    }
+
+    #[test]
+    fn the_file_picker_starts_in_the_ssh_folder_only_when_it_exists() {
+        let home = tempfile::tempdir().unwrap();
+        assert_eq!(super::ssh_start_directory(Some(home.path())), None);
+        std::fs::create_dir(home.path().join(".ssh")).unwrap();
+        assert_eq!(super::ssh_start_directory(Some(home.path())), Some(home.path().join(".ssh")));
+        assert_eq!(super::ssh_start_directory(None), None);
+        // A plain file named .ssh is not a folder.
+        let other = tempfile::tempdir().unwrap();
+        std::fs::write(other.path().join(".ssh"), b"").unwrap();
+        assert_eq!(super::ssh_start_directory(Some(other.path())), None);
     }
 
     #[test]
