@@ -82,7 +82,7 @@ Choisissez **RDP · expérimental** dans la connexion rapide, puis renseignez l�
 - **Domaine** (facultatif).
 - **Mot de passe** : utilisé pour cette connexion uniquement, gardé en mémoire, jamais enregistré. Ou indiquez une **Référence d’identifiant** (voir plus bas).
 - **Certificat du serveur SHA-256** (facultatif) : Windows présente normalement un certificat auto-signé que McFlyConnect refuse. Connectez-vous une fois : l’erreur affiche l’empreinte du certificat ; collez-la ici pour faire confiance exactement à ce certificat.
-- **Profondeur de couleur** (16 ou 32 bits), largeur et hauteur, presse-papiers (Windows uniquement), reconnexion. L’audio n’est pas pris en charge.
+- **Profondeur de couleur** (16 ou 32 bits), largeur et hauteur, redirection du presse-papiers (uniquement quand McFlyConnect tourne lui-même sous Windows ; sous Linux elle est indisponible, et une étude de faisabilité figure dans [`docs/design/rdp-clipboard-linux.md`](../../design/rdp-clipboard-linux.md), non implémentée), reconnexion. L’audio n’est pas pris en charge.
 
 ### Les champs de passerelle (Passerelle Bureau à distance)
 

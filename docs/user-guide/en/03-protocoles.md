@@ -82,7 +82,7 @@ Choose **RDP · experimental** in Quick connect, then fill in the host, port and
 - **Domain** (optional).
 - **Password**: used for this connection only, kept in memory, never saved. Or give a **Credential reference** (see below).
 - **Server certificate SHA-256** (optional): Windows normally presents a self-signed certificate that McFlyConnect refuses. Connect once: the error shows the certificate fingerprint; paste it here to trust exactly that certificate.
-- **Color depth** (16 or 32-bit), width and height, clipboard (Windows only), reconnection. Audio is not supported.
+- **Color depth** (16 or 32-bit), width and height, clipboard redirection (only when McFlyConnect itself runs on Windows; on Linux it is unavailable, and a design for it is in [`docs/design/rdp-clipboard-linux.md`](../../design/rdp-clipboard-linux.md), not implemented), reconnection. Audio is not supported.
 
 ### The gateway fields (Remote Desktop Gateway)
 
