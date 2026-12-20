@@ -6,7 +6,7 @@ Everything here is in v0.3.0.
 
 1. Download the installer for your operating system and processor. The download
    notes explain installation, SHA-256 checks and the security prompts you may
-   see with a preview build. [Install McFlyConnect](release/preview-notes.md#downloads)
+   see with a preview build. [Install McFlyConnect](release/release-notes.md#downloads)
 2. In MobaXterm, right-click the sessions folder and choose **Export sessions
    from this folder**. Keep the `.mxtsessions` file and the original private
    keys you use. [MobaXterm export documentation](https://mobaxterm.mobatek.net/documentation.html)
@@ -28,7 +28,7 @@ direct RDP and direct VNC bookmarks. Telnet is unencrypted. Imported serial prof
 8 data bits, no parity, 1 stop bit and no flow control. Check the device path
 and settings on the current machine. RDP and VNC are experimental. RDP keeps a
 supported resolution, color depth, username and domain. Select a vault
-credential before connecting. The RDP helper is excluded from normal installers.
+credential before connecting. The RDP helper is included in every release package.
 Routed bookmarks with unsupported proxies, gateways or security options are
 reported with a reason. [Telnet export converter](https://gist.github.com/findix/0625591aa6d3452d2d5ea124de34d97c) · [Serial field reference](https://github.com/chardonnay/korTTY/blob/40deebb67306c3efcf6eb7981d6b0588e1a1a4d3/src/main/java/de/kortty/persistence/importer/MobaXTermImporter.java)
 

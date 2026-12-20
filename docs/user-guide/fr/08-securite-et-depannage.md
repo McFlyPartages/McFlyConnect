@@ -51,7 +51,7 @@ N’ouvrez pas de ticket public. Suivez les instructions de [SECURITY.md](../../
 **Le panneau Fichiers est vide ou un envoi échoue.** L’onglet Fichiers agit sur la session SSH actuellement sélectionnée. Vérifiez les permissions du dossier distant ; l’onglet **Transferts** affiche l’erreur et permet de réessayer.
 
 **RDP ne se connecte pas.** RDP est expérimental : l’auteur l’a testé depuis Fedora vers Windows (connexion et saisie OK), mais le presse-papiers est indisponible et la passerelle RDS n’est pas testée.
-- Le helper RDP n’est pas dans les paquets habituels : il faut un paquet construit avec `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (voir le [README](../../../README.fr.md#installation)).
+- Le helper RDP est inclus dans les paquets publiés ; dans un paquet que vous avez construit vous-même, il n’y est que si vous avez défini `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (voir le [README](../../../README.fr.md#installation)).
 - Si McFlyConnect refuse le certificat, lisez l’empreinte dans le message d’erreur et collez-la dans **Server certificate SHA-256**.
 - Les champs de passerelle Bureau à distance ne concernent qu’une passerelle : laissez-les vides pour une connexion directe (voir [Protocoles](03-protocoles.md#rdp-expérimental)).
 

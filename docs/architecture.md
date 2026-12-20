@@ -31,7 +31,7 @@ uses synthetic state; a working preview alone does not prove native behavior.
 | `apps/desktop/src-tauri/src/{ssh,terminal,network,serial,telnet,remote_desktop}.rs` | Session/job managers, typed request validation, cancellation, event routing, cleanup |
 | `apps/desktop/src/App.tsx` and focused `.ts` modules | Operator UI and interaction policies, including macro targets, paste confirmation, remote paths, and saved-session requests |
 | `tools/vnc-helper` | Isolated experimental VNC engine and controlled local RFB fixtures; normally packaged |
-| `tools/rdp-helper` | Isolated experimental IronRDP engine and opt-in local server fixtures; excluded from normal bundles under its advisory gate |
+| `tools/rdp-helper` | Isolated experimental IronRDP engine and opt-in local server fixtures; experimental, bundled in every release package |
 | `xtask` | Sanitized developer validation, helper staging, packaging/checksum/layout audits, benchmarks |
 | `benchmarks`, `fuzz` | Synthetic in-memory probes and isolated fuzz targets |
 | `site`, `tools/release-assets.mjs` | Static project presentation and installer/version/checksum validation |

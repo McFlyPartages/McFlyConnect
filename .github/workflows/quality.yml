@@ -59,7 +59,8 @@ jobs:
           pnpm check
           pnpm lint
           pnpm build
-          node --test ../../tools/release-assets.test.mjs
+          node --test ../../tools/release-assets.test.mjs ../../tools/version.test.mjs
+          node ../../tools/version.mjs check
       - name: Rust workspace checks and native fixtures
         run: cargo xtask check-rust
 

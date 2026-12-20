@@ -73,7 +73,7 @@ VNC est **expérimental**. Choisissez **VNC · expérimental** dans la connexion
 
 ## RDP (expérimental)
 
-RDP est **expérimental**. L’auteur l’a testé depuis Fedora vers Windows (connexion et saisie OK) ; le presse-papiers est indisponible et la passerelle RDS n’est pas testée. Le helper RDP **n’est pas inclus** dans les paquets habituels ; il n’est présent que dans un paquet que vous construisez vous-même avec `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (voir le [README](../../../README.fr.md#installation)). Sans le helper, RDP n’est pas disponible dans ce paquet.
+RDP est **expérimental**. L’auteur l’a testé depuis Fedora vers Windows (connexion et saisie OK) ; le presse-papiers est indisponible et la passerelle RDS n’est pas testée. Le helper RDP est inclus dans les paquets publiés. Si vous construisez un paquet vous-même, définissez `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` pour l’inclure (voir le [README](../../../README.fr.md#installation)) ; sans le helper, RDP n’est pas disponible dans ce paquet.
 
 Choisissez **RDP · expérimental** dans la connexion rapide, puis renseignez l’hôte, le port et l’utilisateur. Autres champs :
 
