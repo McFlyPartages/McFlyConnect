@@ -917,3 +917,28 @@ body.dragging-session, body.dragging-session * { cursor: grabbing !important; us
 .remote-files-toolbar > div:first-child { flex: 1 1 0; min-width: 160px; }
 .remote-path-form { display: flex; width: 100%; }
 .remote-path-form input { flex: 1 1 auto; width: 100%; max-width: 70ch; }
+
+/* finitions 2 */
+/* package dialog: nothing may overflow, long French labels wrap */
+.quick-connect.package-dialog { width: min(720px, calc(100vw - 40px)); grid-template-columns: minmax(0, 1fr); box-sizing: border-box; }
+.package-dialog > *, .package-dialog form, .package-dialog form > *, .package-dialog .package-fields > * { min-width: 0; max-width: 100%; }
+.package-dialog .package-note, .package-dialog small { overflow-wrap: anywhere; }
+.package-dialog .package-conflict { flex-wrap: wrap; }
+.package-dialog .package-conflict-copy { flex: 1 1 200px; }
+.package-dialog .package-conflict select { flex: 0 1 auto; max-width: 100%; min-width: 0; }
+.package-dialog .session-editor-footer { flex-wrap: wrap; row-gap: 10px; }
+.package-dialog .session-editor-footer > span { flex: 1 1 200px; min-width: 0; white-space: normal; line-height: 1.35; }
+.package-dialog .session-editor-footer > div { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; max-width: 100%; }
+.package-dialog .session-editor-footer button { white-space: nowrap; }
+/* settings: vault block */
+.settings-vault-grid { margin-top: 16px; align-items: start; }
+.settings-vault-statuscol { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.settings-vault-spacer { font-family: var(--mono); font-size: 10.5px; line-height: normal; }
+.settings-vault-grid .settings-vault-status { margin-top: 0; }
+.settings-vault-grid label { white-space: nowrap; }
+.settings-vault-grid label > small { white-space: normal; }
+/* quick connect and every unstyled textarea */
+.quick-connect-grid textarea { width: 100%; box-sizing: border-box; min-height: 76px; padding: 9px; border: 1px solid var(--line); outline: 0; background: color-mix(in srgb, var(--shade) 52%, transparent); color: var(--text); font-family: var(--mono); font-size: 11px; line-height: 1.45; letter-spacing: 0; text-transform: none; resize: vertical; }
+.quick-connect-grid textarea:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.app-shell:not(.theme-light) textarea:not(.remote-editor-textarea) { background-color: color-mix(in srgb, var(--shade) 52%, transparent); color: var(--text); border-color: var(--line); }
+.app-shell:not(.theme-light) textarea:not(.remote-editor-textarea):focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
