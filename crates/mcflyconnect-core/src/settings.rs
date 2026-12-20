@@ -60,6 +60,9 @@ pub struct GeneralSettings {
     /// (notification only: nothing is downloaded). Absent in older files means "on".
     #[serde(default = "default_true")]
     pub check_updates: bool,
+    /// Also propose pre-releases (beta) in the update notification. Off by default; absent = off.
+    #[serde(default)]
+    pub update_include_prereleases: bool,
     /// Backend for new secrets (`portable` = encrypted vault, the default).
     #[serde(default)]
     pub secret_backend: SecretBackend,
@@ -93,6 +96,7 @@ impl Default for GeneralSettings {
             sections: Vec::new(),
             language: None,
             check_updates: true,
+            update_include_prereleases: false,
             secret_backend: SecretBackend::Portable,
             vault_auto_lock_minutes: DEFAULT_VAULT_AUTO_LOCK_MINUTES,
         }
@@ -518,6 +522,12 @@ mod tests {
         assert!(json.contains(r#""checkUpdates":false"#), "{json}");
         let again: AppSettings = serde_json::from_str(&json).expect("reload");
         assert!(!again.general.check_updates);
+        // Pre-releases are opt-in and the field is optional in older files.
+        assert!(!settings.general.update_include_prereleases);
+        let beta: AppSettings =
+            serde_json::from_str(r#"{"general":{"updateIncludePrereleases":true}}"#).expect("beta");
+        assert!(beta.general.update_include_prereleases && beta.validate().is_ok());
+        assert!(serde_json::to_string(&beta).unwrap().contains(r#""updateIncludePrereleases":true"#));
     }
 
     #[test]

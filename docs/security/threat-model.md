@@ -93,7 +93,7 @@ every 24 hours; with the setting off, no request is made unless the user clicks.
   environment variable changes it (tests inject a local one through a test-only constructor).
 - **Answer**: the tag must be at most 64 characters among `[0-9A-Za-z.+-]` and valid semantic
   versioning; drafts and pre-releases are ignored. The release link is rebuilt from the validated tag;
-  nothing else from the answer (notes, HTML, URLs) is displayed. The interface re-checks the link
+  nothing else from the answer (notes, HTML, URLs) is displayed. With `general.updateIncludePrereleases` (off by default) the request targets the list of the 30 latest releases (limit 1 MiB instead of 256 KiB, same host rules); each tag is validated on its own, invalid entries and drafts are skipped, and the highest semantic version wins. The interface re-checks the link
   shape before showing it and opens it through the usual confirmation of external addresses.
 - **State**: `update-check.json` (last check, last answer, ignored version) next to the settings;
   no secret.
