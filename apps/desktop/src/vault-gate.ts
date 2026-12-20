@@ -77,6 +77,14 @@ export function migrationSummary(report: MigrationReport): { migrated: number; s
   return { migrated: report.migrated.length, skipped: report.skipped.length, failed: report.failed.length };
 }
 
+/**
+ * The automatic offer is a discreet notice, never a modal that appears by itself and swallows the next
+ * click: this is the number of secrets to announce (0 = show nothing).
+ */
+export function migrationHintCount(pending: string[] | null, dismissed: boolean): number {
+  return dismissed || !pending ? 0 : pending.length;
+}
+
 /** Migration is offered automatically only when the vault is the backend, unlocked, and something is pending. */
 export function shouldOfferMigration(backend: SecretBackendChoice, status: VaultStatus | null, pendingCount: number, alreadyOffered: boolean): boolean {
   return backend === "portable" && !!status?.unlocked && pendingCount > 0 && !alreadyOffered;

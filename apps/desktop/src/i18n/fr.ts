@@ -1493,4 +1493,6 @@ export const fr: Record<MessageKey, string> = {
   "Looking for secrets in the keyring…": "Recherche de secrets dans le trousseau…",
   "(pre-release)": "(préversion)",
   "Include pre-releases (beta)": "Inclure les préversions (bêta)",
+  "{count, plural, one {# secret is still in the operating-system keyring.} other {# secrets are still in the operating-system keyring.}}": "{count, plural, one {# secret est encore dans le trousseau du système.} other {# secrets sont encore dans le trousseau du système.}}",
+  "Review and migrate…": "Examiner et migrer…",
 };
