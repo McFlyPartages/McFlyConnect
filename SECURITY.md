@@ -33,8 +33,9 @@ acknowledgement within about a week, not a fixed response time.
 
 * **RDP is experimental and is not part of the normal installers.** The RDP
   helper (`tools/rdp-helper`, a separate Cargo workspace built on IronRDP) is
-  only bundled when explicitly requested, and its real connection path has not
-  been exercised against a Windows server by this project yet. The
+  only bundled when explicitly requested, and the author has only tested its real connection path from
+  Fedora to Windows (connection and typing work; clipboard unavailable, RDS
+  gateway untested). The
   IronRDP upgrade removed the two advisories that affected its lockfile
   (`RUSTSEC-2023-0071`, `RUSTSEC-2026-0620`), and `cargo audit` now passes on it
   without any ignore (see

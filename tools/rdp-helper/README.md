@@ -22,7 +22,7 @@ policy rather than silently reading an arbitrary user-selected path.
 This candidate is not staged into normal application bundles. Its separate
 lockfile used to fail the audit because of `rsa 0.10.0-rc.18`
 (`RUSTSEC-2023-0071`); the IronRDP upgrade fixed that and `cargo audit` now
-passes without any ignore. It is still untested against a real Windows server.
+passes without any ignore. The author has tested it from Fedora to a Windows machine (connection and typing work; clipboard unavailable; RDS gateway untested), but it remains experimental.
 
 Connector failures are emitted as redacted categories rather than forwarding
 IronRDP's internal context or server text. The published `ironrdp-tls 0.2.2`

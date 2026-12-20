@@ -34,6 +34,8 @@ assert.equal(nativeError("invalid SSH request: The server denied file access. Ch
 setLanguage("fr");
 assert.equal(nativeError("portable vault is locked"), "le coffre est verrouillé");
 assert.equal(nativeError("portable vault has not been created"), "le coffre n’a pas encore été créé");
+assert.equal(nativeError("portable vault passphrase is incorrect or the file is corrupt"), "La phrase secrète du coffre est incorrecte, ou le fichier du coffre est corrompu.");
 setLanguage("en");
+assert.equal(nativeError("portable vault passphrase is incorrect or the file is corrupt"), "The vault passphrase is incorrect, or the vault file is corrupted.");
 assert.equal(stateText("queued"), "queued");
 console.log("native-messages tests passed");

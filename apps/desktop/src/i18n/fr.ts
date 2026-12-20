@@ -1346,7 +1346,6 @@ export const fr: Record<MessageKey, string> = {
   "portable vault already exists": "le coffre portable existe déjà",
   "portable vault format is invalid": "le format du coffre portable n’est pas valide",
   "portable vault passphrase cannot be empty": "la phrase secrète du coffre portable ne peut pas être vide",
-  "portable vault passphrase is incorrect or the file is corrupt": "la phrase secrète du coffre portable est incorrecte ou le fichier est corrompu",
   "portable vault state is unavailable": "l’état du coffre portable est indisponible",
   "preparing": "préparation",
   "Quality": "Qualité",
@@ -1489,4 +1488,5 @@ export const fr: Record<MessageKey, string> = {
   "{count, plural, one {# secret removed from the keyring.} other {# secrets removed from the keyring.}}": "{count, plural, one {# secret supprimé du trousseau.} other {# secrets supprimés du trousseau.}}",
   "{migrated} migrated, {skipped} skipped, {failed} failed.": "{migrated} migrés, {skipped} ignorés, {failed} en échec.",
   "{minutes} minutes": "{minutes} minutes",
+  "The vault passphrase is incorrect, or the vault file is corrupted.": "La phrase secrète du coffre est incorrecte, ou le fichier du coffre est corrompu.",
 };

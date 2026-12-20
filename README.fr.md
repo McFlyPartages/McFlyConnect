@@ -69,7 +69,7 @@ Le helper RDP dépend d'IronRDP, qui embarque `picky` et une préversion de la b
 
 - Le client RDP ne déchiffre pas avec une clé privée dont un attaquant pourrait mesurer les temps de calcul ; nous estimons donc l'exposition pratique nulle ou très faible. C'est notre évaluation, pas une preuve formelle.
 - Le helper a depuis été mis à jour vers un IronRDP plus récent (`rsa` 0.10 stable via `picky` 7.0.1) : `cargo audit` ne signale plus cet avis, et plus aucune exception n'est en place.
-- RDP reste néanmoins expérimental, hors des paquets habituels, et n'a pas encore été testé contre un vrai serveur Windows.
+- RDP reste néanmoins expérimental et hors des paquets habituels. L’auteur l’a testé depuis Fedora vers Windows (connexion et saisie OK) ; le presse-papiers est indisponible et la passerelle RDS n’est pas testée.
 
 L'état à jour figure dans [SECURITY.md](SECURITY.md) et dans l'[audit des dépendances](docs/security/dependency-audit.md) (en anglais). Pour signaler une faille, suivez [SECURITY.md](SECURITY.md).
 

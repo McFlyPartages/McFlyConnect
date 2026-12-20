@@ -4,7 +4,7 @@
 
 McFlyConnect is a desktop client for remote access and system administration: SSH, SFTP/SCP, RDP, VNC, Telnet, serial and local terminals, with a password-protected vault for your credentials.
 
-This guide describes what the application does today. Items marked **not tested** exist in the code but have not been checked by the project in real conditions (for example macOS builds, or RDP against a real Windows server).
+This guide describes what the application does today. Items marked **not tested** exist in the code but have not been checked by the project in real conditions (for example macOS builds or the RDS gateway of RDP).
 
 ## Contents
 

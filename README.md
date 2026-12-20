@@ -69,7 +69,7 @@ The RDP helper depends on IronRDP, which pulls in `picky` and a pre-release of t
 
 - The RDP client does not decrypt with a private key whose timing an attacker could measure, so we think the practical exposure is null or very low. This is our assessment, not a formal proof.
 - The helper has since been updated to a newer IronRDP (stable `rsa` 0.10 through `picky` 7.0.1): `cargo audit` no longer reports this advisory, and no ignore remains.
-- RDP nevertheless stays experimental, out of the normal packages, and has not been tested against a real Windows server yet.
+- RDP nevertheless stays experimental and out of the normal packages. The author tested it from Fedora to Windows (connection and typing work); the clipboard is unavailable and the RDS gateway is untested.
 
 The up-to-date status is in [SECURITY.md](SECURITY.md) and in the [dependency audit](docs/security/dependency-audit.md). To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 

@@ -1,7 +1,7 @@
 import { MIN_VAULT_PASSPHRASE_LENGTH } from "./package-flow";
 import { Fragment, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent as ReactUIEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { applyLanguagePreference, cacheLanguagePreference, localeTag, msg, t, tText, type LanguagePreference } from "./i18n.ts";
-import { nativeError, stateText } from "./native-messages.ts";
+import { nativeError, nativeText, stateText } from "./native-messages.ts";
 import { useLanguage } from "./useLanguage.ts";
 import { Trans } from "./Trans.tsx";
 import type { RefObject } from "react";
@@ -2135,7 +2135,7 @@ function App() {
       .catch((error) => {
         if (broadcast && broadcastTargetsRef.current !== broadcast) return;
         if (broadcast) pauseBroadcast(broadcast);
-        const detail = error instanceof Error ? error.message : nativeError(error);
+        const detail = error instanceof Error ? nativeText(error.message) : nativeError(error);
         setConnectionError(broadcast ? t("Some selected terminals may have received part of the input. {detail}", { detail }) : t("Terminal input failed. {detail}", { detail }));
       });
   }, [pauseBroadcast, recordTerminalInput, writeTerminalInput]);
@@ -2960,7 +2960,7 @@ function App() {
     } catch (error) {
       recordAudit("connectionFailed", "SSH");
       const failure = error && typeof error === "object" && "message" in error && typeof error.message === "string"
-        ? error as SshConnectFailure
+        ? { ...(error as SshConnectFailure), message: nativeText((error as SshConnectFailure).message) }
         : { message: nativeError(error) };
       setConnectionError(failure.message);
       return failure;
@@ -6318,7 +6318,7 @@ function VaultGateDialog({ mode, onSubmit, onLater }: { mode: VaultGateMode; onS
         {creating && <label>{t("Confirm the passphrase")}<input type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" /></label>}
       </div>
       {creating && <p className="vault-gate-warning" role="note"><ShieldAlert size={14} /> {t("If you lose this passphrase, your secrets are lost. Export a backup package regularly.")}</p>}
-      {problem && <p role="alert" className="connection-error">{problem}</p>}
+      <p role="alert" className="connection-error vault-gate-problem">{problem}</p>
       <div className="session-editor-footer"><span>{t("You can do this later from the padlock at the top.")}</span><div><button type="button" className="outline-button" disabled={busy} onClick={onLater}>{t("Later")}</button><button type="submit" className="primary-button" disabled={busy}>{creating ? t("Create vault") : t("Unlock")}</button></div></div>
     </form>
   </Modal>;

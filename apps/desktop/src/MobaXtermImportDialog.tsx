@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { msg, t } from "./i18n.ts";
+import { nativeError } from "./native-messages.ts";
 import { Trans } from "./Trans.tsx";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, FileUp, LoaderCircle, X } from "lucide-react";
@@ -49,7 +50,7 @@ export function MobaXtermImportDialog({ onClose, onImported }: { onClose: () => 
       setPreview(result);
       setActions(result.candidates.map((candidate) => candidate.duplicateOf ? "skip" : "add"));
     } catch (failure) {
-      setError(String(failure));
+      setError(nativeError(failure));
     } finally {
       setBusy(false);
     }
@@ -68,7 +69,7 @@ export function MobaXtermImportDialog({ onClose, onImported }: { onClose: () => 
       onImported(t("Imported {count, plural, one {# MobaXterm session} other {# MobaXterm sessions}}{skipped}. Check the session notes for settings to review.", { count: report.importedCount, skipped: skipped ? ` · ${t("{count} skipped", { count: skipped })}` : "" }));
       onClose();
     } catch (failure) {
-      setError(t("Import failed; your existing sessions were not changed. {failure}", { failure: String(failure) }));
+      setError(t("Import failed; your existing sessions were not changed. {failure}", { failure: nativeError(failure) }));
     } finally {
       setBusy(false);
     }

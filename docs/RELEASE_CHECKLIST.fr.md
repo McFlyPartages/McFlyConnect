@@ -34,7 +34,7 @@ e interface) ; **manuel** = non automatisé ; **partiel** = la partie automatis�
 - [ ] SFTP/SCP envoi, téléchargement, renommage, liens symboliques jamais suivis : **auto b**
 - [ ] VNC : **auto b** (fixture de protocole et vrai serveur x11vnc sous Xvfb : authentification, image, souris, clavier, avis de redimensionnement)
 - [ ] Telnet, série (paire de pseudo-terminaux), terminal local : **auto b**
-- [ ] RDP : **partiel** (b : fixture IronRDP en boucle locale) ; **vrai serveur Windows : manuel** (RDP reste expérimental)
+- [ ] RDP : **partiel** (b : fixture IronRDP en boucle locale) ; **vrai serveur Windows : testé par l’auteur depuis Fedora (connexion et saisie OK ; presse-papiers indisponible ; passerelle RDS non testée)** (RDP reste expérimental)
 - [ ] Dialogues natifs de fichier : **manuel**
 
 ## 5. Snippets et macros
@@ -78,4 +78,4 @@ cargo xtask release-check --rpm chemin/McFlyConnect.rpm --app target/release/mcf
 - Le code de sortie est non nul si un contrôle échoue. Les deux échecs déjà présents sur `main` (`terminal::tests::a_non_reading_pty_does_not_block_async_input_or_close`, `ssh::backpressure_tests::finite_session_operations_settle_before_transport_cleanup`) sont tolérés et listés dans le rapport.
 - Les contrôles de protocoles et de données réutilisent les tests du workspace : un contrôle échoue si un test requis a disparu (renommé) ou échoue. Les tests qui s'ignorent d'eux-mêmes quand un outil manque (Xvfb, xauth) sont signalés « ignoré » ici quand l'outil est absent.
 - Outils optionnels qui débloquent d'autres contrôles (sinon « ignoré » avec la liste de ce qui manque) : `Xvfb`, `x11vnc`, `xev`, `xdotool` (vrai VNC) ; `gnome-keyring-daemon`, `secret-tool`, `dbus-run-session` (vrai trousseau) ; `tauri-driver`, `WebKitWebDriver`, `xvfb-run`, `python3` (WebDriver) ; `cargo-audit`, `cargo-deny`.
-- Seul le RDP contre un vrai Windows reste ignoré (aucun serveur disponible pour l'automatisation).
+- Seul le RDP contre un vrai Windows reste hors automatisation (testé à la main par l’auteur).
