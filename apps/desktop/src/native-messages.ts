@@ -33,7 +33,6 @@ const RULES: Rule[] = [
   msg("Entry of the system keyring"),
   msg("An entry with the same identifier already exists"),
   msg("A different entry with the same name already exists"),
-  msg("portable vault passphrase is incorrect or the file is corrupt"),
   msg("portable vault passphrase cannot be empty"),
   msg("passphrase is too short: use at least {min} characters"),
   msg("portable vault already exists"),
@@ -88,9 +87,15 @@ const RULES: Rule[] = [
   msg("The remote desktop sent an invalid framebuffer generation."),
 ].map(rule);
 
+/** Backend texts that read better rephrased (capitalised, wording for the user): backend text -> catalogue key. */
+const ALIASES: Array<[string, MessageKey]> = [
+  ["portable vault passphrase is incorrect or the file is corrupt", msg("The vault passphrase is incorrect, or the vault file is corrupted.")],
+];
+
 /** Translates a known native message; other texts come back unchanged. */
 export function nativeText(text: string): string {
   const trimmed = text.trim();
+  for (const [source, key] of ALIASES) if (trimmed === source) return t(key);
   // A request refused by the SSH manager wraps the (already translatable) reason of the SFTP layer.
   const wrapped = /^invalid SSH request: ([\s\S]+)$/.exec(trimmed);
   if (wrapped) return t("invalid SSH request: {detail}", { detail: nativeText(wrapped[1]) });

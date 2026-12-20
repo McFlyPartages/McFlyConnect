@@ -50,7 +50,7 @@ Please do not open a public issue. Follow the instructions in [SECURITY.md](../.
 
 **The Files panel is empty or an upload fails.** The Files tab acts on the SSH session currently selected. Check the permissions of the remote folder; the **Transfers** tab shows the error and lets you retry.
 
-**RDP does not connect.** RDP is experimental and has not been tested against a real Windows server.
+**RDP does not connect.** RDP is experimental: the author tested it from Fedora to Windows (connection and typing work), but the clipboard is unavailable and the RDS gateway is untested.
 - The RDP helper is not in the usual packages: you need a package built with `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (see the [README](../../../README.md#install)).
 - If McFlyConnect refuses the certificate, read the fingerprint in the error message and paste it in **Server certificate SHA-256**.
 - Remote Desktop Gateway fields are only for a gateway: leave them empty for a direct connection (see [Protocols](03-protocoles.md#rdp-experimental)).

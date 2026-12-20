@@ -34,7 +34,7 @@ e interface); **manual** = not automated; **partial** = the automated part is st
 - [ ] SFTP/SCP upload, download, rename, symbolic links never followed: **auto b**
 - [ ] VNC: **auto b** (protocol fixture and a real x11vnc server under Xvfb: authentication, frame, pointer, keyboard, resize notice)
 - [ ] Telnet, serial (pseudo-terminal pair), local terminal: **auto b**
-- [ ] RDP: **partial** (b: IronRDP loopback fixture); **real Windows server: manual** (RDP stays experimental)
+- [ ] RDP: **partial** (b: IronRDP loopback fixture); **real Windows server: tested by the author from Fedora (connection and typing OK; clipboard unavailable; RDS gateway untested)** (RDP stays experimental)
 - [ ] Native file dialogs: **manual**
 
 ## 5. Snippets and macros
@@ -78,4 +78,4 @@ cargo xtask release-check --rpm path/to/McFlyConnect.rpm --app target/release/mc
 - Exit code is non-zero if a check fails. The two failures already present on `main` (`terminal::tests::a_non_reading_pty_does_not_block_async_input_or_close`, `ssh::backpressure_tests::finite_session_operations_settle_before_transport_cleanup`) are tolerated and listed in the report.
 - Protocol and data checks reuse the workspace tests: a check fails if a required test is missing (renamed) or failing. Tests that skip themselves when a tool is missing (Xvfb, xauth) are reported as skipped here when the tool is absent.
 - Optional tools that unlock more checks (skipped with the list of what is missing otherwise): `Xvfb`, `x11vnc`, `xev`, `xdotool` (real VNC); `gnome-keyring-daemon`, `secret-tool`, `dbus-run-session` (real keyring); `tauri-driver`, `WebKitWebDriver`, `xvfb-run`, `python3` (WebDriver); `cargo-audit`, `cargo-deny`.
-- Only RDP against a real Windows host stays skipped (no server available to the automation).
+- Only RDP against a real Windows host stays outside the automation (tested manually by the author).

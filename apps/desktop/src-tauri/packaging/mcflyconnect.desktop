@@ -5,6 +5,6 @@ Comment=SSH, SFTP, RDP, VNC, Telnet and serial connection manager
 Exec={{exec}}
 Icon={{icon}}
 Terminal=false
-Categories=Network;RemoteAccess;Utility;
+Categories=Network;RemoteAccess;
 Keywords=SSH;SFTP;RDP;VNC;Telnet;Serial;Terminal;Remote;
 StartupWMClass={{exec}}

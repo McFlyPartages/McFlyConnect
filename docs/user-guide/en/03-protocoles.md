@@ -73,7 +73,7 @@ VNC is **experimental**. Choose **VNC · experimental** in Quick connect.
 
 ## RDP (experimental)
 
-RDP is **experimental** and has **not been tested against a real Windows server** yet. The RDP helper is **not included** in the usual packages; it is only present in a package you build yourself with `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (see the [README](../../../README.md#install)). Without the helper, RDP is not available in that package.
+RDP is **experimental**. The author tested it from Fedora to a Windows machine (connection and typing work); the clipboard is unavailable and the RDS gateway is untested. The RDP helper is **not included** in the usual packages; it is only present in a package you build yourself with `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (see the [README](../../../README.md#install)). Without the helper, RDP is not available in that package.
 
 Choose **RDP · experimental** in Quick connect, then fill in the host, port and username. Other fields:
 

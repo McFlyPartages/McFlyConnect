@@ -6,7 +6,7 @@ Everything here is in v0.3.0.
 
 1. Download the installer for your operating system and processor. The download
    notes explain installation, SHA-256 checks and the security prompts you may
-   see with a preview build. [Install MobaRust v0.3.0](release/preview-notes.md#downloads)
+   see with a preview build. [Install McFlyConnect](release/preview-notes.md#downloads)
 2. In MobaXterm, right-click the sessions folder and choose **Export sessions
    from this folder**. Keep the `.mxtsessions` file and the original private
    keys you use. [MobaXterm export documentation](https://mobaxterm.mobatek.net/documentation.html)

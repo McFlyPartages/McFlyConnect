@@ -4,7 +4,7 @@
 
 McFlyConnect est un client de bureau pour l’accès à distance et l’administration de systèmes : SSH, SFTP/SCP, RDP, VNC, Telnet, série et terminaux locaux, avec un coffre protégé par mot de passe pour vos identifiants.
 
-Ce guide décrit ce que fait l’application aujourd’hui. Les points marqués **non testé** existent dans le code mais n’ont pas été vérifiés par le projet en conditions réelles (par exemple les versions macOS, ou RDP face à un vrai serveur Windows).
+Ce guide décrit ce que fait l’application aujourd’hui. Les points marqués **non testé** existent dans le code mais n’ont pas été vérifiés par le projet en conditions réelles (par exemple les versions macOS ou la passerelle RDS de RDP).
 
 ## Sommaire
 
