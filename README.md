@@ -33,7 +33,7 @@ McFlyConnect started as a fork of [MobaRust](https://github.com/OthmaneBlial/Mob
 
 RDP is **experimental** and has not been tested against a real Windows server yet. Its helper is included in every published package. VNC is experimental too.
 
-<img src="docs/screenshots/vault-light.png" alt="McFlyConnect in the light theme with the Credential vault dialog open: credential reference, masked secret, Encrypted portable vault as storage backend, and SSH private key import" width="100%" />
+<img src="docs/screenshots/vault-light.png" alt="McFlyConnect in the light theme with the Credential vault dialog open: credential reference, masked secret, storage backend, and SSH private key import" width="100%" />
 
 ## McFlyConnect vs MobaRust
 
@@ -43,7 +43,7 @@ McFlyConnect was built on the MobaRust base, but it has been deeply modified, in
 | --- | --- | --- |
 | SSH, SFTP, tunnels, X11 forwarding, Telnet, serial, VNC, local terminals | Yes | Inherited |
 | Known-hosts checking, MobaXterm and OpenSSH import | Yes | Inherited |
-| Credential vault | Encrypted vault by default; the operating-system keyring remains an advanced option | Encrypted vault (Argon2id, AES-256-GCM) with automatic lock; SSH private keys can be stored in it (`vault:<reference>`) |
+| Credential vault | Platform keyring, plus an encrypted portable vault in portable mode | Encrypted vault (Argon2id, AES-256-GCM) with automatic lock; SSH private keys can be stored in it (`vault:<reference>`) |
 | RDP | Experimental, kept out of installers | Experimental; certificate pinning, and the helper is included in every package |
 | Sidebar sections | Folders | Collapsible sections with drag and drop and per-session icons |
 | Full export and import (sessions, sections, settings, snippets, macros, and the vault's keys and secrets) in one encrypted package, which makes changing computers easier | Partial: sessions and settings can be exported and imported as two separate JSON files, without secrets (snippets and macros are not part of them) | One encrypted `.mcfpkg` package with everything, secrets included |
@@ -60,7 +60,7 @@ The full model is in the [threat model](docs/security/threat-model.md). In short
 - **SSH host keys**: an unknown server is never trusted silently. You compare its fingerprint and choose to trust it; a changed key is refused.
 - **Vault**: the encrypted vault is the default way to keep secrets (AES-256-GCM, key derived from your passphrase by Argon2id); it locks itself after inactivity and its key is wiped from memory. The operating-system keyring is an advanced, not recommended option.
 - **Encrypted package**: `.mcfpkg` files use the same scheme (Argon2id and AES-256-GCM), with their own password.
-- **No automatic update**: the application never downloads or installs an update; it can only tell you that a new version exists (can be turned off). That check is a single HTTPS request to `api.github.com` carrying only the version number, at most once a day.
+- **No automatic update**: the application never downloads or installs an update; it can only tell you that a new version exists. By default it checks once at launch (at most every 24 hours, a single HTTPS request to `api.github.com` carrying only the version number); you can turn this off and use the manual **Check for updates now** button. Beta versions are only offered if you tick **Include pre-releases (beta)** (off by default).
 - **Isolated helpers**: RDP and VNC run in separate helper processes. Secrets reach them through a native channel, not through the interface.
 
 ### Past advisory: RUSTSEC-2023-0071 (fixed)
@@ -76,7 +76,7 @@ The up-to-date status is in [SECURITY.md](SECURITY.md) and in the [dependency au
 ## Using the vault
 
 1. **Create the vault.** The vault is the default way to keep secrets: at the first launch, McFlyConnect offers to create it. Choose a passphrase of at least 12 characters and click **Create vault**. The vault is a single file protected by that passphrase; copy it to another computer to move it (same passphrase). **If you lose the passphrase, your secrets are lost: export a package regularly.** The operating-system keyring (Keychain, Credential Manager or Secret Service) remains an advanced, not recommended option, and a migration moves the secrets it holds into the vault.
-2. **Add a secret.** Open **Credential vault**. Type a reference of your choice (letters, numbers, dots, dashes and underscores), for example `web-prod`, type the secret, pick the **Storage backend** (**Encrypted portable vault**) and click **Save secret**. Secrets are write-only: stored values are never shown again, you can only replace them or use **Delete reference**. For an SSH key, give the key file path under **SSH private key file** and click **Import key file into vault**; it is stored under the reference above.
+2. **Add a secret.** Open **Credential vault**. Type a reference of your choice (letters, numbers, dots, dashes and underscores), for example `web-prod`, type the secret, check the **Storage backend** (**Encrypted vault (recommended)**, the default) and click **Save secret**. Secrets are write-only: stored values are never shown again, you can only replace them or use **Delete reference**. For an SSH key, give the key file path under **SSH private key file** and click **Import key file into vault**; it is stored under the reference above.
 3. **Use it in a session.** For a key, set the session's private key path to `vault:<reference>`, for example `vault:deploy-key`. For a password, enter the reference as the vault password reference.
 4. **Lock and unlock.** The padlock at the top (or **Lock vault**) releases the key from memory; the vault also locks itself after 15 minutes of inactivity by default (configurable). Unlocking asks for the passphrase again.
 5. **Back up.** Use **Export package…** (with a package password) to save sessions and secrets in a `.mcfpkg` file, and **Import package…** to restore them. Exporting needs an unlocked vault.

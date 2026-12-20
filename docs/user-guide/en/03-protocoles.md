@@ -55,7 +55,7 @@ If the display cannot be reached, McFlyConnect shows "The X11 display is unavail
 
 For an SSH session, the files of the server are shown in a panel docked beside the terminal (toggle it with **Files beside terminal**), and in full in the **Files** tab. The Files tab acts on the SSH session currently selected.
 
-- **Navigate**: click folders; use **Parent directory**, **Home folder** and **Refresh directory**.
+- **Navigate**: click folders; use **Parent directory** (it keeps working after an error), **Home folder** and **Refresh directory**. The current absolute path is shown above the list; in the **Files** tab it is an editable field: type a path and press Enter.
 - **Download**: use the download button of a file, or **Download directory** on a folder.
 - **Upload**: **Upload files** or **Upload folder**, or drag files and folders from your computer into the panel (**Drop files or folders to upload with SFTP**).
 - **Manage**: **New folder**, rename, delete (only empty directories can be deleted), change permissions, copy the path.

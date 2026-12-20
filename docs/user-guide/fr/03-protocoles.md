@@ -55,7 +55,7 @@ Si l’affichage est inaccessible, McFlyConnect indique « L’affichage X11 est
 
 Pour une session SSH, les fichiers du serveur s’affichent dans un panneau accolé au terminal (affichez-le ou masquez-le avec **Fichiers à côté du terminal**), et en grand dans l’onglet **Fichiers**. L’onglet Fichiers agit sur la session SSH actuellement sélectionnée.
 
-- **Naviguer** : cliquez sur les dossiers ; utilisez **Dossier parent**, **Dossier personnel** et **Actualiser le dossier**.
+- **Naviguer** : cliquez sur les dossiers ; utilisez **Dossier parent** (qui fonctionne encore après une erreur), **Dossier personnel** et **Actualiser le dossier**. Le chemin absolu courant s’affiche au-dessus de la liste ; dans l’onglet **Fichiers**, c’est un champ modifiable : saisissez un chemin et validez avec Entrée.
 - **Télécharger** : utilisez le bouton de téléchargement d’un fichier, ou **Télécharger le dossier** sur un dossier.
 - **Envoyer** : **Envoyer des fichiers** ou **Envoyer un dossier**, ou faites glisser des fichiers et dossiers de votre ordinateur dans le panneau (**Déposez des fichiers ou des dossiers pour les envoyer par SFTP**).
 - **Gérer** : **Nouveau dossier**, renommer, supprimer (seuls les dossiers vides peuvent l’être), changer les permissions, copier le chemin.
