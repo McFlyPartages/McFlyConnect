@@ -3,6 +3,7 @@
 export const en = {
   "--open-group \"{name}\" does not match any session group.": "--open-group \"{name}\" does not match any session group.",
   "--open-group \"{name}\" matches several groups: {paths}. Use the full path, for example \"{first}\".": "--open-group \"{name}\" matches several groups: {paths}. Use the full path, for example \"{first}\".",
+  "(pre-release)": "(pre-release)",
   "{connected}/{total} connected": "{connected}/{total} connected",
   "{count, plural, one {# action} other {# actions}}": "{count, plural, one {# action} other {# actions}}",
   "{count, plural, one {# active} other {# active}}": "{count, plural, one {# active} other {# active}}",
@@ -515,6 +516,7 @@ export const en = {
   "Imported {count, plural, one {# session} other {# sessions}}{skipped}.": "Imported {count, plural, one {# session} other {# sessions}}{skipped}.",
   "Imported atomically: all or nothing": "Imported atomically: all or nothing",
   "Importing…": "Importing…",
+  "Include pre-releases (beta)": "Include pre-releases (beta)",
   "Input paused": "Input paused",
   "Input starts when you enable broadcast.": "Input starts when you enable broadcast.",
   "Input was not sent: {count, plural, one {# selected terminal is} other {# selected terminals are}} not ready.": "Input was not sent: {count, plural, one {# selected terminal is} other {# selected terminals are}} not ready.",

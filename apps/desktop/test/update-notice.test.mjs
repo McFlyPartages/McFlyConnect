@@ -6,7 +6,13 @@ const url = "https://github.com/McFlyPartages/McFlyConnect/releases/tag/v0.3.1";
 const available = { status: "available", current: "0.3.0", latest: "0.3.1", url, published: "2026-12-20", ignored: false };
 
 // Banner: shown for a newer release only.
-assert.deepEqual(bannerOffer(available), { latest: "0.3.1", url, published: "2026-12-20" });
+assert.deepEqual(bannerOffer(available), { latest: "0.3.1", url, published: "2026-12-20", prerelease: false });
+// A pre-release is flagged so that the banner can say so; the flag is only true when the native side says so.
+const beta = { ...available, latest: "2026.12.1-beta.1", url: url.replace("v0.3.1", "v2026.12.1-beta.1"), prerelease: true };
+assert.deepEqual(bannerOffer(beta), { latest: "2026.12.1-beta.1", url: beta.url, published: "2026-12-20", prerelease: true });
+assert.equal(bannerOffer({ ...beta, prerelease: "yes" })?.prerelease, false);
+assert.equal(bannerOffer({ ...beta, ignored: true }), null, "ignoring is per version");
+assert.equal(bannerOffer(beta, "2026.12.1-beta.1"), null);
 assert.equal(bannerOffer(null), null);
 assert.equal(bannerOffer(undefined), null);
 assert.equal(bannerOffer({ status: "upToDate", current: "0.3.0" }), null);
