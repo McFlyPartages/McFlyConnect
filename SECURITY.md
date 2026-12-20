@@ -1,6 +1,6 @@
 # Security policy
 
-McFlyConnect is a desktop preview, derived from MobaRust (Apache-2.0). The
+McFlyConnect is a desktop preview. It started as a fork of MobaRust (Apache-2.0) and is now an independent project. The
 latest source and latest platform installer can differ; report the exact
 version, OS, architecture, and affected workflow. Older previews are not
 promised backported fixes.
@@ -43,7 +43,7 @@ acknowledgement within about a week, not a fixed response time.
   experimental regardless.
 * **Update notification (network).** The application never downloads or installs
   an update and never launches a downloaded program; it can only tell you that a
-  newer version exists (it can be turned off in Settings). When on, it sends at
+  newer version exists. The check is on by default at launch; it can be turned off in Settings, and beta versions are only offered if "Include pre-releases (beta)" is ticked (off by default). When on, it sends at
   most one HTTPS `GET` a day (and one per click on "Check for updates now") to
   `api.github.com`, with `User-Agent: McFlyConnect/<version>` and no other
   identifier. The request is made by the native side (the webview CSP is
@@ -52,7 +52,7 @@ acknowledgement within about a week, not a fixed response time.
   only a validated version number and date are displayed: the link to the
   release page is rebuilt by the application from a validated tag, never copied
   from the answer.
-* Passwords for exported packages (`.mcfpkg`) and for the portable vault must
+* Passwords for exported packages (`.mcfpkg`) and the passphrase of the vault must
   be at least 12 characters when they are created; older, shorter ones remain
   readable.
 * Vendored SSH crates (`vendor/russh*`, `vendor/ssh-key`) are not covered by the

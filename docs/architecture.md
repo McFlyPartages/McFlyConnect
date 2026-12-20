@@ -22,7 +22,7 @@ uses synthetic state; a working preview alone does not prove native behavior.
 | `crates/mcflyconnect-core` | Secret-free session/settings/snippet/macro/audit models; connection/transfer state transitions; terminal batching |
 | `crates/mcflyconnect-ssh` | russh transport, per-hop trust/authentication, PTY channels, SFTP/SCP, forwarding, bounded remote editing/monitoring, X11 channels |
 | `crates/mcflyconnect-store` | Versioned atomic persistence; OpenSSH and profile import/export; validation and corruption refusal |
-| `crates/mcflyconnect-vault` | Native OS credential store and separate Argon2id/AES-GCM portable vault; zeroizing secret material |
+| `crates/mcflyconnect-vault` | Argon2id/AES-GCM encrypted vault (the default secret store) and the operating-system credential store (advanced option); zeroizing secret material |
 | `crates/mcflyconnect-network` | Bounded DNS/TCP/scan/ping/traceroute primitives |
 | `crates/mcflyconnect-telnet` | Plaintext Telnet negotiation, transport, and lifecycle |
 | `crates/mcflyconnect-serial` | Serial configuration, transport, and recoverable device loss |

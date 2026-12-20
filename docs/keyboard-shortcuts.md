@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-MobaRust keeps shortcuts in the typed, secret-free application settings. They
+McFlyConnect keeps shortcuts in the typed, secret-free application settings. They
 can be edited in **Settings → Keyboard shortcuts**, imported/exported with the
 settings document, and reset to the defaults without affecting sessions or the
 credential vault.
@@ -61,7 +61,7 @@ are explicit: `Ctrl`, `Alt`, `Shift`, `Tab`, `Escape`, `Enter`, `Backspace`,
 ASCII letter/digit. Tokens are separated with `+`, for example
 `Mod+Shift+ArrowRight`.
 
-MobaRust rejects malformed shortcuts, repeated modifiers, contradictory
+McFlyConnect rejects malformed shortcuts, repeated modifiers, contradictory
 `Mod+Ctrl` combinations, and effective collisions. Modifier order and letter
 case do not create a second usable shortcut, so those forms are also treated
 as collisions.

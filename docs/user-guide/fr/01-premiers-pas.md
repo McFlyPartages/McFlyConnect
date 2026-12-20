@@ -8,11 +8,13 @@ Les installateurs sont publiés sur la [page des versions](https://github.com/Mc
 
 | Système | Format | Remarques |
 | --- | --- | --- |
-| Windows, 64 bits | Installateur (`.exe`) | Non signé : Windows peut afficher un avertissement. |
+| Windows, 64 bits | Installateur (`.exe`) et `.msi` | Non signé : Windows peut afficher un avertissement. |
 | Debian et Ubuntu, x64 | `.deb` | |
 | Autres Linux, x64 | AppImage | Rendez-le exécutable (`chmod +x`) puis lancez-le. |
-| Fedora et autres systèmes RPM | `.rpm` | Non publié par le workflow de publication : à construire vous-même. Pour `dnf`, le paquet s’appelle `mc-fly-connect`. |
-| macOS | `.dmg` | Construit par le workflow de publication hérité, **non testé** par McFlyConnect. |
+| Fedora et autres systèmes RPM | `.rpm` | Publié avec chaque version, préversions comprises. Pour `dnf`, le paquet s’appelle `mc-fly-connect`. |
+| macOS | `.dmg` | Construit par le workflow de publication, **non testé** par McFlyConnect. |
+
+Les versions sont numérotées `AA.M.N` (par exemple `26.12.0`, voir le [versionnement](../../release/versioning.md)) ; une préversion (`-beta.N`) ne contient que le `.rpm`. Chaque version comporte un fichier `SHA256SUMS.txt` pour vérifier votre téléchargement (voir le [README](../../../README.fr.md#téléchargement)).
 
 Pour compiler depuis les sources ou construire un RPM, voir [Installation dans le README](../../../README.fr.md#installation). Le helper RDP est inclus dans les paquets, mais RDP est expérimental (voir [Protocoles](03-protocoles.md#rdp-expérimental)).
 
@@ -22,6 +24,8 @@ Au premier lancement, la barre latérale affiche un panneau **Ajoutez vos serveu
 
 - **Importer depuis MobaXterm** et **Importer une configuration OpenSSH** reprennent vos sessions existantes (voir [Sessions et sections](02-sessions-et-sections.md#importer-des-sessions)).
 - **Connectez-vous à un serveur** ouvre la connexion rapide.
+
+Au premier lancement, McFlyConnect propose aussi de créer votre coffre chiffré (voir [Le coffre](04-coffre.md#créer-le-coffre)) ; **Plus tard** le reporte.
 
 Vous pouvez aussi ouvrir un terminal local à tout moment avec **Nouveau terminal**.
 
@@ -40,9 +44,9 @@ Les diagnostics réseau et l’historique d’audit ne sont pas couverts par ce 
 
 La connexion rapide ouvre une nouvelle connexion sans session enregistrée. Ouvrez-la avec le bouton **Connexion rapide** ou avec le raccourci affiché dessus (par défaut `Ctrl+K`).
 
-1. Choisissez le **Protocol** : **SSH**, **Telnet · non chiffré**, **RDP · expérimental**, **VNC · expérimental** ou **Périphérique série**.
+1. Choisissez le **Protocole** : **SSH**, **Telnet · non chiffré**, **RDP · expérimental**, **VNC · expérimental** ou **Périphérique série**.
 2. Renseignez l’hôte, le port et l’utilisateur. Vous pouvez aussi coller un lien comme `ssh://admin@192.0.2.10:22` dans **Raccourci SSH ou URI de connexion** puis cliquer sur **Appliquer** ; les liens `ssh://`, `telnet://`, `rdp://` et `vnc://` sont acceptés.
-3. Pour SSH, choisissez l’**Authentication** : **Mot de passe ou code à usage unique** (saisi quand le serveur le demande, jamais enregistré), **Fichier de clé privée**, **Agent SSH**, **Mot de passe enregistré dans le coffre** ou **Réponse à usage unique enregistrée dans le coffre**.
+3. Pour SSH, choisissez l’**Authentification** : **Mot de passe ou code à usage unique** (saisi quand le serveur le demande, jamais enregistré), **Fichier de clé privée**, **Agent SSH**, **Mot de passe enregistré dans le coffre** ou **Réponse à usage unique enregistrée dans le coffre**.
 4. Ouvrez les **Options avancées** si vous avez besoin d’un hôte de rebond, d’une empreinte de clé d’hôte épinglée, d’un intervalle de maintien de connexion, de variables d’environnement ou de la redirection X11.
 5. Cliquez sur **Se connecter en SSH** (le bouton porte le nom du protocole : **Se connecter en Telnet**, **Se connecter en RDP**, **Se connecter en VNC**, **Se connecter au port série**). Si le serveur est nouveau, McFlyConnect vous demande d’abord de confirmer son empreinte (voir [Sécurité](08-securite-et-depannage.md#clés-dhôte)).
 6. Une fois connecté, McFlyConnect propose d’enregistrer la session (**Enregistrer cette session SSH sous**). Saisissez un nom pour la garder dans la barre latérale, ou laissez le champ vide pour passer.

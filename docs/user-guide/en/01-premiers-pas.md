@@ -8,11 +8,13 @@ Installers are published on the project's [Releases page](https://github.com/McF
 
 | System | Format | Notes |
 | --- | --- | --- |
-| Windows, 64-bit | Installer (`.exe`) | Not signed: Windows may show a warning. |
+| Windows, 64-bit | Installer (`.exe`) and `.msi` | Not signed: Windows may show a warning. |
 | Debian and Ubuntu, x64 | `.deb` | |
 | Other Linux, x64 | AppImage | Make it executable (`chmod +x`) and run it. |
-| Fedora and other RPM systems | `.rpm` | Not published by the release workflow: build it yourself. The package is named `mc-fly-connect` for `dnf`. |
-| macOS | `.dmg` | Built by the inherited release workflow, **not tested** by McFlyConnect. |
+| Fedora and other RPM systems | `.rpm` | Published with every release, pre-releases included. The package is named `mc-fly-connect` for `dnf`. |
+| macOS | `.dmg` | Built by the release workflow, **not tested** by McFlyConnect. |
+
+Versions are numbered `YY.M.N` (for example `26.12.0`, see [versioning](../../release/versioning.md)); a pre-release (`-beta.N`) only contains the `.rpm`. Every release has a `SHA256SUMS.txt` file to verify your download (see the [README](../../../README.md#download)).
 
 To build from source or to build an RPM, see [Install in the README](../../../README.md#install). The RDP helper is included in the packages, but RDP is experimental (see [Protocols](03-protocoles.md#rdp-experimental)).
 
@@ -22,6 +24,8 @@ The first time, the sidebar shows an **Add your servers** panel with three butto
 
 - **Import from MobaXterm** and **Import OpenSSH config** bring your existing sessions in (see [Sessions and sections](02-sessions-et-sections.md#import-sessions)).
 - **Connect to a server** opens Quick connect.
+
+At the first launch McFlyConnect also offers to create your encrypted vault (see [The vault](04-coffre.md#create-the-vault)); **Later** postpones it.
 
 You can also open a local terminal at any time with **New terminal**.
 

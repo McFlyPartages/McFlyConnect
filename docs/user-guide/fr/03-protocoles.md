@@ -17,7 +17,7 @@ Dans la connexion rapide, ou dans le champ **Méthode** de l’éditeur de sessi
 | Méthode | Ce qu’elle fait |
 | --- | --- |
 | **Agent SSH** / **Agent SSH local** | Utilise les clés déjà chargées dans votre agent SSH. |
-| **Fichier de clé privée** / **Chemin de la clé privée** | Utilise un fichier de clé (OpenSSH, PEM et PuTTY `.ppk`). Le fichier reste où il est. Si la clé a une phrase secrète, McFlyConnect la demande à la connexion, ou la lit dans le coffre si vous indiquez un **Vault name of the passphrase** / une **Référence d’identifiant de la phrase secrète**. |
+| **Fichier de clé privée** / **Chemin de la clé privée** | Utilise un fichier de clé (OpenSSH, PEM et PuTTY `.ppk`). Le fichier reste où il est. Si la clé a une phrase secrète, McFlyConnect la demande à la connexion, ou la lit dans le coffre si vous indiquez un **Nom de la phrase secrète dans le coffre** / une **Référence d’identifiant de la phrase secrète**. |
 | **Mot de passe enregistré dans le coffre** / **Référence du mot de passe du coffre** | Lit le mot de passe dans le [coffre](04-coffre.md) grâce à sa référence. |
 | **Mot de passe ou code à usage unique** | Vous le saisissez quand le serveur le demande. Il n’est pas enregistré. |
 | **Réponse à usage unique enregistrée dans le coffre** / **Réponse du coffre au clavier interactif** | Répond aux invites masquées du serveur avec un secret du coffre. |
@@ -40,7 +40,7 @@ La redirection X11 affiche sur votre ordinateur un programme graphique distant. 
 
 1. Dans la connexion rapide, ouvrez les **Options avancées**.
 2. Cochez **Activer la redirection X11 via SSH**.
-3. Dans **Local X11 display target**, indiquez où écoute votre serveur X, par exemple `tcp://127.0.0.1:6000` (sous Linux et macOS, un chemin de socket `unix:///…` est aussi accepté).
+3. Dans **Affichage X11 local (cible)**, indiquez où écoute votre serveur X, par exemple `tcp://127.0.0.1:6000` (sous Linux et macOS, un chemin de socket `unix:///…` est aussi accepté).
 4. Cochez éventuellement **N’autoriser qu’une seule connexion X11**.
 
 Si l’affichage est inaccessible, McFlyConnect indique « L’affichage X11 est indisponible. Vérifiez votre serveur X local. » La redirection X11 n’a pas été testée sur toutes les plateformes.
@@ -55,7 +55,7 @@ Si l’affichage est inaccessible, McFlyConnect indique « L’affichage X11 est
 
 Pour une session SSH, les fichiers du serveur s’affichent dans un panneau accolé au terminal (affichez-le ou masquez-le avec **Fichiers à côté du terminal**), et en grand dans l’onglet **Fichiers**. L’onglet Fichiers agit sur la session SSH actuellement sélectionnée.
 
-- **Naviguer** : cliquez sur les dossiers ; utilisez **Dossier parent**, **Dossier personnel** et **Actualiser le dossier**.
+- **Naviguer** : cliquez sur les dossiers ; utilisez **Dossier parent** (qui fonctionne encore après une erreur), **Dossier personnel** et **Actualiser le dossier**. Le chemin absolu courant s’affiche au-dessus de la liste ; dans l’onglet **Fichiers**, c’est un champ modifiable : saisissez un chemin et validez avec Entrée.
 - **Télécharger** : utilisez le bouton de téléchargement d’un fichier, ou **Télécharger le dossier** sur un dossier.
 - **Envoyer** : **Envoyer des fichiers** ou **Envoyer un dossier**, ou faites glisser des fichiers et dossiers de votre ordinateur dans le panneau (**Déposez des fichiers ou des dossiers pour les envoyer par SFTP**).
 - **Gérer** : **Nouveau dossier**, renommer, supprimer (seuls les dossiers vides peuvent l’être), changer les permissions, copier le chemin.
@@ -82,7 +82,7 @@ Choisissez **RDP · expérimental** dans la connexion rapide, puis renseignez l�
 - **Domaine** (facultatif).
 - **Mot de passe** : utilisé pour cette connexion uniquement, gardé en mémoire, jamais enregistré. Ou indiquez une **Référence d’identifiant** (voir plus bas).
 - **Certificat du serveur SHA-256** (facultatif) : Windows présente normalement un certificat auto-signé que McFlyConnect refuse. Connectez-vous une fois : l’erreur affiche l’empreinte du certificat ; collez-la ici pour faire confiance exactement à ce certificat.
-- **Profondeur de couleur** (16 ou 32 bits), largeur et hauteur, presse-papiers (Windows uniquement), reconnexion. L’audio n’est pas pris en charge.
+- **Profondeur de couleur** (16 ou 32 bits), largeur et hauteur, redirection du presse-papiers (uniquement quand McFlyConnect tourne lui-même sous Windows ; sous Linux elle est indisponible, et une étude de faisabilité figure dans [`docs/design/rdp-clipboard-linux.md`](../../design/rdp-clipboard-linux.md), non implémentée), reconnexion. L’audio n’est pas pris en charge.
 
 ### Les champs de passerelle (Passerelle Bureau à distance)
 
