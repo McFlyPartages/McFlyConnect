@@ -47,7 +47,7 @@ Si le paquet contient des secrets du coffre portable :
     - **Importer sans les secrets** : les sessions, sections, réglages, snippets et macros sont importés ; les secrets du paquet ne sont **pas** enregistrés. Les sessions importées gardent leurs références de coffre (par exemple `vault:homelab_cle`). À la fin, un message liste les références laissées de côté (des noms, jamais des valeurs) : définissez-les ensuite dans **Coffre d’identifiants**, ou réimportez le même paquet une fois le coffre créé ;
     - **Annuler**.
 
-Dans tous les cas, le fichier du paquet n’est pas modifié. Si vous importez de nouveau le même paquet, les sessions déjà présentes ne sont pas des conflits lorsqu’elles sont identiques, les secrets manquants sont écrits, et un secret que vous avez défini à la main entre-temps n’est remplacé que si vous choisissez **Remplacer**.
+Un secret du paquet qui porte le même nom qu’un secret différent que vous avez déjà ailleurs (par exemple dans le trousseau du système, d’avant le coffre) est aussi un conflit : rien n’est écrasé ni masqué si vous ne choisissez pas **Remplacer**. L’import ne supprime jamais rien du trousseau du système. Dans tous les cas, le fichier du paquet n’est pas modifié. Si vous importez de nouveau le même paquet, les sessions déjà présentes ne sont pas des conflits lorsqu’elles sont identiques, les secrets manquants sont écrits, et un secret que vous avez défini à la main entre-temps n’est remplacé que si vous choisissez **Remplacer**.
 
 ## Sauvegarder et changer d’ordinateur
 

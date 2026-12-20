@@ -603,6 +603,8 @@ impl Context {
             'c',
             "Package import without a vault: create vault and import, or import without secrets; failed import removes the new vault",
             &[
+                "an_import_never_shadows_a_keyring_secret_with_a_vault_entry_of_the_same_name_unless_asked",
+                "keyring_secrets_survive_every_kind_of_import",
                 "import_without_secrets_works_without_a_vault_and_reports_the_references_left_out",
                 "import_without_secrets_is_all_or_nothing",
                 "a_second_import_after_the_vault_exists_writes_missing_secrets_and_asks_before_overwriting",

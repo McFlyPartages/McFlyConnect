@@ -415,6 +415,16 @@ async function putSecret(credentialId: string, secret: string, backend?: VaultBa
   }
 }
 
+/** Native file chooser for a path field: only the chosen path comes back (null if cancelled or in the preview). */
+async function pickLocalFile(purpose: "privateKey" | "knownHosts"): Promise<string | null> {
+  if (!IS_TAURI) return null;
+  try {
+    return await invoke<string | null>("local_pick_file", { purpose });
+  } catch {
+    return null;
+  }
+}
+
 async function openExternalUrl(url: string): Promise<void> {
   if (await confirmExternalUrl(url)) window.open(url, "_blank", "noopener,noreferrer");
 }
@@ -2769,11 +2779,15 @@ function App() {
     const references = allCredentialRefs(savedSessions);
     let pending: string[] = [];
     if (references.length > 0) {
+      // The keyring can take a while to answer (system prompt): say so when the user asked.
+      if (manual) setSessionNotice(t("Looking for secrets in the keyring…"));
       try {
         pending = await invoke<string[]>("vault_migration_pending", { credentialIds: references });
       } catch (error) {
         if (manual) setConnectionError(t("Could not look for secrets to migrate: {error}", { error: nativeError(error) }));
         return;
+      } finally {
+        if (manual) setSessionNotice(null);
       }
     }
     if (manual || shouldOfferMigration(settings.general.secretBackend ?? "portable", portableStatusRef.current, pending.length, false)) setMigrationPending(pending);
@@ -6505,7 +6519,7 @@ function CredentialVaultModal({ sessions, portableVaultStatus, defaultBackend, o
     </div>
     <div className="credential-modal-body">
       <label>{t("SSH private key file")} <span className="optional">{t("optional · import into the reference above")}</span>
-        <input value={keyFilePath} onChange={(event) => setKeyFilePath(event.target.value)} placeholder="~/.ssh/id_ed25519" autoComplete="off" />
+        <span className="path-field"><input value={keyFilePath} onChange={(event) => setKeyFilePath(event.target.value)} placeholder="~/.ssh/id_ed25519" autoComplete="off" /><button type="button" className="outline-button" onClick={() => void pickLocalFile("privateKey").then((path) => { if (path) setKeyFilePath(path); })}>{t("Browse…")}</button></span>
         <small>{t("The file is read natively and stored in the selected backend (prefer the encrypted portable vault: system keyrings limit entry size). Then set the session's key path to vault:<reference>.")}</small>
       </label>
       <div><button type="button" className="outline-button" onClick={() => void importKeyFile()} disabled={busy || !credentialId.trim() || !keyFilePath.trim() || (backend === "portable" && !portableReady)}><KeyRound size={13} /> {t("Import key file into vault")}</button></div>
@@ -7077,7 +7091,7 @@ function SessionEditor({ session, savedAccent, savedRunWithoutAsking, onClose, o
             </label>
             {authKind === "privateKey" && <label className="quick-connect-wide">
               {t("Private key path or reference")}
-              <input value={keyRef} onChange={(event) => setKeyRef(event.target.value)} placeholder={t("path or approved key reference")} />
+              <span className="path-field"><input value={keyRef} onChange={(event) => setKeyRef(event.target.value)} placeholder={t("path or approved key reference")} /><button type="button" className="outline-button" onClick={() => void pickLocalFile("privateKey").then((path) => { if (path) setKeyRef(path); })}>{t("Browse…")}</button></span>
               <small><Trans id={msg("Only this non-secret path crosses IPC. The key file is never opened by the editor. Use {reference} for a key stored in a credential vault.")} values={{ reference: <code>vault:reference</code> }} /></small>
             </label>}
             {(authKind === "password" || authKind === "keyboardInteractive" || authKind === "privateKey") && <label className="quick-connect-wide">
@@ -7620,7 +7634,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                       <>
                         <label className="quick-connect-wide">
                           {t("Private key path")}
-                          <input required value={keyPath} onChange={(event) => setKeyPath(event.target.value)} placeholder="~/.ssh/id_ed25519" />
+                          <span className="path-field"><input required value={keyPath} onChange={(event) => setKeyPath(event.target.value)} placeholder="~/.ssh/id_ed25519" /><button type="button" className="outline-button" onClick={() => void pickLocalFile("privateKey").then((path) => { if (path) setKeyPath(path); })}>{t("Browse…")}</button></span>
                           <small>{t("OpenSSH, PEM and PuTTY .ppk keys. The file stays where it is.")}</small>
                         </label>
                         <label className="quick-connect-wide">
@@ -7660,7 +7674,7 @@ function QuickConnectDialog({ error, onClose, onServiceIconChange, onConnectSsh,
                     )}
                     <label className="quick-connect-wide">
                       {t("Known hosts file")} <span className="optional">{t("optional")}</span>
-                      <input value={knownHostsPath} onChange={(event) => setKnownHostsPath(event.target.value)} placeholder="/path/to/known_hosts" />
+                      <span className="path-field"><input value={knownHostsPath} onChange={(event) => setKnownHostsPath(event.target.value)} placeholder="/path/to/known_hosts" /><button type="button" className="outline-button" onClick={() => void pickLocalFile("knownHosts").then((path) => { if (path) setKnownHostsPath(path); })}>{t("Browse…")}</button></span>
                       <small>{t("Leave empty to review the server's key yourself the first time.")}</small>
                     </label>
                     <label className="quick-connect-wide">

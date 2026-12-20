@@ -60,7 +60,7 @@ To change a secret, enter the same reference with a new secret and save. To remo
 ## Add an SSH key
 
 1. In **Credential vault**, type a **Credential reference**, for example `deploy-key`, and choose the backend.
-2. Under **SSH private key file**, enter the path of the key file (for example `~/.ssh/id_ed25519`).
+2. Under **SSH private key file**, enter the path of the key file (for example `~/.ssh/id_ed25519`), or click **Browse…** to choose it in the system file chooser (it opens in `~/.ssh` when that folder exists).
 3. Click **Import key file into vault**. The file is read by the application and stored under the reference. The original file is not modified; delete or protect it yourself if you wish.
 
 If the key itself has a passphrase, store that passphrase under another reference and give it in the session (see below), or leave it empty and McFlyConnect asks when you connect.
