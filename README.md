@@ -85,7 +85,7 @@ The up-to-date status is in [SECURITY.md](SECURITY.md) and in the [dependency au
 
 ### Download
 
-Installers are published on the [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) when a version is released. Versions look like `26.12.0` (see [versioning](docs/release/versioning.md)); a pre-release (`-beta.N`) only contains the RPM. Each release contains:
+Installers are published on the [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) when a version is released. Versions look like `26.12.0` (see [versioning](docs/release/versioning.md)); a pre-release only contains the package of its label (`-beta.N`: the RPM, `-win.N`: the Windows installer). Each release contains:
 
 | System | Files |
 | --- | --- |

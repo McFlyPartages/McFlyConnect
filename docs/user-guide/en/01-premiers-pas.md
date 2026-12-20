@@ -14,7 +14,7 @@ Installers are published on the project's [Releases page](https://github.com/McF
 | Fedora and other RPM systems | `.rpm` | Published with every release, pre-releases included. The package is named `mc-fly-connect` for `dnf`. |
 | macOS | `.dmg` | Built by the release workflow, **not tested** by McFlyConnect. |
 
-Versions are numbered `YY.M.N` (for example `26.12.0`, see [versioning](../../release/versioning.md)); a pre-release (`-beta.N`) only contains the `.rpm`. Every release has a `SHA256SUMS.txt` file to verify your download (see the [README](../../../README.md#download)).
+Versions are numbered `YY.M.N` (for example `26.12.0`, see [versioning](../../release/versioning.md)); a pre-release only contains the package of its label (`-beta.N`: the `.rpm`, `-win.N`: the Windows `.exe`). Every release has a `SHA256SUMS.txt` file to verify your download (see the [README](../../../README.md#download)).
 
 To build from source or to build an RPM, see [Install in the README](../../../README.md#install). The RDP helper is included in the packages, but RDP is experimental (see [Protocols](03-protocoles.md#rdp-experimental)).
 

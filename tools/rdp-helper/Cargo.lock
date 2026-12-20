@@ -2097,7 +2097,7 @@ dependencies = [
 
 [[package]]
 name = "mcflyconnect-remote-desktop"
-version = "26.12.1-beta.1"
+version = "26.12.1-win.1"
 dependencies = [
  "serde",
  "serde_json",

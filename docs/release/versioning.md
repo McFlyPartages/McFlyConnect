@@ -13,14 +13,15 @@ McFlyConnect uses calendar versioning with a two-digit year: **`YY.M.N`**.
 - Assumption: `N` restarts at `0` for the first release of each new month (`27.1.0` follows `26.12.7`).
 - **No leading zero in any component.** Write `27.1.0`, never `27.01.0` or `26.12.00`: semver (which Cargo, Tauri and npm require) rejects them. A month above 12 and a year below 26 are refused by the tooling.
 - Git tags are the version prefixed by `v`: `v26.12.0`.
-- Pre-releases add a semver suffix `-beta.K` (also `-alpha.K` or `-rc.K`), with `K` starting at 1 and no leading zero: `26.12.1-beta.1`, tag `v26.12.1-beta.1`. A pre-release sorts before its final version.
+- Pre-releases add a semver suffix `-<label>.K`, with `K` starting at 1 and no leading zero. Only two labels exist (any other is refused): `beta` and `win` (see below). Examples: `26.12.1-beta.1`, `26.12.1-win.1`; tag `v26.12.1-win.1`. A pre-release sorts before its final version, and semver compares labels alphabetically: `26.12.1-win.1` > `26.12.1-beta.1` > `26.12.0`, and `26.12.1` > `26.12.1-win.1`.
 
 | Example | Meaning |
 | --- | --- |
 | `26.12.0` | first release of December 2026 |
 | `26.12.1` | second release of December 2026 |
 | `27.1.0` | first release of January 2027 (counter back to 0) |
-| `26.12.1-beta.1` | first beta of `26.12.1` |
+| `26.12.1-beta.1` | first beta of `26.12.1` (Linux RPM only) |
+| `26.12.1-win.1` | first Windows test build of `26.12.1` (NSIS installer only) |
 
 The in-app update notice compares versions with semver, so `26.12.0` is newer than the former `0.3.0`, `26.12.10` is newer than `26.12.9`, and a pre-release is never offered to users of a stable version.
 
@@ -41,15 +42,16 @@ The two helpers (`mcflyconnect-rdp-helper`, `mcflyconnect-vnc-helper`) and the f
 ### What a tag publishes
 
 - **Stable tag** (no `-` in it, for example `v26.12.0`): Windows `.exe` and `.msi`, Linux `.deb`, AppImage and `.rpm`, macOS `.dmg` (untested), `SHA256SUMS.txt` and one checksum file per platform. The GitHub release is a normal one (neither draft nor pre-release), so it is the "latest release" seen by the GitHub API and by the update notice.
-- **Pre-release tag** (a `-` in it, for example `v26.12.1-beta.1`): only the Linux `.rpm` and its checksums, published as a pre-release.
+- **Pre-release tag** (a `-` in it): the label chooses the packages, published as a pre-release with `SHA256SUMS.txt`. `-beta.K` (for example `v26.12.1-beta.1`) builds only the Linux `.rpm`; `-win.K` (for example `v26.12.1-win.1`) builds only the Windows NSIS installer `McFlyConnect_<version>_x64-setup.exe`. **There is no MSI in a pre-release**: Tauri only accepts numeric pre-release identifiers for an MSI version. A tag with any other label fails the plan step.
 - The experimental RDP helper is built and included in every package.
-- To build more (or fewer) packages without rewriting the workflow: start the workflow by hand with the `packages` input (`auto`, `all`, `rpm-only`), or set the repository variable `PRERELEASE_PACKAGES` (`all` or `rpm-only`) to change what pre-release tags build.
+- To build more (or fewer) packages without rewriting the workflow: start the workflow by hand with the `packages` input (`auto`, `all`, `rpm-only`, `windows-only`), or set the repository variable `PRERELEASE_PACKAGES` (`all`, `rpm-only` or `windows-only`) to change what pre-release tags build.
 
 ### Publishing a version, step by step
 
 1. Choose the version (`YY.M.N`, counter +1, back to 0 in a new month, or `…-beta.K`).
 2. On a branch: `cargo xtask set-version 26.12.1` (add `--dry-run` to preview), then `cargo xtask check-version`.
 3. Update the documentation and `docs/release/release-notes.md` if needed, run the checks, open a pull request and merge it.
+   - **Targeted test builds** need no GitHub access beyond pushing a tag: tag `-beta.K` to get only the RPM, `-win.K` to get only the Windows installer.
 4. On the merged `main`, create the tag: `git tag v26.12.1 && git push origin v26.12.1`. The workflow checks that the tag equals the version in every file, runs the audits and tests, builds, and publishes.
 5. Follow the workflow in GitHub Actions; check the release page and the checksums.
 
@@ -75,14 +77,15 @@ McFlyConnect utilise un versionnement calendaire avec l'année sur deux chiffres
 - Hypothèse : `N` repart à `0` à la première version de chaque nouveau mois (`27.1.0` suit `26.12.7`).
 - **Aucun zéro initial dans aucun composant.** Écrivez `27.1.0`, jamais `27.01.0` ni `26.12.00` : semver (exigé par Cargo, Tauri et npm) les rejette. Un mois supérieur à 12 et une année inférieure à 26 sont refusés par l'outillage.
 - Les tags Git sont la version précédée de `v` : `v26.12.0`.
-- Les préversions ajoutent un suffixe semver `-beta.K` (ou `-alpha.K`, `-rc.K`), `K` commençant à 1 sans zéro initial : `26.12.1-beta.1`, tag `v26.12.1-beta.1`. Une préversion est classée avant sa version finale.
+- Les préversions ajoutent un suffixe semver `-<label>.K`, `K` commençant à 1 sans zéro initial. Il n'existe que deux labels (tout autre est refusé) : `beta` et `win` (voir plus bas). Exemples : `26.12.1-beta.1`, `26.12.1-win.1` ; tag `v26.12.1-win.1`. Une préversion est classée avant sa version finale, et semver compare les labels par ordre alphabétique : `26.12.1-win.1` > `26.12.1-beta.1` > `26.12.0`, et `26.12.1` > `26.12.1-win.1`.
 
 | Exemple | Signification |
 | --- | --- |
 | `26.12.0` | première version de décembre 2026 |
 | `26.12.1` | deuxième version de décembre 2026 |
 | `27.1.0` | première version de janvier 2027 (compteur remis à 0) |
-| `26.12.1-beta.1` | première bêta de `26.12.1` |
+| `26.12.1-beta.1` | première bêta de `26.12.1` (RPM Linux seul) |
+| `26.12.1-win.1` | première version de test Windows de `26.12.1` (installateur NSIS seul) |
 
 La notification de mise à jour compare les versions en semver : `26.12.0` est plus récente que l'ancienne `0.3.0`, `26.12.10` plus récente que `26.12.9`, et une préversion n'est jamais proposée aux utilisateurs d'une version stable.
 
@@ -103,15 +106,16 @@ Les deux helpers (`mcflyconnect-rdp-helper`, `mcflyconnect-vnc-helper`) et la cr
 ### Ce que publie un tag
 
 - **Tag stable** (sans `-`, par exemple `v26.12.0`) : Windows `.exe` et `.msi`, Linux `.deb`, AppImage et `.rpm`, macOS `.dmg` (non testé), `SHA256SUMS.txt` et un fichier de sommes par plateforme. La release GitHub est normale (ni brouillon ni préversion) : c'est la « dernière version » vue par l'API GitHub et par la notification de mise à jour.
-- **Tag de préversion** (avec un `-`, par exemple `v26.12.1-beta.1`) : uniquement le `.rpm` Linux et ses sommes de contrôle, publiés en préversion.
+- **Tag de préversion** (avec un `-`) : le suffixe choisit les paquets, publiés en préversion avec `SHA256SUMS.txt`. `-beta.K` (par exemple `v26.12.1-beta.1`) ne construit que le `.rpm` Linux ; `-win.K` (par exemple `v26.12.1-win.1`) ne construit que l'installateur Windows NSIS `McFlyConnect_<version>_x64-setup.exe`. **Il n'y a pas de MSI en préversion** : Tauri n'accepte que des identifiants de préversion numériques pour une version MSI. Un tag avec un autre suffixe fait échouer l'étape de plan.
 - Le helper RDP expérimental est construit et inclus dans tous les paquets.
-- Pour construire plus (ou moins) de paquets sans réécrire le workflow : lancez le workflow à la main avec l'entrée `packages` (`auto`, `all`, `rpm-only`), ou définissez la variable de dépôt `PRERELEASE_PACKAGES` (`all` ou `rpm-only`) pour changer ce que construisent les tags de préversion.
+- Pour construire plus (ou moins) de paquets sans réécrire le workflow : lancez le workflow à la main avec l'entrée `packages` (`auto`, `all`, `rpm-only`, `windows-only`), ou définissez la variable de dépôt `PRERELEASE_PACKAGES` (`all`, `rpm-only` ou `windows-only`) pour changer ce que construisent les tags de préversion.
 
 ### Publier une version, pas à pas
 
 1. Choisissez la version (`AA.M.N`, compteur +1, remis à 0 au changement de mois, ou `…-beta.K`).
 2. Sur une branche : `cargo xtask set-version 26.12.1` (ajoutez `--dry-run` pour prévisualiser), puis `cargo xtask check-version`.
 3. Mettez à jour la documentation et `docs/release/release-notes.md` si besoin, lancez les contrôles, ouvrez une demande de fusion et fusionnez-la.
+   - **Tests ciblés** : aucun accès GitHub n'est nécessaire à part pousser un tag : `-beta.K` pour n'obtenir que le RPM, `-win.K` pour n'obtenir que l'installateur Windows.
 4. Sur `main` à jour, créez le tag : `git tag v26.12.1 && git push origin v26.12.1`. Le workflow vérifie que le tag égale la version de tous les fichiers, lance les audits et les tests, construit et publie.
 5. Suivez le workflow dans GitHub Actions ; vérifiez la page de la release et les sommes de contrôle.
 

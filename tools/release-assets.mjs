@@ -18,15 +18,18 @@ if (process.argv[2] === 'check-version') {
   if (!['windows-x64', 'linux-x64', 'macos-arm64', 'macos-x64'].includes(platform)) throw new Error('Unknown platform');
   // "all": every package of the platform. "rpm-only": pre-releases publish only the Linux RPM.
   const prerelease = config.version.includes('-');
-  const mode = process.env.RELEASE_PACKAGES || (prerelease ? 'rpm-only' : 'all');
-  if (!['all', 'rpm-only'].includes(mode)) throw new Error(`Unknown RELEASE_PACKAGES value: ${mode}`);
+  // The pre-release label chooses the packages: -win.K = Windows installer, anything else (-beta.K) = RPM.
+  const label = /-([a-z]+)\.\d+$/.exec(config.version)?.[1];
+  const mode = process.env.RELEASE_PACKAGES || (prerelease ? (label === 'win' ? 'windows-only' : 'rpm-only') : 'all');
+  if (!['all', 'rpm-only', 'windows-only'].includes(mode)) throw new Error(`Unknown RELEASE_PACKAGES value: ${mode}`);
   if (mode === 'rpm-only' && platform !== 'linux-x64') throw new Error('An rpm-only release builds linux-x64 only');
+  if (mode === 'windows-only' && platform !== 'windows-x64') throw new Error('A windows-only release builds windows-x64 only');
   // The experimental RDP helper ships in every package next to the VNC helper.
   const helperDir = 'apps/desktop/src-tauri/helpers';
   const suffix = platform.startsWith('windows') ? '.exe' : '';
   const helpers = ['vnc', 'rdp'].map(name => `mcflyconnect-${name}-helper${suffix}`);
   if (helpers.some(helper => !existsSync(join(helperDir, helper)))) throw new Error('Invalid helper staging: the VNC and RDP helpers are both required');
-  const extensions = mode === 'rpm-only' ? ['.rpm']
+  const extensions = mode === 'rpm-only' ? ['.rpm'] : mode === 'windows-only' ? ['.exe']
     : platform.startsWith('windows') ? ['.exe', '.msi'] : platform.startsWith('linux') ? ['.deb', '.AppImage', '.rpm'] : ['.dmg'];
   function walk(dir) {
     return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
@@ -43,7 +46,9 @@ if (process.argv[2] === 'check-version') {
   const rpmName = prerelease
     ? new RegExp(`^${escapeRegExp(config.productName)}-${core}[-~_.][A-Za-z0-9._~-]*-1\\.x86_64\\.rpm$`)
     : `${config.productName}-${config.version}-1.x86_64.rpm`;
+  // NSIS: McFlyConnect_<version>_x64-setup.exe, the Tauri 2 pattern (see docs/release/packaging.md).
   const expectedNames = mode === 'rpm-only' ? [rpmName]
+    : mode === 'windows-only' ? [`${stem}_x64-setup.exe`]
     : platform === 'windows-x64' ? [`${stem}_x64-setup.exe`, `${stem}_x64_en-US.msi`]
       : platform === 'linux-x64' ? [`${stem}_amd64.deb`, `${stem}_amd64.AppImage`, rpmName]
         : [`${stem}_${platform === 'macos-arm64' ? 'aarch64' : 'x64'}.dmg`];

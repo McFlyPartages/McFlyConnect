@@ -6,10 +6,10 @@ import { test } from 'node:test';
 import { checkVersions, setVersion, validateVersion } from './version.mjs';
 
 test('accepts YY.M.N and -beta.K, refuses leading zeros, bad months and malformed versions', () => {
-  for (const good of ['26.12.0', '26.12.1', '27.1.0', '26.12.10', '26.12.1-beta.1', '26.12.0-beta.1', '27.1.0-rc.2', '99.12.65535']) {
+  for (const good of ['26.12.0', '26.12.1', '27.1.0', '26.12.10', '26.12.1-beta.1', '26.12.0-beta.1', '26.12.1-win.1', '27.1.0-win.12', '99.12.65535']) {
     assert.doesNotThrow(() => validateVersion(good), good);
   }
-  for (const bad of ['27.01.0', '26.12.00', '26.12.01', '26.13.0', '26.0.1', '026.12.0', '2026.12.0', '25.12.0', '0.3.0', '26.12', '26.12.1-beta', '26.12.1-beta.0', '26.12.1-beta.01', '26.12.1+build', 'v26.12.0']) {
+  for (const bad of ['27.01.0', '26.12.00', '26.12.01', '26.13.0', '26.0.1', '026.12.0', '2026.12.0', '25.12.0', '0.3.0', '26.12', '26.12.1-beta', '26.12.1-beta.0', '26.12.1-beta.01', '26.12.1-win.01', '26.12.1-foo.1', '26.12.1-rc.2', '26.12.1-alpha.1', '26.12.1-win', '26.12.1-Win.1', '26.12.1+build', 'v26.12.0']) {
     assert.throws(() => validateVersion(bad), /Invalid version/, bad);
   }
 });
