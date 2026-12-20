@@ -999,14 +999,15 @@ async fn update_check_auto(
     settings: State<'_, Mutex<SettingsStore>>,
     updates: State<'_, Mutex<updates::UpdateStateStore>>,
 ) -> Result<Option<updates::CheckResult>, String> {
-    let enabled = settings
-        .lock()
-        .map_err(|_| "settings store lock poisoned".to_owned())?
-        .get()
-        .general
-        .check_updates;
+    let (enabled, prereleases) = {
+        let guard = settings
+            .lock()
+            .map_err(|_| "settings store lock poisoned".to_owned())?;
+        let general = &guard.get().general;
+        (general.check_updates, general.update_include_prereleases)
+    };
     Ok(updates::automatic_check(
-        &updates::Endpoint::production(),
+        &updates::Endpoint::production(prereleases),
         env!("CARGO_PKG_VERSION"),
         enabled,
         &updates,
@@ -1018,10 +1019,17 @@ async fn update_check_auto(
 /// Explicit request from the user: asks even when the launch check is disabled.
 #[tauri::command]
 async fn update_check_manual(
+    settings: State<'_, Mutex<SettingsStore>>,
     updates: State<'_, Mutex<updates::UpdateStateStore>>,
 ) -> Result<updates::CheckResult, String> {
+    let prereleases = settings
+        .lock()
+        .map_err(|_| "settings store lock poisoned".to_owned())?
+        .get()
+        .general
+        .update_include_prereleases;
     updates::manual_check(
-        &updates::Endpoint::production(),
+        &updates::Endpoint::production(prereleases),
         env!("CARGO_PKG_VERSION"),
         &updates,
         updates::unix_now(),

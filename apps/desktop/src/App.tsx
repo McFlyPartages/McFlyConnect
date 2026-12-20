@@ -144,6 +144,7 @@ type AppSettings = {
     theme: "dark" | "light" | "system";
     confirmMultilinePaste: boolean;
     checkUpdates: boolean;
+    updateIncludePrereleases: boolean;
     secretBackend: "portable" | "platform";
     vaultAutoLockMinutes: number;
     sections?: string[];
@@ -193,7 +194,7 @@ type PortableVaultStatus = {
 type VaultBackend = "platform" | "portable";
 
 const defaultSettings: AppSettings = {
-  general: { theme: "dark", confirmMultilinePaste: true, checkUpdates: true, secretBackend: "portable", vaultAutoLockMinutes: 15 },
+  general: { theme: "dark", confirmMultilinePaste: true, checkUpdates: true, updateIncludePrereleases: false, secretBackend: "portable", vaultAutoLockMinutes: 15 },
   appearance: { fontSize: 13 },
   terminal: { scrollbackLines: 5000, cursorBlink: true, copyOnSelect: false },
   keyboard: {
@@ -5118,6 +5119,7 @@ function App() {
         <div className="update-banner" role="status">
           <span className="update-banner-text">
             {t("Update available: v{version}", { version: updateOffer.latest })}
+            {updateOffer.prerelease && <span className="update-banner-date"> {t("(pre-release)")}</span>}
             {updateOffer.published && <span className="update-banner-date"> · {updateOffer.published}</span>}
           </span>
           <button type="button" className="outline-button" onClick={() => void openExternalUrl(updateOffer.url)}>{t("View release")}</button>
@@ -7121,6 +7123,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
   const [languagePreference, setLanguagePreference] = useState<LanguagePreference>(settings.general.language ?? "system");
   const [confirmMultilinePaste, setConfirmMultilinePaste] = useState(settings.general.confirmMultilinePaste);
   const [checkUpdates, setCheckUpdates] = useState(settings.general.checkUpdates ?? true);
+  const [includePrereleases, setIncludePrereleases] = useState(settings.general.updateIncludePrereleases ?? false);
   const [secretBackend, setSecretBackend] = useState(settings.general.secretBackend ?? "portable");
   const [vaultAutoLock, setVaultAutoLock] = useState(settings.general.vaultAutoLockMinutes ?? 15);
   const [updateCheck, setUpdateCheck] = useState<{ state: "idle" | "busy" } | { state: "done"; result: UpdateCheckResult } | { state: "error"; kind: ReturnType<typeof updateErrorKind> }>({ state: "idle" });
@@ -7167,7 +7170,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSave({
-      general: { ...settings.general, theme, confirmMultilinePaste, checkUpdates, secretBackend, vaultAutoLockMinutes: vaultAutoLock, language: languagePreference === "system" ? undefined : languagePreference },
+      general: { ...settings.general, theme, confirmMultilinePaste, checkUpdates, updateIncludePrereleases: includePrereleases, secretBackend, vaultAutoLockMinutes: vaultAutoLock, language: languagePreference === "system" ? undefined : languagePreference },
       appearance: { fontSize: Number(fontSize) },
       terminal: { scrollbackLines: Number(scrollbackLines), cursorBlink, copyOnSelect },
       keyboard,
@@ -7227,6 +7230,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
           <span className="settings-section-label">{t("Updates")}</span>
           <div className="settings-grid">
             <label className="settings-check"><input type="checkbox" checked={checkUpdates} onChange={(event) => setCheckUpdates(event.target.checked)} /> {t("Check for updates at launch")}</label>
+            <label className="settings-check"><input type="checkbox" checked={includePrereleases} onChange={(event) => setIncludePrereleases(event.target.checked)} /> {t("Include pre-releases (beta)")}</label>
           </div>
           <p className="settings-section-note">{t("McFlyConnect never downloads or installs an update. When this is on, it sends one HTTPS request to api.github.com at most once a day, carrying only the application version number in the User-Agent and no other identifier, to learn whether a newer release exists. Off: nothing is sent unless you click the button below.")}</p>
           <div className="update-check-row">
@@ -7235,7 +7239,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
               {updateCheck.state === "done" && updateCheck.result.status === "upToDate" && t("You are running the latest version (v{version}).", { version: updateCheck.result.current })}
               {updateCheck.state === "done" && updateCheck.result.status === "available" && (() => {
                 const offer = bannerOffer({ ...updateCheck.result, ignored: false });
-                return offer ? <>{t("Update available: v{version}", { version: offer.latest })} <button type="button" className="outline-button" onClick={() => void openExternalUrl(offer.url)}>{t("View release")}</button></> : t("The update server sent an invalid response.");
+                return offer ? <>{t("Update available: v{version}", { version: offer.latest })}{offer.prerelease ? ` ${t("(pre-release)")}` : ""} <button type="button" className="outline-button" onClick={() => void openExternalUrl(offer.url)}>{t("View release")}</button></> : t("The update server sent an invalid response.");
               })()}
               {updateCheck.state === "error" && updateCheck.kind === "offline" && t("No connection: the update server could not be reached.")}
               {updateCheck.state === "error" && updateCheck.kind === "timeout" && t("The update check timed out.")}

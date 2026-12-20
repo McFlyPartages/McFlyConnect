@@ -1491,4 +1491,6 @@ export const fr: Record<MessageKey, string> = {
   "The vault passphrase is incorrect, or the vault file is corrupted.": "La phrase secrète du coffre est incorrecte, ou le fichier du coffre est corrompu.",
   "Browse…": "Parcourir…",
   "Looking for secrets in the keyring…": "Recherche de secrets dans le trousseau…",
+  "(pre-release)": "(préversion)",
+  "Include pre-releases (beta)": "Inclure les préversions (bêta)",
 };

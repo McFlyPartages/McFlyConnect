@@ -26,6 +26,13 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_BODY_BYTES: usize = 256 * 1024;
 const MAX_REDIRECTS: usize = 3;
 const MAX_TAG_LEN: usize = 64;
+/// Release list used when pre-releases are included: the 30 most recent releases (drafts are not
+/// listed to anonymous clients and are ignored anyway).
+const RELEASE_LIST_URL: &str =
+    "https://api.github.com/repos/McFlyPartages/McFlyConnect/releases?per_page=30";
+/// A list carries 30 releases and their notes (a release body can reach 125 KiB): 1 MiB is the bound,
+/// still read incrementally, instead of the 256 KiB of a single release.
+const MAX_LIST_BODY_BYTES: usize = 1024 * 1024;
 /// Minimum delay between two automatic checks.
 pub const CHECK_INTERVAL_SECS: u64 = 24 * 60 * 60;
 
@@ -39,19 +46,22 @@ pub struct Endpoint {
     https_only: bool,
     timeout: Duration,
     max_body: usize,
+    /// Ask for the release list and propose the highest published version, pre-releases included.
+    prereleases: bool,
 }
 
 impl Endpoint {
-    pub fn production() -> Self {
+    pub fn production(prereleases: bool) -> Self {
         Self {
-            url: LATEST_RELEASE_URL.to_owned(),
+            url: if prereleases { RELEASE_LIST_URL } else { LATEST_RELEASE_URL }.to_owned(),
+            prereleases,
             allowed_hosts: ALLOWED_HOSTS
                 .iter()
                 .map(|host| (*host).to_owned())
                 .collect(),
             https_only: true,
             timeout: REQUEST_TIMEOUT,
-            max_body: MAX_BODY_BYTES,
+            max_body: if prereleases { MAX_LIST_BODY_BYTES } else { MAX_BODY_BYTES },
         }
     }
 
@@ -63,6 +73,7 @@ impl Endpoint {
             https_only: false,
             timeout: Duration::from_secs(5),
             max_body: MAX_BODY_BYTES,
+            prereleases: false,
         }
     }
 }
@@ -108,6 +119,8 @@ pub enum CheckResult {
         latest: String,
         url: String,
         published: Option<String>,
+        /// The version is a pre-release (only offered when the user asked for them).
+        prerelease: bool,
         /// The user chose to ignore this version (or an older one).
         ignored: bool,
     },
@@ -118,6 +131,12 @@ pub enum CheckResult {
 pub struct Release {
     tag: String,
     published: Option<String>,
+}
+
+impl Release {
+    fn is_prerelease(&self) -> bool {
+        parse_tag(&self.tag).is_some_and(|version| !version.pre.is_empty())
+    }
 }
 
 #[derive(Deserialize)]
@@ -183,7 +202,41 @@ fn parse_release(body: &[u8]) -> Result<Option<Release>, UpdateError> {
     }))
 }
 
-fn evaluate(current: &str, release: Option<&Release>, ignored: Option<&str>) -> CheckResult {
+/// The highest published version of a release list, pre-releases included. Drafts and entries whose
+/// tag is invalid are skipped without spoiling the others; ordering is semantic versioning
+/// (2026.12.10 is above 2026.12.9, 2026.12.1-beta.1 is below 2026.12.1).
+fn parse_release_list(body: &[u8]) -> Result<Option<Release>, UpdateError> {
+    let entries: Vec<serde_json::Value> =
+        serde_json::from_slice(body).map_err(|_| UpdateError::InvalidResponse)?;
+    let mut best: Option<(Version, Release)> = None;
+    for entry in entries {
+        let Ok(document) = serde_json::from_value::<ReleaseDocument>(entry) else {
+            continue;
+        };
+        if document.draft {
+            continue;
+        }
+        let Some(version) = parse_tag(&document.tag_name) else {
+            continue;
+        };
+        if best.as_ref().is_some_and(|(top, _)| *top >= version) {
+            continue;
+        }
+        let release = Release {
+            tag: document.tag_name,
+            published: document.published_at.as_deref().and_then(short_date),
+        };
+        best = Some((version, release));
+    }
+    Ok(best.map(|(_, release)| release))
+}
+
+fn evaluate(
+    current: &str,
+    release: Option<&Release>,
+    ignored: Option<&str>,
+    allow_prerelease: bool,
+) -> CheckResult {
     let up_to_date = || CheckResult::UpToDate {
         current: current.to_owned(),
     };
@@ -196,7 +249,7 @@ fn evaluate(current: &str, release: Option<&Release>, ignored: Option<&str>) -> 
     let Some(url) = release_url(&release.tag) else {
         return up_to_date();
     };
-    if !latest.pre.is_empty() || latest <= running {
+    if (!latest.pre.is_empty() && !allow_prerelease) || latest <= running {
         return up_to_date();
     }
     let ignored = ignored
@@ -207,6 +260,7 @@ fn evaluate(current: &str, release: Option<&Release>, ignored: Option<&str>) -> 
         latest: latest.to_string(),
         url,
         published: release.published.clone(),
+        prerelease: !latest.pre.is_empty(),
         ignored,
     }
 }
@@ -275,7 +329,11 @@ async fn fetch_latest(endpoint: &Endpoint, current: &str) -> Result<Option<Relea
         }
         body.extend_from_slice(&chunk);
     }
-    parse_release(&body)
+    if endpoint.prereleases {
+        parse_release_list(&body)
+    } else {
+        parse_release(&body)
+    }
 }
 
 /// What is remembered between launches (`update-check.json`, next to the settings):
@@ -288,6 +346,8 @@ pub struct UpdateState {
     latest_tag: Option<String>,
     latest_published: Option<String>,
     ignored_version: Option<String>,
+    /// The remembered answer came from the pre-release list (absent in older files: stable only).
+    checked_with_prereleases: bool,
 }
 
 pub struct UpdateStateStore {
@@ -326,8 +386,9 @@ impl UpdateStateStore {
         })
     }
 
-    fn record(&mut self, now: u64, release: Option<&Release>) {
+    fn record(&mut self, now: u64, release: Option<&Release>, prereleases: bool) {
         self.state.last_check_unix = Some(now);
+        self.state.checked_with_prereleases = prereleases;
         self.state.latest_tag = release.map(|release| release.tag.clone());
         self.state.latest_published = release.and_then(|release| release.published.clone());
         self.save();
@@ -373,11 +434,12 @@ pub async fn manual_check(
         tracing::debug!(code = error.code(), "manual update check failed");
     })?;
     let mut guard = lock(store);
-    guard.record(now, release.as_ref());
+    guard.record(now, release.as_ref(), endpoint.prereleases);
     Ok(evaluate(
         current,
         release.as_ref(),
         guard.state.ignored_version.as_deref(),
+        endpoint.prereleases,
     ))
 }
 
@@ -396,11 +458,14 @@ pub async fn automatic_check(
     }
     {
         let guard = lock(store);
-        if !check_is_due(guard.state.last_check_unix, now) {
+        // Changing the pre-release setting invalidates the remembered answer: ask again right away.
+        let same_mode = guard.state.checked_with_prereleases == endpoint.prereleases;
+        if same_mode && !check_is_due(guard.state.last_check_unix, now) {
             let result = evaluate(
                 current,
                 guard.cached_release().as_ref(),
                 guard.state.ignored_version.as_deref(),
+                endpoint.prereleases,
             );
             return matches!(result, CheckResult::Available { .. }).then_some(result);
         }
@@ -408,11 +473,12 @@ pub async fn automatic_check(
     match fetch_latest(endpoint, current).await {
         Ok(release) => {
             let mut guard = lock(store);
-            guard.record(now, release.as_ref());
+            guard.record(now, release.as_ref(), endpoint.prereleases);
             let result = evaluate(
                 current,
                 release.as_ref(),
                 guard.state.ignored_version.as_deref(),
+                endpoint.prereleases,
             );
             matches!(result, CheckResult::Available { .. }).then_some(result)
         }
@@ -597,6 +663,7 @@ mod tests {
                 latest: "0.3.1".into(),
                 url: "https://github.com/McFlyPartages/McFlyConnect/releases/tag/v0.3.1".into(),
                 published: Some("2026-12-20".into()),
+                prerelease: false,
                 ignored: false,
             }
         );
@@ -609,12 +676,12 @@ mod tests {
 
     #[tokio::test]
     async fn the_request_carries_only_the_agreed_headers() {
-        let fixture = serve_json(r#"{"tag_name":"v0.3.0"}"#).await;
-        check(&fixture, "0.3.0").await.expect("check");
+        let fixture = serve_json(r#"{"tag_name":"v26.12.0"}"#).await;
+        check(&fixture, "26.12.0").await.expect("check");
         let request = fixture.requests.lock().unwrap()[0].to_lowercase();
         assert!(request.starts_with("get /latest http/1.1"), "{request}");
         assert!(
-            request.contains("user-agent: mcflyconnect/0.3.0\r\n"),
+            request.contains("user-agent: mcflyconnect/26.12.0\r\n"),
             "{request}"
         );
         assert!(
@@ -830,7 +897,7 @@ mod tests {
 
     #[test]
     fn the_production_endpoint_is_fixed_and_https_only() {
-        let endpoint = Endpoint::production();
+        let endpoint = Endpoint::production(false);
         assert_eq!(
             endpoint.url,
             "https://api.github.com/repos/McFlyPartages/McFlyConnect/releases/latest"
@@ -950,6 +1017,7 @@ mod tests {
                 tag: "v0.5.0".into(),
                 published: Some("2026-12-20".into()),
             }),
+            false,
         );
         let reopened = UpdateStateStore::open(path.clone());
         assert_eq!(reopened.state, store.state);
@@ -967,5 +1035,231 @@ mod tests {
                 .as_deref(),
             Some("1.0.0")
         );
+    }
+
+    fn list_endpoint(mut fixture: Fixture) -> Fixture {
+        fixture.endpoint.prereleases = true;
+        fixture
+    }
+
+    const LIST: &str = r#"[
+        {"tag_name":"v2026.12.1-beta.1","prerelease":true,"published_at":"2026-12-19T10:00:00Z"},
+        {"tag_name":"v2026.12.0","prerelease":false,"published_at":"2026-12-10T10:00:00Z"},
+        {"tag_name":"v2026.12.9","draft":true},
+        {"tag_name":"v0.3.0"}
+    ]"#;
+
+    #[test]
+    fn the_production_endpoints_depend_on_the_prerelease_choice() {
+        let stable = Endpoint::production(false);
+        let beta = Endpoint::production(true);
+        assert!(stable.url.ends_with("/releases/latest") && !stable.prereleases);
+        assert_eq!(
+            beta.url,
+            "https://api.github.com/repos/McFlyPartages/McFlyConnect/releases?per_page=30"
+        );
+        assert!(beta.prereleases && beta.https_only);
+        assert_eq!(beta.allowed_hosts, ["api.github.com", "github.com"]);
+        assert_eq!(beta.max_body, 1024 * 1024, "a list may be larger than one release");
+        assert_eq!(stable.max_body, 256 * 1024);
+    }
+
+    #[tokio::test]
+    async fn the_list_gives_the_highest_published_version_beta_included_and_ignores_drafts() {
+        let fixture = list_endpoint(serve_json(LIST).await);
+        let result = check(&fixture, "2026.12.0").await.expect("check");
+        assert_eq!(
+            result,
+            CheckResult::Available {
+                current: "2026.12.0".into(),
+                latest: "2026.12.1-beta.1".into(),
+                url: "https://github.com/McFlyPartages/McFlyConnect/releases/tag/v2026.12.1-beta.1"
+                    .into(),
+                published: Some("2026-12-19".into()),
+                prerelease: true,
+                ignored: false,
+            }
+        );
+        // From 0.3.0, the 2026.12.0 CalVer is already newer, and the beta is still the highest.
+        assert!(matches!(
+            check(&fixture, "0.3.0").await.expect("check"),
+            CheckResult::Available { latest, prerelease: true, .. } if latest == "2026.12.1-beta.1"
+        ));
+    }
+
+    #[tokio::test]
+    async fn without_the_option_only_stable_releases_are_proposed() {
+        // Stable mode asks for `releases/latest`, a single release: a beta answer is never proposed.
+        let fixture = serve_json(r#"{"tag_name":"v2026.12.1-beta.1","prerelease":true}"#).await;
+        assert!(matches!(check(&fixture, "2026.12.0").await, Ok(CheckResult::UpToDate { .. })));
+        let fixture = serve_json(r#"{"tag_name":"v2026.12.0"}"#).await;
+        assert!(matches!(
+            check(&fixture, "0.3.0").await,
+            Ok(CheckResult::Available { prerelease: false, .. })
+        ));
+        // A list is not a valid answer for the single-release request.
+        let fixture = serve_json(LIST).await;
+        assert_eq!(check(&fixture, "0.3.0").await, Err(UpdateError::InvalidResponse));
+    }
+
+    #[tokio::test]
+    async fn calver_tags_compare_numerically_not_as_text() {
+        let fixture = list_endpoint(
+            serve_json(r#"[{"tag_name":"v2026.12.9"},{"tag_name":"v2026.12.10"},{"tag_name":"v2026.2.30"}]"#).await,
+        );
+        assert!(matches!(
+            check(&fixture, "2026.12.2").await.expect("check"),
+            CheckResult::Available { latest, .. } if latest == "2026.12.10"
+        ));
+        assert!(matches!(check(&fixture, "2026.12.10").await, Ok(CheckResult::UpToDate { .. })));
+    }
+
+    #[tokio::test]
+    async fn a_beta_is_below_its_stable_and_above_the_previous_stable() {
+        // Installed beta, stable of the same version published: offered.
+        let fixture = list_endpoint(serve_json(r#"[{"tag_name":"v2026.12.1"},{"tag_name":"v2026.12.1-beta.1"}]"#).await);
+        assert!(matches!(
+            check(&fixture, "2026.12.1-beta.1").await.expect("check"),
+            CheckResult::Available { latest, prerelease: false, .. } if latest == "2026.12.1"
+        ));
+        // Installed stable, only an older beta of the same version in the list: up to date.
+        let fixture = list_endpoint(serve_json(r#"[{"tag_name":"v2026.12.1-beta.2","prerelease":true}]"#).await);
+        assert!(matches!(check(&fixture, "2026.12.1").await, Ok(CheckResult::UpToDate { .. })));
+        // Installed beta.1 and a newer beta.2: offered, flagged as pre-release.
+        assert!(matches!(
+            check(&fixture, "2026.12.1-beta.1").await.expect("check"),
+            CheckResult::Available { prerelease: true, .. }
+        ));
+    }
+
+    #[tokio::test]
+    async fn invalid_entries_of_the_list_are_skipped_without_breaking_the_rest() {
+        let fixture = list_endpoint(
+            serve_json(
+                r#"[{"tag_name":"latest"},{"tag_name":"v9.9.9/../../x"},{"name":"no tag"},{"tag_name":42},
+                    {"tag_name":"v9.9.9-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+                    {"tag_name":"v2026.12.2"}]"#,
+            )
+            .await,
+        );
+        assert!(matches!(
+            check(&fixture, "2026.12.0").await.expect("check"),
+            CheckResult::Available { latest, url, .. }
+                if latest == "2026.12.2" && url.ends_with("/releases/tag/v2026.12.2")
+        ));
+        // Nothing valid at all: nothing to propose, not an error.
+        let fixture = list_endpoint(serve_json(r#"[{"tag_name":"nope"}]"#).await);
+        assert!(matches!(check(&fixture, "0.3.0").await, Ok(CheckResult::UpToDate { .. })));
+        let fixture = list_endpoint(serve_json("[]").await);
+        assert!(matches!(check(&fixture, "0.3.0").await, Ok(CheckResult::UpToDate { .. })));
+        let fixture = list_endpoint(serve_json(r#"{"tag_name":"v1.0.0"}"#).await);
+        assert_eq!(check(&fixture, "0.3.0").await, Err(UpdateError::InvalidResponse));
+    }
+
+    #[tokio::test]
+    async fn an_oversized_list_is_refused() {
+        let mut fixture = list_endpoint(
+            serve(|_, _| (Duration::ZERO, reply("200 OK", "", &vec![b' '; 1024 * 1024 + 1]))).await,
+        );
+        fixture.endpoint.max_body = Endpoint::production(true).max_body;
+        assert_eq!(check(&fixture, "0.3.0").await, Err(UpdateError::TooLarge));
+    }
+
+    #[tokio::test]
+    async fn changing_the_prerelease_option_asks_again_without_waiting_a_day() {
+        let fixture = serve(|_, index| {
+            let body = if index == 0 { r#"{"tag_name":"v2026.12.0"}"# } else { LIST };
+            (Duration::ZERO, json_reply(body))
+        })
+        .await;
+        let mut endpoint = fixture.endpoint.clone();
+        let (_dir, store) = store();
+        let first = automatic_check(&endpoint, "2026.12.0", true, &store, NOW).await;
+        assert_eq!(first, None, "the stable release is the one installed");
+        assert_eq!(fixture.hits.load(Ordering::SeqCst), 1);
+        // Same option, one hour later: the remembered answer, no request.
+        automatic_check(&endpoint, "2026.12.0", true, &store, NOW + 3_600).await;
+        assert_eq!(fixture.hits.load(Ordering::SeqCst), 1);
+        // The user ticks the box: the remembered answer is dropped and GitHub is asked again.
+        endpoint.prereleases = true;
+        let second = automatic_check(&endpoint, "2026.12.0", true, &store, NOW + 3_700).await;
+        assert_eq!(fixture.hits.load(Ordering::SeqCst), 2);
+        assert!(matches!(second, Some(CheckResult::Available { prerelease: true, .. })));
+        // And back: a pre-release answer is never reused for the stable mode.
+        endpoint.prereleases = false;
+        let third = automatic_check(&endpoint, "2026.12.0", true, &store, NOW + 3_800).await;
+        assert_eq!(fixture.hits.load(Ordering::SeqCst), 3);
+        assert_eq!(third, None);
+    }
+
+    #[test]
+    fn older_state_files_count_as_stable_only() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("update-check.json");
+        std::fs::write(&path, r#"{"lastCheckUnix":1,"latestTag":"v1.0.0"}"#).expect("write");
+        assert!(!UpdateStateStore::open(path).state.checked_with_prereleases);
+    }
+
+    #[test]
+    fn the_aa_m_n_version_scheme_orders_correctly() {
+        let v = |text: &str| parse_tag(text).expect(text);
+        assert!(v("26.12.0") > v("0.3.0"));
+        assert!(v("26.12.10") > v("26.12.9"), "numeric, not lexical");
+        assert!(v("26.12.1-beta.1") < v("26.12.1"));
+        assert!(v("26.12.1-beta.1") > v("26.12.0"));
+        assert!(v("27.1.0") > v("26.12.7"));
+        assert!(v("v26.12.0") == v("26.12.0"));
+        assert!(parse_tag("v26.12.0").is_some());
+        assert!(parse_tag("26.12").is_none(), "two components are not a semantic version");
+        assert!(parse_tag("v26.12").is_none());
+        assert_eq!(
+            release_url("v26.12.0").as_deref(),
+            Some("https://github.com/McFlyPartages/McFlyConnect/releases/tag/v26.12.0")
+        );
+    }
+
+    #[tokio::test]
+    async fn the_running_26_12_0_is_compared_with_the_published_releases() {
+        // The tag of the running version, with or without `v`: nothing to announce.
+        for tag in ["v26.12.0", "26.12.0"] {
+            let body: &'static str = Box::leak(format!(r#"{{"tag_name":"{tag}"}}"#).into_boxed_str());
+            let fixture = serve_json(body).await;
+            assert!(matches!(check(&fixture, "26.12.0").await, Ok(CheckResult::UpToDate { .. })), "{tag}");
+        }
+        // A newer stable release is announced, from the old 0.x versions too.
+        let fixture = serve_json(r#"{"tag_name":"v26.12.10"}"#).await;
+        assert!(matches!(check(&fixture, "26.12.9").await, Ok(CheckResult::Available { .. })));
+        assert!(matches!(check(&fixture, "0.3.0").await, Ok(CheckResult::Available { .. })));
+        let fixture = serve_json(r#"{"tag_name":"v27.1.0"}"#).await;
+        assert!(matches!(check(&fixture, "26.12.7").await, Ok(CheckResult::Available { .. })));
+        // A two-component tag is refused as an invalid answer.
+        let fixture = serve_json(r#"{"tag_name":"v26.12"}"#).await;
+        assert_eq!(check(&fixture, "26.12.0").await, Err(UpdateError::InvalidResponse));
+    }
+
+    #[tokio::test]
+    async fn a_beta_after_the_running_26_12_0_is_visible_only_with_the_option() {
+        // Option off: `releases/latest` never returns a pre-release, so the stable answer is the running one.
+        let fixture = serve_json(r#"{"tag_name":"v26.12.0"}"#).await;
+        assert!(matches!(check(&fixture, "26.12.0").await, Ok(CheckResult::UpToDate { .. })));
+        // Option on: the list holds the beta, which is above the running version.
+        let fixture = list_endpoint(
+            serve_json(r#"[{"tag_name":"v26.12.1-beta.1","prerelease":true},{"tag_name":"v26.12.0"}]"#).await,
+        );
+        assert!(matches!(
+            check(&fixture, "26.12.0").await.expect("check"),
+            CheckResult::Available { latest, prerelease: true, .. } if latest == "26.12.1-beta.1"
+        ));
+        // Even with the option on, the running version is not announced to itself.
+        let fixture = list_endpoint(serve_json(r#"[{"tag_name":"v26.12.0"}]"#).await);
+        assert!(matches!(check(&fixture, "26.12.0").await, Ok(CheckResult::UpToDate { .. })));
+        // The beta is installed and its stable release is out: announced as stable.
+        let fixture = list_endpoint(
+            serve_json(r#"[{"tag_name":"v26.12.1"},{"tag_name":"v26.12.1-beta.1","prerelease":true}]"#).await,
+        );
+        assert!(matches!(
+            check(&fixture, "26.12.1-beta.1").await.expect("check"),
+            CheckResult::Available { latest, prerelease: false, .. } if latest == "26.12.1"
+        ));
     }
 }

@@ -3,9 +3,9 @@
 
 export type UpdateCheckResult =
   | { status: "upToDate"; current: string }
-  | { status: "available"; current: string; latest: string; url: string; published?: string | null; ignored: boolean };
+  | { status: "available"; current: string; latest: string; url: string; published?: string | null; prerelease?: boolean; ignored: boolean };
 
-export type UpdateOffer = { latest: string; url: string; published: string | null };
+export type UpdateOffer = { latest: string; url: string; published: string | null; prerelease: boolean };
 
 export type UpdateErrorKind = "offline" | "timeout" | "rateLimited" | "invalid" | "failed";
 
@@ -26,7 +26,7 @@ export function bannerOffer(result: UpdateCheckResult | null | undefined, ignore
   if (!isReleasePageUrl(result.url) || typeof result.latest !== "string" || !VERSION.test(result.latest)) return null;
   if (ignoredHere === result.latest) return null;
   const published = typeof result.published === "string" && /^\d{4}-\d{2}-\d{2}$/.test(result.published) ? result.published : null;
-  return { latest: result.latest, url: result.url, published };
+  return { latest: result.latest, url: result.url, published, prerelease: result.prerelease === true };
 }
 
 /** Groups the error codes of the native side into the messages the interface has. */
