@@ -1,4 +1,4 @@
-# Contributing to MobaRust
+# Contributing to McFlyConnect
 
 Start with the [roadmap](ROADMAP.md), [architecture](docs/architecture.md), and
 [safe testing policy](docs/security/safe-testing.md). Finish an existing
@@ -11,8 +11,8 @@ Install Rust stable (1.90 or newer), Node.js 22, pnpm 10, and the
 Clone the repository and install the locked frontend dependencies:
 
 ```bash
-git clone https://github.com/OthmaneBlial/MobaRust.git
-cd MobaRust
+git clone https://github.com/McFlyPartages/McFlyConnect.git
+cd McFlyConnect
 pnpm install --dir apps/desktop --frozen-lockfile
 pnpm --dir apps/desktop dev
 ```

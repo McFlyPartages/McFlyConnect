@@ -10,7 +10,7 @@ Everything here is in v0.3.0.
 2. In MobaXterm, right-click the sessions folder and choose **Export sessions
    from this folder**. Keep the `.mxtsessions` file and the original private
    keys you use. [MobaXterm export documentation](https://mobaxterm.mobatek.net/documentation.html)
-3. In MobaRust, choose **Import MobaXterm sessions** in the session sidebar.
+3. In McFlyConnect, open the **Import** menu of the session sidebar and choose **Import from MobaXterm…**.
    Pick your `.mxtsessions` export, a single-session `.moba` file or
    `MobaXterm.ini` up to 1 MiB. Review the folders, targets and skipped entries before
    clicking **Import**. For a duplicate, choose **Skip**, **Keep both** or
@@ -43,7 +43,7 @@ A file produced by MobaXterm itself still needs to be checked.
    subset of a folder, use its group picker and select the hosts you need.
 2. On the first connection, compare the displayed SHA-256 host fingerprint
    with the one supplied through a trusted channel by your server administrator,
-   then choose **Trust and connect**. When you open a folder, MobaRust asks once
+   then choose **Trust and connect**. When you open a folder, McFlyConnect asks once
    for all of its new servers.
 3. Once connected, open **Files** to browse the SSH server via SFTP. An SSH
    tab also shows a resizable Files panel beside the terminal. The panel
@@ -55,7 +55,7 @@ authentication settings and choose **Connect SSH**. After connecting you can
 name the profile to save it.
 
 For a PuTTY key, choose **Private key
-path** and enter the path to the `.ppk`. PPK v2 and v3 are supported. MobaRust asks
+path** and enter the path to the `.ppk`. PPK v2 and v3 are supported. McFlyConnect asks
 for the passphrase of an encrypted file when it connects.
 If a key exceeds the app's resource limit, use PuTTYgen to export it in
 OpenSSH format. RSA, Ed25519 and ECDSA keys work, including `.pem` files from cloud providers.
@@ -81,7 +81,7 @@ OpenSSH format. RSA, Ed25519 and ECDSA keys work, including `.pem` files from cl
 | The host name cannot be resolved, or the connection is refused | Check the host, port and required network access. The **Diagnostics** view can run a DNS lookup or check a specific TCP port. |
 | The SSH host key changed | Check the new fingerprint with the server administrator. Once you can verify it, make a fresh connection with the confirmed fingerprint and replace the old profile if appropriate. |
 | A key or passphrase was refused | Check the private-key path, username and vault reference. A Windows path in an exported bookmark needs to point to a key on the current computer. |
-| A silent SSH session stops responding | MobaRust sends a probe every 15 seconds when the profile leaves the keepalive interval blank. An explicit `0` disables the probes. Automatic reconnect keeps the current tab and its scrollback. |
+| A silent SSH session stops responding | McFlyConnect sends a probe every 15 seconds when the profile leaves the keepalive interval blank. An explicit `0` disables the probes. Automatic reconnect keeps the current tab and its scrollback. |
 | The remote file changed during an edit | Keep a copy of the draft, then use **Reload from server** to review the current file before overwriting it. There is also a **Save local draft…** action that writes a new UTF-8 file even when the SSH connection is unavailable. |
 | The saved profile changed while its editor was open | Copy the edits you want to keep, then reopen the profile to work from the latest settings. |
 
@@ -104,10 +104,10 @@ directives after import.
 
 ## Back up or restore saved sessions
 
-Choose **Export MobaRust sessions** in the sidebar and save the exported JSON
+Open the **Import** menu of the sidebar and choose **Export sessions…** and save the exported JSON
 from the clipboard. Keep referenced private keys and vault entries separately.
 
-If MobaRust reports a damaged session file, choose **Restore export** in the
-sidebar and paste the saved JSON. MobaRust validates the export first and
+If McFlyConnect reports a damaged session file, choose **Restore export** in the
+sidebar and paste the saved JSON. McFlyConnect validates the export first and
 shows the path to the preserved original after restoring your sessions. If
 the catalog is from a newer release, open it with a compatible version.

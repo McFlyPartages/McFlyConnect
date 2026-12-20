@@ -1,6 +1,6 @@
 # Safe local testing policy
 
-MobaRust protocol tests must be safe to run on a developer workstation. A
+McFlyConnect protocol tests must be safe to run on a developer workstation. A
 green test run is not permission to inspect or alter the developer's personal
 configuration.
 
@@ -255,7 +255,7 @@ SSH transport, private package registry, compiler wrapper, or injected library
 while still allowing the ordinary compiler and package caches to be reused. It
 is an application-level boundary, not a replacement for an OS sandbox.
 
-These guarantees cover MobaRust's test behavior. They cannot protect secrets
+These guarantees cover McFlyConnect's test behavior. They cannot protect secrets
 from a fully compromised operating system, a malicious process with the same
 user privileges, or an operator who explicitly exports or pastes a secret.
 
