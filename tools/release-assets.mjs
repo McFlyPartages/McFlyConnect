@@ -3,6 +3,9 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { basename, join } from 'node:path';
 
 const config = JSON.parse(readFileSync('apps/desktop/src-tauri/tauri.conf.json', 'utf8'));
+const KNOWN_INSTALLER_EXTENSIONS = ['.exe', '.msi', '.deb', '.AppImage', '.rpm', '.dmg'];
+const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 if (process.argv[2] === 'check-version') {
   const tag = process.env.GITHUB_REF_NAME;
   const frontend = JSON.parse(readFileSync('apps/desktop/package.json', 'utf8'));
@@ -13,23 +16,39 @@ if (process.argv[2] === 'check-version') {
 } else if (process.argv[2] === 'collect') {
   const platform = process.argv[3];
   if (!['windows-x64', 'linux-x64', 'macos-arm64', 'macos-x64'].includes(platform)) throw new Error('Unknown platform');
+  // "all": every package of the platform. "rpm-only": pre-releases publish only the Linux RPM.
+  const prerelease = config.version.includes('-');
+  const mode = process.env.RELEASE_PACKAGES || (prerelease ? 'rpm-only' : 'all');
+  if (!['all', 'rpm-only'].includes(mode)) throw new Error(`Unknown RELEASE_PACKAGES value: ${mode}`);
+  if (mode === 'rpm-only' && platform !== 'linux-x64') throw new Error('An rpm-only release builds linux-x64 only');
+  // The experimental RDP helper ships in every package next to the VNC helper.
   const helperDir = 'apps/desktop/src-tauri/helpers';
-  const helper = `mcflyconnect-vnc-helper${platform.startsWith('windows') ? '.exe' : ''}`;
-  if (!existsSync(join(helperDir, helper)) || readdirSync(helperDir).some(name => name.includes('rdp'))) throw new Error('Invalid helper staging');
-  const extensions = platform.startsWith('windows') ? ['.exe', '.msi'] : platform.startsWith('linux') ? ['.deb', '.AppImage', '.rpm'] : ['.dmg'];
+  const suffix = platform.startsWith('windows') ? '.exe' : '';
+  const helpers = ['vnc', 'rdp'].map(name => `mcflyconnect-${name}-helper${suffix}`);
+  if (helpers.some(helper => !existsSync(join(helperDir, helper)))) throw new Error('Invalid helper staging: the VNC and RDP helpers are both required');
+  const extensions = mode === 'rpm-only' ? ['.rpm']
+    : platform.startsWith('windows') ? ['.exe', '.msi'] : platform.startsWith('linux') ? ['.deb', '.AppImage', '.rpm'] : ['.dmg'];
   function walk(dir) {
     return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
   }
-  const files = walk(process.argv[4] ?? 'target/release/bundle').filter(path => extensions.some(ext => path.endsWith(ext)));
+  const all = walk(process.argv[4] ?? 'target/release/bundle');
+  const unexpected = all.find(path => KNOWN_INSTALLER_EXTENSIONS.some(ext => path.endsWith(ext)) && !extensions.some(ext => path.endsWith(ext)));
+  if (unexpected) throw new Error(`Unexpected installer for this release (${mode}, ${platform}): ${basename(unexpected)}`);
+  const files = all.filter(path => extensions.some(ext => path.endsWith(ext)));
   if (extensions.some(ext => files.filter(path => path.endsWith(ext)).length !== 1)) {
     throw new Error(`Expected exactly one installer per format: ${extensions.join(', ')}`);
   }
   const stem = `${config.productName}_${config.version}`;
-  const expectedNames = platform === 'windows-x64' ? [`${stem}_x64-setup.exe`, `${stem}_x64_en-US.msi`]
-    : platform === 'linux-x64' ? [`${stem}_amd64.deb`, `${stem}_amd64.AppImage`, `${config.productName}-${config.version}-1.x86_64.rpm`]
-      : [`${stem}_${platform === 'macos-arm64' ? 'aarch64' : 'x64'}.dmg`];
+  const core = escapeRegExp(config.version.split('-')[0]);
+  const rpmName = prerelease
+    ? new RegExp(`^${escapeRegExp(config.productName)}-${core}[-~_.][A-Za-z0-9._~-]*-1\\.x86_64\\.rpm$`)
+    : `${config.productName}-${config.version}-1.x86_64.rpm`;
+  const expectedNames = mode === 'rpm-only' ? [rpmName]
+    : platform === 'windows-x64' ? [`${stem}_x64-setup.exe`, `${stem}_x64_en-US.msi`]
+      : platform === 'linux-x64' ? [`${stem}_amd64.deb`, `${stem}_amd64.AppImage`, rpmName]
+        : [`${stem}_${platform === 'macos-arm64' ? 'aarch64' : 'x64'}.dmg`];
   for (const path of files) {
-    if (!expectedNames.includes(basename(path))) {
+    if (!expectedNames.some(expected => expected instanceof RegExp ? expected.test(basename(path)) : expected === basename(path))) {
       throw new Error(`Installer name does not match ${platform} product, version or architecture: ${basename(path)}`);
     }
   }

@@ -31,8 +31,8 @@ identity. The helper therefore patches that dependency inside this isolated
 workspace with `ironrdp-tls-validated`, a small compatibility crate that uses
 Rustls, SNI, and `rustls-platform-verifier`. This improves the candidate's
 trust behavior but is not production evidence: RDP hostname/IP targets are
-accepted only through this native platform-verification path, and the helper
-remains excluded from normal bundles.
+accepted only through this native platform-verification path. The helper is
+experimental and is bundled in every release package.
 
 The candidate also supports explicit RD Gateway metadata
 (`--gateway-endpoint` and `--gateway-username`). The gateway password is sent
@@ -67,9 +67,9 @@ TLS trust rejection only—not compatibility with a real RDP server.
 
 Promotion requires an audited engine/backend with real certificate-chain and
 hostname validation (or an explicit, reviewed pinning policy), deterministic
-certificate fixtures, and Windows interoperability evidence. The candidate
-remains excluded from normal bundles until those gates and the known RSA
-advisory are resolved.
+certificate fixtures, and Windows interoperability evidence. The helper
+is still experimental even though it ships in the release packages; these gates
+remain open (the known RSA advisory has been resolved by the IronRDP upgrade).
 
 Audio redirection is not implemented. The desktop boundary and the helper
 both reject an audio request explicitly; it is never silently discarded.

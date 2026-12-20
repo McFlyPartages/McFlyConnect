@@ -31,7 +31,7 @@ McFlyConnect started as a fork of [MobaRust](https://github.com/OthmaneBlial/Mob
 - **Snippets and macros**: reusable commands, and macros made of typed actions that ask for your approval before they run.
 - **Themes and language**: dark and light themes, interface in English or French.
 
-RDP is **experimental**. The RDP helper is not part of the normal packages: it is only included in a package you build yourself with `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` (see [Install](#install)). VNC is experimental too.
+RDP is **experimental** and has not been tested against a real Windows server yet. Its helper is included in every published package. VNC is experimental too.
 
 <img src="docs/screenshots/vault-light.png" alt="McFlyConnect in the light theme with the Credential vault dialog open: credential reference, masked secret, Encrypted portable vault as storage backend, and SSH private key import" width="100%" />
 
@@ -44,7 +44,7 @@ McFlyConnect was built on the MobaRust base, but it has been deeply modified, in
 | SSH, SFTP, tunnels, X11 forwarding, Telnet, serial, VNC, local terminals | Yes | Inherited |
 | Known-hosts checking, MobaXterm and OpenSSH import | Yes | Inherited |
 | Credential vault | Encrypted vault by default; the operating-system keyring remains an advanced option | Encrypted vault (Argon2id, AES-256-GCM) with automatic lock; SSH private keys can be stored in it (`vault:<reference>`) |
-| RDP | Experimental, kept out of installers | Experimental; certificate pinning, and an opt-in to bundle the helper in local packages |
+| RDP | Experimental, kept out of installers | Experimental; certificate pinning, and the helper is included in every package |
 | Sidebar sections | Folders | Collapsible sections with drag and drop and per-session icons |
 | Full export and import (sessions, sections, settings, snippets, macros, and the vault's keys and secrets) in one encrypted package, which makes changing computers easier | Partial: sessions and settings can be exported and imported as two separate JSON files, without secrets (snippets and macros are not part of them) | One encrypted `.mcfpkg` package with everything, secrets included |
 | Interface language | English | English and French |
@@ -69,7 +69,7 @@ The RDP helper depends on IronRDP, which pulls in `picky` and a pre-release of t
 
 - The RDP client does not decrypt with a private key whose timing an attacker could measure, so we think the practical exposure is null or very low. This is our assessment, not a formal proof.
 - The helper has since been updated to a newer IronRDP (stable `rsa` 0.10 through `picky` 7.0.1): `cargo audit` no longer reports this advisory, and no ignore remains.
-- RDP nevertheless stays experimental and out of the normal packages. The author tested it from Fedora to Windows (connection and typing work); the clipboard is unavailable and the RDS gateway is untested.
+- RDP nevertheless stays experimental. The author tested it from Fedora to Windows (connection and typing work); the clipboard is unavailable and the RDS gateway is untested. Its helper is included in the published packages.
 
 The up-to-date status is in [SECURITY.md](SECURITY.md) and in the [dependency audit](docs/security/dependency-audit.md). To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 
@@ -85,7 +85,7 @@ The up-to-date status is in [SECURITY.md](SECURITY.md) and in the [dependency au
 
 ### Download
 
-Installers are published on the [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) when a version is released. Each release contains:
+Installers are published on the [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) when a version is released. Versions look like `26.12.0` (see [versioning](docs/release/versioning.md)); a pre-release (`-beta.N`) only contains the RPM. Each release contains:
 
 | System | Files |
 | --- | --- |
@@ -97,7 +97,7 @@ Installers are published on the [Releases page](https://github.com/McFlyPartages
 
 Every release also has checksum files (`SHA256SUMS.txt` for all files, plus one per platform). To verify a download on Linux, run `sha256sum -c --ignore-missing SHA256SUMS.txt` in the folder that holds it; on Windows, compare the output of `Get-FileHash` with the matching line. The checksums detect a corrupted download, they are not a publisher signature, and the installers are not signed, so your system may show a warning.
 
-The experimental RDP helper is **not included** in any published package (see [Security](#security)); build the package yourself to get it.
+The experimental RDP helper is included in every package.
 
 A portable Windows version and a Flatpak are under consideration.
 
@@ -112,7 +112,7 @@ pnpm --dir apps/desktop install --frozen-lockfile
 pnpm --dir apps/desktop tauri dev
 ```
 
-To build a package, run `pnpm tauri build --bundles rpm` (or `deb`, `appimage`) from `apps/desktop`. To include the experimental RDP helper in that package, set `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` before the command.
+To build a package, run `pnpm tauri build --bundles rpm` (or `deb`, `appimage`) from `apps/desktop`. To include the experimental RDP helper in a package you build yourself, set `MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1` before the command (the release workflow does).
 
 Run `cargo xtask check` before sending a change; see [CONTRIBUTING.md](CONTRIBUTING.md).
 

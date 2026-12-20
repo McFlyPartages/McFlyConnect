@@ -42,7 +42,7 @@ network access for uncached dependencies. It does not install system packages.
 
 For a focused SSH change, run `cargo xtask test-ssh`. For frontend changes,
 use the `test:unit`, `check`, `lint`, and `build` scripts in `apps/desktop`.
-Release asset validation is `node --test tools/release-assets.test.mjs`.
+Release asset validation is `node --test tools/release-assets.test.mjs`; version tooling is `node --test tools/version.test.mjs` and `cargo xtask check-version` (see [versioning](docs/release/versioning.md)).
 The [fuzzing guide](docs/testing/fuzzing.md) and [benchmark guide](benchmarks/README.md)
 describe the existing isolated tools.
 

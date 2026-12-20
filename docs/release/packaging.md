@@ -14,9 +14,10 @@ GUI clean-install behavior, or real-server interoperability.
 
 MobaRust packages the native VNC helper as an isolated resource. The desktop
 process resolves it from its Tauri resource directory and never launches a
-helper from an arbitrary user-provided path. The IronRDP candidate remains an
-isolated development helper and is deliberately excluded from normal bundles
-until its dependency audit is clean.
+helper from an arbitrary user-provided path. The experimental IronRDP helper is
+built and bundled in every release package (the release workflow sets
+`MCFLYCONNECT_BUNDLE_EXPERIMENTAL_RDP=1`); its dependency audit is clean and RDP
+remains experimental.
 
 ## Local staging
 
@@ -69,8 +70,11 @@ Linux. Two files of the same format cannot substitute for the full set or
 overwrite the same canonical output with duplicate checksum entries.
 `merge-checksums <dir>` then builds one `SHA256SUMS.txt` from the per-platform
 manifests and refuses missing, modified or unlisted files; the release job runs it
-before publishing. The experimental RDP helper stays out of every published
-package (the collector refuses a staging directory that contains it). These collection
+before publishing. Both the VNC and the RDP helper must be
+staged. A pre-release (a version containing `-`) collects only the RPM, and the
+collector refuses any other installer; `RELEASE_PACKAGES=all|rpm-only` overrides
+this. Every installer carries the same `YY.M.N` version
+(see [versioning](versioning.md)). These collection
 checks do not establish the package's contents or runtime behavior.
 The source installer names must also match the configured product and version
 and the requested architecture before canonical release names are assigned.

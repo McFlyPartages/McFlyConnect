@@ -31,9 +31,9 @@ acknowledgement within about a week, not a fixed response time.
 
 ## Current limits worth knowing
 
-* **RDP is experimental and is not part of the normal installers.** The RDP
+* **RDP is experimental and its helper is included in every published package.** The RDP
   helper (`tools/rdp-helper`, a separate Cargo workspace built on IronRDP) is
-  only bundled when explicitly requested, and the author has only tested its real connection path from
+  bundled in every release package, and the author has only tested its real connection path from
   Fedora to Windows (connection and typing work; clipboard unavailable, RDS
   gateway untested). The
   IronRDP upgrade removed the two advisories that affected its lockfile

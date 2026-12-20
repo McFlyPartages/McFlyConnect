@@ -20,6 +20,8 @@ fn main() {
         "check" => check(),
         "check-rust" => check_rust(),
         "release-check" => release_check::release_check(arguments.collect()),
+        "set-version" => version_tool("set", arguments.collect()),
+        "check-version" => version_tool("check", arguments.collect()),
         "test-ssh" => test_ssh(),
         "check-fuzz" => check_fuzz(),
         "check-rdp-helper" => check_rdp_helper(),
@@ -44,6 +46,8 @@ fn main() {
             );
             println!("cargo xtask test-ssh    Run isolated SSH tests and Unix OpenSSH fixtures");
             println!("cargo xtask release-check    Run the automated release check-list and write target/release-check/report.md");
+            println!("cargo xtask set-version <YY.M.N[-beta.K]> [--dry-run]    Set the version everywhere (see docs/release/versioning.md)");
+            println!("cargo xtask check-version    Verify that the version is consistent everywhere");
             println!("cargo xtask check-fuzz    Compile and format-check isolated fuzz targets");
             println!("cargo xtask check-rdp-helper    Validate the isolated RDP helper locally");
             println!(
@@ -92,6 +96,23 @@ fn main() {
     if let Err(error) = result {
         eprintln!("xtask: {error}");
         std::process::exit(1);
+    }
+}
+
+/// Runs `tools/version.mjs` (shared with the release workflow and its Node tests).
+fn version_tool(subcommand: &str, extra: Vec<String>) -> Result<(), String> {
+    let root = repository_root()?;
+    let status = Command::new("node")
+        .arg("tools/version.mjs")
+        .arg(subcommand)
+        .args(extra)
+        .current_dir(root)
+        .status()
+        .map_err(|error| format!("could not run node tools/version.mjs: {error}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("version tool failed with {status}"))
     }
 }
 

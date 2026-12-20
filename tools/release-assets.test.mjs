@@ -15,14 +15,15 @@ function fixture(run) {
     mkdirSync(resolve(destination, '..'), { recursive: true });
     writeFileSync(destination, content);
   };
-  const invoke = (...args) => spawnSync(process.execPath, [script, ...args], {
-    cwd, encoding: 'utf8', env: { ...process.env, GITHUB_REF_NAME: 'v0.1.0' },
+  const invokeEnv = (env, ...args) => spawnSync(process.execPath, [script, ...args], {
+    cwd, encoding: 'utf8', env: { ...process.env, GITHUB_REF_NAME: 'v0.1.0', ...env },
   });
+  const invoke = (...args) => invokeEnv({}, ...args);
   try {
     put('apps/desktop/src-tauri/tauri.conf.json', '{"productName":"McFlyConnect","version":"0.1.0"}');
     put('apps/desktop/package.json', '{"version":"0.1.0"}');
     put('Cargo.toml', '[workspace.package]\nversion = "0.1.0"\n');
-    run({ cwd, put, invoke });
+    run({ cwd, put, invoke, invokeEnv });
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -36,6 +37,7 @@ test('release rejects inconsistent versions', () => fixture(({ put, invoke }) =>
 
 test('Linux release requires all three installers and hashes the delivered bytes', () => fixture(({ cwd, put, invoke }) => {
   put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper', 'helper');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper', 'helper');
   put('target/release/bundle/deb/McFlyConnect_0.1.0_amd64.deb', 'debian-package');
   assert.notEqual(invoke('collect', 'linux-x64').status, 0);
   put('target/release/bundle/appimage/McFlyConnect_0.1.0_amd64.AppImage', 'appimage-package');
@@ -48,12 +50,15 @@ test('Linux release requires all three installers and hashes the delivered bytes
     const bytes = readFileSync(join(cwd, 'target/release-assets', name));
     assert.equal(hash, createHash('sha256').update(bytes).digest('hex'));
   }
-  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper', 'must-not-ship');
-  assert.notEqual(invoke('collect', 'linux-x64').status, 0);
+  rmSync(join(cwd, 'apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper'));
+  const missing = invoke('collect', 'linux-x64');
+  assert.notEqual(missing.status, 0, 'the RDP helper is required in every package');
+  assert.match(missing.stderr, /Invalid helper staging/);
 }));
 
 test('Windows collector preserves installer bytes and hashes the delivered file', () => fixture(({ cwd, put, invoke }) => {
   put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper.exe', 'helper');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper.exe', 'helper');
   put('target/release/bundle/nsis/McFlyConnect_0.1.0_x64-setup.exe', 'windows-package');
   assert.notEqual(invoke('collect', 'windows-x64').status, 0);
   put('target/release/bundle/msi/McFlyConnect_0.1.0_x64_en-US.msi', 'msi-package');
@@ -80,6 +85,7 @@ test('collector rejects source product, version and architecture mismatches befo
       for (const wrongName of [name.replace('0.1.0', '0.0.9'), name.replace('McFlyConnect', 'OtherApp'), wrongArch]) {
         fixture(({ cwd, put, invoke }) => {
           put(`apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper${platform === 'windows-x64' ? '.exe' : ''}`, 'helper');
+          put(`apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper${platform === 'windows-x64' ? '.exe' : ''}`, 'helper');
           for (const original of names) put(`target/release/bundle/${original === name ? wrongName : original}`, 'package-bytes');
           const result = invoke('collect', platform);
           assert.notEqual(result.status, 0, `${platform} must refuse ${wrongName}`);
@@ -94,6 +100,7 @@ test('collector rejects source product, version and architecture mismatches befo
 
 test('macOS collector rejects an ARM DMG labeled as Intel', () => fixture(({ cwd, put, invoke }) => {
   put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper', 'helper');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper', 'helper');
   put('target/release/bundle/dmg/McFlyConnect_0.1.0_aarch64.dmg', 'arm-package');
   assert.notEqual(invoke('collect', 'macos-x64').status, 0);
   assert.equal(invoke('collect', 'macos-arm64').status, 0);
@@ -106,6 +113,7 @@ test('macOS collector rejects an ARM DMG labeled as Intel', () => fixture(({ cwd
 test('Linux collector rejects duplicate formats before writing output', () => {
   for (const extension of ['.deb', '.AppImage', '.rpm']) fixture(({ cwd, put, invoke }) => {
     put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper', 'helper');
+    put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper', 'helper');
     put(`target/release/bundle/first${extension}`, 'first-package');
     put(`target/release/bundle/second${extension}`, 'second-package');
     const result = invoke('collect', 'linux-x64');
@@ -119,6 +127,7 @@ test('Linux collector rejects duplicate formats before writing output', () => {
 
 test('collector refuses stale installers without deleting them', () => fixture(({ cwd, put, invoke }) => {
   put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper', 'helper');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper', 'helper');
   put('target/release/bundle/dmg/McFlyConnect_0.1.0_aarch64.dmg', 'current-package');
   put('target/release-assets/McFlyConnect-0.0.9-macos-arm64.dmg', 'old-package');
   assert.notEqual(invoke('collect', 'macos-arm64').status, 0);
@@ -142,3 +151,65 @@ test('merge-checksums builds one verified SHA256SUMS.txt for every artifact', ()
   put('rel/McFlyConnect-0.1.0-windows-x64.exe', 'tampered');
   assert.notEqual(invoke('merge-checksums', 'rel').status, 0, 'a modified artifact must be refused');
 }));
+
+test('a pre-release collects only the RPM and refuses any other installer', () => fixture(({ cwd, put, invoke }) => {
+  put('apps/desktop/src-tauri/tauri.conf.json', '{"productName":"McFlyConnect","version":"0.1.1-beta.1"}');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper', 'helper');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper', 'helper');
+  put('target/release/bundle/rpm/McFlyConnect-0.1.1-beta.1-1.x86_64.rpm', 'rpm-beta');
+  assert.equal(invoke('collect', 'linux-x64').status, 0);
+  assert.equal(readFileSync(join(cwd, 'target/release-assets/McFlyConnect-0.1.1-beta.1-linux-x64.rpm'), 'utf8'), 'rpm-beta');
+  assert.match(readFileSync(join(cwd, 'target/release-assets/SHA256SUMS-linux-x64.txt'), 'utf8'), /McFlyConnect-0\.1\.1-beta\.1-linux-x64\.rpm\n$/);
+  const other = invoke('collect', 'windows-x64');
+  assert.notEqual(other.status, 0, 'no Windows package for a pre-release');
+  assert.match(other.stderr, /rpm-only/);
+  put('target/release/bundle/deb/McFlyConnect_0.1.1-beta.1_amd64.deb', 'debian-package');
+  rmSync(join(cwd, 'target/release-assets'), { recursive: true });
+  const unexpected = invoke('collect', 'linux-x64');
+  assert.notEqual(unexpected.status, 0);
+  assert.match(unexpected.stderr, /Unexpected installer/);
+  assert.equal(existsSync(join(cwd, 'target/release-assets')), false);
+}));
+
+test('RELEASE_PACKAGES widens a pre-release or narrows a stable release explicitly', () => fixture(({ put, invokeEnv }) => {
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper', 'helper');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper', 'helper');
+  put('target/release/bundle/rpm/McFlyConnect-0.1.0-1.x86_64.rpm', 'rpm');
+  assert.notEqual(invokeEnv({}, 'collect', 'linux-x64').status, 0, 'stable defaults to all packages');
+  assert.equal(invokeEnv({ RELEASE_PACKAGES: 'rpm-only' }, 'collect', 'linux-x64').status, 0);
+  assert.notEqual(invokeEnv({ RELEASE_PACKAGES: 'everything' }, 'collect', 'linux-x64', 'target/release/bundle', 'out2').status, 0);
+}));
+
+test('every Windows installer carries the full YY.M.N version', () => fixture(({ cwd, put, invoke }) => {
+  put('apps/desktop/src-tauri/tauri.conf.json', '{"productName":"McFlyConnect","version":"26.12.0"}');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper.exe', 'helper');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper.exe', 'helper');
+  put('target/release/bundle/nsis/McFlyConnect_26.12.0_x64-setup.exe', 'exe');
+  put('target/release/bundle/msi/McFlyConnect_2026.12.0_x64_en-US.msi', 'old-scheme-name');
+  assert.notEqual(invoke('collect', 'windows-x64').status, 0, 'a name with another version is refused');
+  rmSync(join(cwd, 'target/release/bundle/msi/McFlyConnect_2026.12.0_x64_en-US.msi'));
+  put('target/release/bundle/msi/McFlyConnect_26.12.0_x64_en-US.msi', 'msi');
+  assert.equal(invoke('collect', 'windows-x64').status, 0);
+  assert.equal(readFileSync(join(cwd, 'target/release-assets/McFlyConnect-26.12.0-windows-x64.msi'), 'utf8'), 'msi');
+}));
+
+test('Linux packages and a pre-release RPM accept the YY.M.N scheme', () => {
+  fixture(({ cwd, put, invoke }) => {
+    put('apps/desktop/src-tauri/tauri.conf.json', '{"productName":"McFlyConnect","version":"26.12.0"}');
+    put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper', 'helper');
+    put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper', 'helper');
+    put('target/release/bundle/deb/McFlyConnect_26.12.0_amd64.deb', 'deb');
+    put('target/release/bundle/appimage/McFlyConnect_26.12.0_amd64.AppImage', 'appimage');
+    put('target/release/bundle/rpm/McFlyConnect-26.12.0-1.x86_64.rpm', 'rpm');
+    assert.equal(invoke('collect', 'linux-x64').status, 0);
+    assert.equal(readFileSync(join(cwd, 'target/release-assets/McFlyConnect-26.12.0-linux-x64.rpm'), 'utf8'), 'rpm');
+  });
+  fixture(({ cwd, put, invoke }) => {
+    put('apps/desktop/src-tauri/tauri.conf.json', '{"productName":"McFlyConnect","version":"26.12.1-beta.1"}');
+    put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper', 'helper');
+    put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper', 'helper');
+    put('target/release/bundle/rpm/McFlyConnect-26.12.1-beta.1-1.x86_64.rpm', 'rpm-beta');
+    assert.equal(invoke('collect', 'linux-x64').status, 0);
+    assert.ok(readFileSync(join(cwd, 'target/release-assets/McFlyConnect-26.12.1-beta.1-linux-x64.rpm')));
+  });
+});

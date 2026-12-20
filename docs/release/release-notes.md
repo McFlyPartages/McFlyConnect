@@ -1,13 +1,15 @@
-# McFlyConnect — Desktop Preview
+# McFlyConnect
 
 **McFlyConnect** is a free desktop client for remote access and system administration: SSH, SFTP/SCP, RDP (experimental), VNC, Telnet, serial and local terminals in one window, with an encrypted vault for your credentials and SSH keys.
 
 *Version française plus bas / French version below.*
 
+Versions are numbered `YY.M.N` (for example `26.12.0`: year, month, counter of the month).
+
 ## Key features
 
 - **SSH** with host-key verification, jump hosts, X11 forwarding, tunnels, keepalive; **SFTP/SCP** file panel next to the terminal.
-- **RDP (experimental)**: tested by the author from Fedora to Windows (connection and input work); the clipboard is unavailable and the RDS gateway is untested. The RDP helper is not included in these packages.
+- **RDP (experimental)**: tested by the author from Fedora to Windows (connection and input work); the clipboard is unavailable and the RDS gateway is untested. The RDP helper is included in every package.
 - **VNC** (experimental), **Telnet**, **serial**, local terminals (and WSL on Windows).
 - **Encrypted vault** (Argon2id and AES-256-GCM): passwords and SSH keys are kept by name, the interface never gets a secret back; it locks itself after inactivity.
 - **Sections** in the sidebar (drag and drop, icons), **encrypted package** (`.mcfpkg`) to back up or move everything, **snippets and macros** that ask for approval before they run.
@@ -24,6 +26,8 @@ Pick the files for your system in the assets of this release. Do not use GitHub'
 | Fedora and other RPM systems x64 | `.rpm` |
 | Other Linux x64 | `.AppImage` (WebKitGTK 4.1 and FUSE may be required) |
 | macOS (Apple silicon and Intel) | `.dmg`: built by the release workflow, **not tested** |
+
+A **pre-release** (version with a `-beta.N` suffix) only contains the Linux `.rpm`.
 
 **Verify your download.** `SHA256SUMS.txt` lists every file, and each platform has its own checksum file. On Linux: `sha256sum -c --ignore-missing SHA256SUMS.txt`. On Windows, compare `Get-FileHash <file>` with the matching line. On macOS: `shasum -a 256 -c <platform checksum file>`. Checksums detect a corrupted download; they are not a publisher signature.
 
@@ -46,14 +50,16 @@ McFlyConnect started as a fork of MobaRust by Othmane Blial and is now an indepe
 
 ---
 
-# McFlyConnect — Préversion
+# McFlyConnect
 
 **McFlyConnect** est un client de bureau gratuit pour l'accès à distance et l'administration de systèmes : SSH, SFTP/SCP, RDP (expérimental), VNC, Telnet, série et terminaux locaux dans une seule fenêtre, avec un coffre chiffré pour vos identifiants et clés SSH.
+
+Les versions sont numérotées `AA.M.N` (par exemple `26.12.0` : année, mois, compteur du mois).
 
 ## Fonctions principales
 
 - **SSH** avec vérification des clés d'hôte, hôtes de rebond, redirection X11, tunnels, keepalive ; panneau **SFTP/SCP** à côté du terminal.
-- **RDP (expérimental)** : testé par l'auteur depuis Fedora vers Windows (connexion et saisie OK) ; presse-papiers indisponible, passerelle RDS non testée. Le helper RDP n'est pas inclus dans ces paquets.
+- **RDP (expérimental)** : testé par l'auteur depuis Fedora vers Windows (connexion et saisie OK) ; presse-papiers indisponible, passerelle RDS non testée. Le helper RDP est inclus dans tous les paquets.
 - **VNC** (expérimental), **Telnet**, **série**, terminaux locaux (et WSL sous Windows).
 - **Coffre chiffré** (Argon2id et AES-256-GCM) : mots de passe et clés SSH rangés par nom, l'interface ne récupère jamais un secret ; il se verrouille après inactivité.
 - **Sections** dans la barre latérale (glisser-déposer, icônes), **paquet chiffré** (`.mcfpkg`) pour tout sauvegarder ou déplacer, **extraits et macros** qui demandent votre accord avant de s'exécuter.
@@ -70,6 +76,8 @@ Choisissez les fichiers de votre système dans les fichiers de cette version. N'
 | Fedora et autres systèmes RPM x64 | `.rpm` |
 | Autres Linux x64 | `.AppImage` (WebKitGTK 4.1 et FUSE parfois nécessaires) |
 | macOS (Apple silicon et Intel) | `.dmg` : construit par le workflow de publication, **non testé** |
+
+Une **préversion** (version avec suffixe `-beta.N`) ne contient que le `.rpm` Linux.
 
 **Vérifiez votre téléchargement.** `SHA256SUMS.txt` liste tous les fichiers, et chaque plateforme a son propre fichier de sommes. Sous Linux : `sha256sum -c --ignore-missing SHA256SUMS.txt`. Sous Windows, comparez `Get-FileHash <fichier>` avec la ligne correspondante. Sous macOS : `shasum -a 256 -c <fichier de sommes de la plateforme>`. Les sommes détectent un téléchargement corrompu ; ce n'est pas une signature d'éditeur.
 

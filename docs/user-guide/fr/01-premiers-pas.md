@@ -14,7 +14,7 @@ Les installateurs sont publiés sur la [page des versions](https://github.com/Mc
 | Fedora et autres systèmes RPM | `.rpm` | Non publié par le workflow de publication : à construire vous-même. Pour `dnf`, le paquet s’appelle `mc-fly-connect`. |
 | macOS | `.dmg` | Construit par le workflow de publication hérité, **non testé** par McFlyConnect. |
 
-Pour compiler depuis les sources ou construire un RPM, voir [Installation dans le README](../../../README.fr.md#installation). RDP n’est pas inclus dans les paquets habituels (voir [Protocoles](03-protocoles.md#rdp-expérimental)).
+Pour compiler depuis les sources ou construire un RPM, voir [Installation dans le README](../../../README.fr.md#installation). Le helper RDP est inclus dans les paquets, mais RDP est expérimental (voir [Protocoles](03-protocoles.md#rdp-expérimental)).
 
 ## Premier lancement
 
