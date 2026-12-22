@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { KeyRound } from "lucide-react";
 import { t } from "./i18n.ts";
 import { confirmAction, promptText } from "./text-prompt";
-import { VAULT_PREFIX, isValidVaultReference, usernameRefs, vaultReference } from "./vault-gate";
+import { USERNAME_ENTRY_PREFIX, VAULT_PREFIX, isUsernameEntry, usernameRefs, vaultReference } from "./vault-gate";
 
 const OTHER = "__other__";
 
@@ -30,10 +30,11 @@ export function UsernameField({ label, value, onChange, catalog, storeSecret, en
 
   useEffect(() => {
     if (!native) return;
-    void invoke<string[]>("portable_vault_list").then((ids) => setVaultIds(ids.filter((id) => id.startsWith("user-")))).catch(() => setVaultIds([]));
+    void invoke<string[]>("portable_vault_list").then((ids) => setVaultIds(ids.filter(isUsernameEntry))).catch(() => setVaultIds([]));
   }, [native, value]);
 
-  const known = [...new Set([...usernameRefs(catalog), ...vaultIds, ...(reference ? [reference] : [])])].sort();
+  const known = [...new Set([...usernameRefs(catalog), ...vaultIds, ...(reference ? [reference] : [])])].filter(isUsernameEntry).sort();
+  const reserved = () => t("Only vault entries whose name starts with “{prefix}” can hold a user name.", { prefix: USERNAME_ENTRY_PREFIX });
 
   const isStored = async (id: string) => (await invoke<Array<{ present: boolean }>>("vault_presence", { payload: { credentialIds: [id] } }))[0]?.present === true;
 
@@ -41,10 +42,10 @@ export function UsernameField({ label, value, onChange, catalog, storeSecret, en
     setProblem("");
     const typed = (await promptText(t("User name to store in the vault"), reference ? "" : value))?.trim();
     if (!typed) return;
-    const id = (await promptText(t("Name of the vault entry"), reference ?? `user-${typed.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 100)}`))?.trim();
+    const id = (await promptText(t("Name of the vault entry"), reference && isUsernameEntry(reference) ? reference : `${USERNAME_ENTRY_PREFIX}${typed.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 100)}`))?.trim();
     if (!id) return;
-    if (!isValidVaultReference(id)) {
-      setProblem(t("A vault entry name uses only letters, digits, dots, dashes and underscores."));
+    if (!isUsernameEntry(id)) {
+      setProblem(reserved());
       return;
     }
     try {
@@ -66,9 +67,13 @@ export function UsernameField({ label, value, onChange, catalog, storeSecret, en
     }
     const id = (await promptText(t("Name of the vault entry"), ""))?.trim();
     if (!id) return;
+    if (!isUsernameEntry(id)) {
+      setProblem(reserved());
+      return;
+    }
     try {
       if (!await ensureVault()) return;
-      if (!isValidVaultReference(id) || !await isStored(id)) {
+      if (!await isStored(id)) {
         setProblem(t("No vault entry is named “{reference}”.", { reference: id }));
         return;
       }
@@ -92,7 +97,9 @@ export function UsernameField({ label, value, onChange, catalog, storeSecret, en
         </select>
         <button type="button" className="outline-button" onClick={() => void store()}><KeyRound size={13} /> {t("Store a user name in the vault…")}</button>
       </div>}
-      {reference !== null && <small>{t("The user name is read from the vault entry “{reference}” when connecting.", { reference })}</small>}
+      {reference !== null && (isUsernameEntry(reference)
+        ? <small>{t("The user name is read from the vault entry “{reference}” when connecting.", { reference })}</small>
+        : <small role="alert">{reserved()}</small>)}
       {problem && <small role="alert">{problem}</small>}
     </div>
   );

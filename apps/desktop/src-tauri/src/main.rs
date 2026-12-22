@@ -227,6 +227,18 @@ struct VaultPutRequest {
     /// Explicit choice (credential dialog); absent = the `general.secretBackend` setting.
     #[serde(default)]
     backend: Option<mcflyconnect_core::SecretBackend>,
+    /// The value is a user name: stored only under the reserved `user-` names,
+    /// which refuse everything else.
+    #[serde(default)]
+    username: bool,
+}
+
+/// Passwords, passphrases and keys never go under a name reserved to user names.
+fn refuse_reserved_entry(id: &CredentialId) -> Result<(), String> {
+    if mcflyconnect_vault::is_reserved_username_entry(&id.to_string()) {
+        return Err("entry names starting with \"user-\" are reserved for user names: choose another name".into());
+    }
+    Ok(())
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -533,10 +545,7 @@ fn validate_session_credential_references(session: &SessionRecord) -> Result<(),
     }
 
     fn validate_username(username: &str) -> Result<(), String> {
-        if let Some(reference) = username.trim().strip_prefix("vault:") {
-            CredentialId::new(reference.trim()).map_err(|error| error.to_string())?;
-        }
-        Ok(())
+        mcflyconnect_vault::check_username_reference(username).map(|_| ())
     }
 
     validate_auth(&session.auth)?;
@@ -544,6 +553,13 @@ fn validate_session_credential_references(session: &SessionRecord) -> Result<(),
     for jump_host in &session.jump_host_profiles {
         validate_auth(&jump_host.auth)?;
         validate_username(&jump_host.username)?;
+    }
+    if let Some(gateway) = session
+        .remote_desktop_profile
+        .as_ref()
+        .and_then(|profile| profile.gateway.as_ref())
+    {
+        validate_username(&gateway.username)?;
     }
     Ok(())
 }
@@ -1154,6 +1170,15 @@ fn vault_put(
     if payload.secret.is_empty() {
         return Err("vault secret cannot be empty".into());
     }
+    if payload.username {
+        let value = format!("vault:{credential_id}");
+        mcflyconnect_vault::check_username_reference(&value)?;
+        if payload.secret.len() > 256 || payload.secret.chars().any(char::is_control) {
+            return Err("this is not a valid user name".into());
+        }
+    } else {
+        refuse_reserved_entry(&credential_id)?;
+    }
     let backend = match payload.backend {
         Some(chosen) => chosen,
         None => settings
@@ -1192,6 +1217,7 @@ fn vault_import_key_file(
 ) -> Result<String, String> {
     let credential_id =
         CredentialId::new(payload.credential_id).map_err(|error| error.to_string())?;
+    refuse_reserved_entry(&credential_id)?;
     let path = expand_user_path(payload.path.trim());
     let text = mcflyconnect_ssh::read_private_key_text(&path).map_err(|error| error.to_string())?;
     if !looks_like_private_key(&text) {
@@ -1453,6 +1479,7 @@ fn portable_vault_put(
 ) -> Result<String, String> {
     let credential_id =
         CredentialId::new(payload.credential_id).map_err(|error| error.to_string())?;
+    refuse_reserved_entry(&credential_id)?;
     let secret = SecretMaterial::from_zeroizing(payload.secret);
     let mut current = state
         .vault

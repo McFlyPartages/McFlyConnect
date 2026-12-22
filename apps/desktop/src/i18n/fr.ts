@@ -1515,4 +1515,5 @@ export const fr: Record<MessageKey, string> = {
   "User name changed: the stored secret is kept. Replace it if it belongs to the previous user.": "Nom d’utilisateur modifié : le secret enregistré est conservé. Remplacez-le s’il appartient à l’ancien utilisateur.",
   "User name to store in the vault": "Nom d’utilisateur à enregistrer dans le coffre",
   "You are now editing the copy “{saved}”. The original is not modified.": "Vous modifiez maintenant la copie « {saved} ». L’original n’est pas touché.",
+  "Only vault entries whose name starts with “{prefix}” can hold a user name.": "Seules les entrées du coffre dont le nom commence par « {prefix} » peuvent contenir un nom d’utilisateur.",
 };

@@ -41,7 +41,7 @@ import { retainOperationHistory } from "./operation-history";
 import { findLayoutPath, layoutTerminalIds, neighborPane, paneBounds, removeLayoutNode, replaceLayoutNode, resizePane, swapWithNextPane, updateLayoutRatio, type ArrowDirection, type SplitPath, type TerminalLayoutNode } from "./terminal-layout";
 import { chooseOverwrite, confirmAction, confirmSessionStartup, promptText } from "./text-prompt";
 import { UsernameField } from "./UsernameField";
-import { AUTO_LOCK_CHOICES, MIN_PASSPHRASE_CHARS, allCredentialRefs, isValidVaultReference, sessionCredentialRefs, vaultReference, migrationHintCount, migrationSummary, neededVaultAction, passphraseProblem, shouldOfferMigration, shouldReportActivity, startupVaultAction, vaultErrorKind, type MigrationReport, type VaultGateMode } from "./vault-gate";
+import { AUTO_LOCK_CHOICES, MIN_PASSPHRASE_CHARS, allCredentialRefs, isUsernameEntry, isValidVaultReference, sessionCredentialRefs, vaultReference, migrationHintCount, migrationSummary, neededVaultAction, passphraseProblem, shouldOfferMigration, shouldReportActivity, startupVaultAction, vaultErrorKind, type MigrationReport, type VaultGateMode } from "./vault-gate";
 import { bannerOffer, updateErrorKind, type UpdateCheckResult, type UpdateOffer } from "./update-notice";
 import { PackageTransferDialog } from "./PackageTransferDialog";
 import { remoteSessionCloseError, remoteSessionCloseStatus, remoteSessionStateError, sanitizeTerminalErrorDetail } from "./terminal-session-close";
@@ -407,8 +407,8 @@ async function confirmExternalUrl(url: string): Promise<boolean> {
 let vaultRequester: (() => Promise<boolean>) | null = null;
 
 /** Stores a secret in the configured backend (the vault by default); offers to create/unlock the vault when needed. */
-async function putSecret(credentialId: string, secret: string, backend?: VaultBackend): Promise<void> {
-  const request = () => invoke("vault_put", { payload: { credentialId, secret, ...(backend ? { backend } : {}) } });
+async function putSecret(credentialId: string, secret: string, backend?: VaultBackend, username = false): Promise<void> {
+  const request = () => invoke("vault_put", { payload: { credentialId, secret, ...(backend ? { backend } : {}), ...(username ? { username } : {}) } });
   try {
     await request();
   } catch (error) {
@@ -416,6 +416,9 @@ async function putSecret(credentialId: string, secret: string, backend?: VaultBa
     await request();
   }
 }
+
+/** Stores a user name under a reserved `user-` entry. */
+const putUsername = (reference: string, value: string) => putSecret(reference, value, undefined, true);
 
 /** Offers to create or unlock the encrypted vault when it is needed; false when the user declines. */
 async function ensureVaultReady(): Promise<boolean> {
@@ -6809,9 +6812,10 @@ function SessionEditor({ session, catalog, isNewCopy, savedAccent, savedRunWitho
     if (!IS_TAURI) return;
     // A secret shared with other profiles (a duplicate, for instance) is not
     // overwritten: this profile gets its own entry, unless the user asks otherwise.
-    const separate = !current.trim() || (!applyToShared && sharedWith(current).length > 0);
+    const reserved = current.trim().toLowerCase().startsWith("user-");
+    const separate = !current.trim() || reserved || (!applyToShared && sharedWith(current).length > 0);
     const suffix = crypto.randomUUID().slice(0, 8);
-    const reference = !separate ? current.trim() : current.trim() ? `${current.trim().slice(0, 110)}-${suffix}` : `secret-${suffix}`;
+    const reference = !separate ? current.trim() : current.trim() && !reserved ? `${current.trim().slice(0, 110)}-${suffix}` : `secret-${suffix}`;
     const typed = await promptText(t("New secret for “{reference}” (replaces the stored one)", { reference }), "", { secret: true });
     if (!typed) return;
     const again = await promptText(t("Type it again to confirm"), "", { secret: true });
@@ -6925,8 +6929,8 @@ function SessionEditor({ session, catalog, isNewCopy, savedAccent, savedRunWitho
       return;
     }
     const usernameEntry = hasUsername ? vaultReference(username) : null;
-    if (usernameEntry !== null && !isValidVaultReference(usernameEntry)) {
-      setSaveError(t("A vault entry name uses only letters, digits, dots, dashes and underscores."));
+    if (usernameEntry !== null && !isUsernameEntry(usernameEntry)) {
+      setSaveError(t("Only vault entries whose name starts with “{prefix}” can hold a user name.", { prefix: "user-" }));
       return;
     }
     if (isRemoteDesktop) {
@@ -7039,7 +7043,7 @@ function SessionEditor({ session, catalog, isNewCopy, savedAccent, savedRunWitho
               <input required type="number" min="1" max="65535" value={port} onChange={(event) => setPort(event.target.value)} />
             </label>
           </>}
-          {hasUsername && <UsernameField label={t("Username")} value={username} onChange={setUsername} catalog={catalog} storeSecret={putSecret} ensureVault={ensureVaultReady} describeError={nativeError} required={isSsh || session.protocol === "RDP"} />}
+          {hasUsername && <UsernameField label={t("Username")} value={username} onChange={setUsername} catalog={catalog} storeSecret={putUsername} ensureVault={ensureVaultReady} describeError={nativeError} required={isSsh || session.protocol === "RDP"} />}
           {(endpointChanged || usernameChanged) && <div className="quick-connect-wide workspace-notice" role="status">
             {endpointChanged ? t("Host or port changed: the pinned host key or certificate is forgotten on save, and the stored secret will be sent to the new server.") : t("User name changed: the stored secret is kept. Replace it if it belongs to the previous user.")}
           </div>}
@@ -7103,7 +7107,7 @@ function SessionEditor({ session, catalog, isNewCopy, savedAccent, savedRunWitho
                 <input value={gatewayEndpoint} onChange={(event) => setGatewayEndpoint(event.target.value)} placeholder="rdg.example.com:443" />
                 <small>{t("Explicit RDS gateway only; no ambient system gateway settings are read.")}</small>
               </label>
-              <UsernameField label={<>{t("Gateway username")} <span className="optional">{t("required with gateway")}</span></>} value={gatewayUsername} onChange={setGatewayUsername} catalog={catalog} storeSecret={putSecret} ensureVault={ensureVaultReady} describeError={nativeError} placeholder="gateway-user" />
+              <UsernameField label={<>{t("Gateway username")} <span className="optional">{t("required with gateway")}</span></>} value={gatewayUsername} onChange={setGatewayUsername} catalog={catalog} storeSecret={putUsername} ensureVault={ensureVaultReady} describeError={nativeError} placeholder="gateway-user" />
               <div className="quick-connect-wide username-field">
                 <label>
                   {t("Gateway credential reference")} <span className="optional">{t("required with gateway")}</span>
@@ -7715,7 +7719,7 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
 
                 {protocol === "ssh" ? (
                   <>
-                    <UsernameField label={t("Username")} value={username} onChange={setUsername} required placeholder="ops" catalog={catalog} storeSecret={putSecret} ensureVault={ensureVaultReady} describeError={nativeError} />
+                    <UsernameField label={t("Username")} value={username} onChange={setUsername} required placeholder="ops" catalog={catalog} storeSecret={putUsername} ensureVault={ensureVaultReady} describeError={nativeError} />
                     <label className="quick-connect-wide">
                       {t("Authentication")}
                       <select value={method} onChange={(event) => setMethod(event.target.value as "agent" | "privateKey" | "password" | "keyboardInteractive" | "keyboardInteractivePrompt")}>
@@ -7762,7 +7766,7 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
                           {t("Jump port")}
                           <input required inputMode="numeric" pattern="[0-9]+" value={jumpPort} onChange={(event) => setJumpPort(event.target.value)} />
                         </label>
-                        <UsernameField label={t("Jump username")} value={jumpUsername} onChange={setJumpUsername} required placeholder={username || "ops"} catalog={catalog} storeSecret={putSecret} ensureVault={ensureVaultReady} describeError={nativeError} />
+                        <UsernameField label={t("Jump username")} value={jumpUsername} onChange={setJumpUsername} required placeholder={username || "ops"} catalog={catalog} storeSecret={putUsername} ensureVault={ensureVaultReady} describeError={nativeError} />
                       </>
                     )}
                     <label className="quick-connect-wide">
@@ -7805,7 +7809,7 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
                   </>
                 ) : protocol === "rdp" || protocol === "vnc" ? (
                   <>
-                    <UsernameField label={<>{t("Username")} <span className="optional">{protocol === "vnc" ? t("optional for no-auth servers") : t("required")}</span></>} value={username} onChange={setUsername} required={protocol === "rdp"} placeholder={protocol === "rdp" ? "Administrator" : "viewer"} catalog={catalog} storeSecret={putSecret} ensureVault={ensureVaultReady} describeError={nativeError} />
+                    <UsernameField label={<>{t("Username")} <span className="optional">{protocol === "vnc" ? t("optional for no-auth servers") : t("required")}</span></>} value={username} onChange={setUsername} required={protocol === "rdp"} placeholder={protocol === "rdp" ? "Administrator" : "viewer"} catalog={catalog} storeSecret={putUsername} ensureVault={ensureVaultReady} describeError={nativeError} />
                     {protocol === "rdp" && <label>
                       {t("Domain")} <span className="optional">{t("optional")}</span>
                       <input value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="WORKGROUP" />
@@ -7821,7 +7825,7 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
                         <input value={gatewayEndpoint} onChange={(event) => setGatewayEndpoint(event.target.value)} placeholder="rdg.example.com:443" />
                         <small>{t("Explicit RDS gateway only; system gateway settings are never discovered.")}</small>
                       </label>
-                      <UsernameField label={<>{t("Gateway username")} <span className="optional">{t("required with gateway")}</span></>} value={gatewayUsername} onChange={setGatewayUsername} placeholder="gateway-user" catalog={catalog} storeSecret={putSecret} ensureVault={ensureVaultReady} describeError={nativeError} />
+                      <UsernameField label={<>{t("Gateway username")} <span className="optional">{t("required with gateway")}</span></>} value={gatewayUsername} onChange={setGatewayUsername} placeholder="gateway-user" catalog={catalog} storeSecret={putUsername} ensureVault={ensureVaultReady} describeError={nativeError} />
                       <label className="quick-connect-wide">
                         {t("Gateway credential reference")} <span className="optional">{t("required with gateway")}</span>
                         <input value={gatewayCredentialId} onChange={(event) => setGatewayCredentialId(event.target.value)} placeholder="rdg-password" autoComplete="off" />

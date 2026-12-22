@@ -73,8 +73,8 @@ fn push_auth_refs(auth: &AuthMethod, refs: &mut Vec<String>) {
 }
 
 fn push_username_ref(username: &str, refs: &mut Vec<String>) {
-    if let Some(reference) = username.trim().strip_prefix("vault:") {
-        refs.push(reference.trim().to_owned());
+    if let Ok(Some(id)) = mcflyconnect_vault::check_username_reference(username) {
+        refs.push(id.to_string());
     }
 }
 
@@ -272,6 +272,29 @@ pub fn apply_import_with(
     let writes: &[CredentialWrite] = if skip_secrets { &[] } else { &outcome.credential_writes };
     for session in &outcome.sessions {
         session.validate().map_err(|error| error.to_string())?;
+    }
+    // A package must not put a password or key under a name read as a user name.
+    let mut secret_refs = Vec::new();
+    for session in &contents.sessions {
+        push_auth_refs(&session.auth, &mut secret_refs);
+        for jump in &session.jump_host_profiles {
+            push_auth_refs(&jump.auth, &mut secret_refs);
+        }
+        if let Some(gateway) = session
+            .remote_desktop_profile
+            .as_ref()
+            .and_then(|profile| profile.gateway.as_ref())
+        {
+            secret_refs.push(gateway.credential_ref.clone());
+        }
+    }
+    if let Some(write) = writes.iter().find(|write| {
+        mcflyconnect_vault::is_reserved_username_entry(&write.id) && secret_refs.contains(&write.id)
+    }) {
+        return Err(format!(
+            "this package uses \"{}\" for a password or key, but names starting with \"user-\" are reserved for user names",
+            write.id
+        ));
     }
     for snippet in &library.snippets {
         snippet.validate().map_err(|error| error.to_string())?;

@@ -763,6 +763,7 @@ export const en = {
   "Only terminal input is captured locally. Do not type passwords, tokens, or private keys.": "Only terminal input is captured locally. Do not type passwords, tokens, or private keys.",
   "Only the candidate’s validated 16/32-bit modes are accepted.": "Only the candidate’s validated 16/32-bit modes are accepted.",
   "Only this non-secret path crosses IPC. The key file is never opened by the editor. Use {reference} for a key stored in a credential vault.": "Only this non-secret path crosses IPC. The key file is never opened by the editor. Use {reference} for a key stored in a credential vault.",
+  "Only vault entries whose name starts with “{prefix}” can hold a user name.": "Only vault entries whose name starts with “{prefix}” can hold a user name.",
   "Opaque identifier only; the secret is retrieved inside Rust when connecting.": "Opaque identifier only; the secret is retrieved inside Rust when connecting.",
   "Open": "Open",
   "Open {count}": "Open {count}",

@@ -65,6 +65,13 @@ export function isValidVaultReference(reference: string): boolean {
   return /^[A-Za-z0-9._-]{1,128}$/.test(reference);
 }
 
+/** Only these entries can be read as user names, and they accept nothing else (enforced natively). */
+export const USERNAME_ENTRY_PREFIX = "user-";
+
+export function isUsernameEntry(reference: string): boolean {
+  return isValidVaultReference(reference) && reference.startsWith(USERNAME_ENTRY_PREFIX);
+}
+
 /** Vault entries that the sessions use as user names. */
 export function usernameRefs(sessions: SessionLike[]): string[] {
   const values = sessions.flatMap((session) => [session.username, session.remote_desktop_profile?.gateway?.username, ...(session.jump_host_profiles ?? []).map((jump) => jump.username)]);
