@@ -51,7 +51,32 @@ export function isValidAutoLockMinutes(value: unknown): value is number {
 }
 
 type SessionAuth = { kind: string; credentialRef?: string | null; keyRef?: string };
-type SessionLike = { auth: SessionAuth; remote_desktop_profile?: { gateway?: { credential_ref?: string } | null } | null };
+type SessionLike = { auth: SessionAuth; username?: string | null; jump_host_profiles?: Array<{ username?: string; auth?: SessionAuth }>; remote_desktop_profile?: { gateway?: { username?: string; credential_ref?: string } | null } | null };
+
+export const VAULT_PREFIX = "vault:";
+
+/** Entry name of a `vault:<reference>` value, or null for a plain value. */
+export function vaultReference(value: string | null | undefined): string | null {
+  const text = value?.trim();
+  return text?.startsWith(VAULT_PREFIX) ? text.slice(VAULT_PREFIX.length).trim() : null;
+}
+
+export function isValidVaultReference(reference: string): boolean {
+  return /^[A-Za-z0-9._-]{1,128}$/.test(reference);
+}
+
+/** Only these entries can be read as user names, and they accept nothing else (enforced natively). */
+export const USERNAME_ENTRY_PREFIX = "user-";
+
+export function isUsernameEntry(reference: string): boolean {
+  return isValidVaultReference(reference) && reference.startsWith(USERNAME_ENTRY_PREFIX);
+}
+
+/** Vault entries that the sessions use as user names. */
+export function usernameRefs(sessions: SessionLike[]): string[] {
+  const values = sessions.flatMap((session) => [session.username, session.remote_desktop_profile?.gateway?.username, ...(session.jump_host_profiles ?? []).map((jump) => jump.username)]);
+  return [...new Set(values.map(vaultReference).filter((reference): reference is string => !!reference))].sort();
+}
 
 /** Names of the credential references a session points to (never values). */
 export function sessionCredentialRefs(session: SessionLike): string[] {
@@ -64,6 +89,7 @@ export function sessionCredentialRefs(session: SessionLike): string[] {
   if (auth.kind === "password" || auth.kind === "keyboardInteractive" || auth.kind === "privateKey") add(auth.credentialRef);
   if (auth.kind === "privateKey" && auth.keyRef?.trim().startsWith("vault:")) add(auth.keyRef.trim().slice("vault:".length));
   add(session.remote_desktop_profile?.gateway?.credential_ref);
+  for (const reference of usernameRefs([session])) add(reference);
   return found;
 }
 

@@ -8,7 +8,7 @@ use mcflyconnect_ssh::{
     SshError, SshOutput, X11ForwardingOptions, negotiate_socks5, send_socks5_reply,
     validate_forward_host,
 };
-use mcflyconnect_vault::{CredentialId, CredentialLookup, VaultError};
+use mcflyconnect_vault::{CredentialId, CredentialLookup, VaultError, resolve_username};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -1910,9 +1910,14 @@ async fn connect_transport(
         username: username.to_owned(),
         terminal_id: terminal_id.map(str::to_owned),
     };
+    // Resolved here for every transport (first connection, reconnection, jumps);
+    // prompts keep the `vault:` reference so the value never reaches the interface.
+    let username =
+        resolve_username(vault, &request.username).map_err(SshManagerError::InvalidRequest)?;
     let credentials = credentials_from_auth(
         vault,
         &request.auth,
+        &username,
         prompt_context(&request.host, request.port, &request.username),
     )?;
     let host_key_policy = host_key_policy(request)?;
@@ -1930,9 +1935,12 @@ async fn connect_transport(
     };
     let mut jump_options = Vec::with_capacity(request.jump_hosts.len());
     for jump in &request.jump_hosts {
+        let username =
+            resolve_username(vault, &jump.username).map_err(SshManagerError::InvalidRequest)?;
         let credentials = credentials_from_auth(
             vault,
             &jump.auth,
+            &username,
             prompt_context(&jump.host, jump.port, &jump.username),
         )?;
         let host_key_policy = host_key_policy_for(
@@ -1976,13 +1984,13 @@ fn server_alive_interval_duration(
 fn credentials_from_auth(
     vault: &dyn CredentialLookup,
     auth: &SshAuthRequest,
+    username: &str,
     prompt: AuthPromptContext,
 ) -> Result<SshCredentials, SshManagerError> {
-    let username = prompt.username.as_str();
     match auth {
         SshAuthRequest::KeyboardInteractivePrompt => {
             Ok(SshCredentials::keyboard_interactive_prompt(
-                prompt.username.clone(),
+                username.to_owned(),
                 move |challenge| {
                     let prompt = prompt.clone();
                     async move { prompt.ask(challenge).await }
@@ -2023,7 +2031,7 @@ fn credentials_from_auth(
             }
             if passphrase.is_none() {
                 return Ok(SshCredentials::private_key_prompt(
-                    prompt.username.clone(),
+                    username.to_owned(),
                     expand_user_path(path),
                     move |challenge| {
                         let prompt = prompt.clone();
