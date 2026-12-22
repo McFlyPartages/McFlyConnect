@@ -8,7 +8,7 @@ use mcflyconnect_remote_desktop::{
     encode_command_frame, read_frame, validate_gateway_endpoint, validate_rdp_color_depth,
     vnc_keysym_is_supported, write_frame_with_timeout,
 };
-use mcflyconnect_vault::{CredentialId, CredentialLookup};
+use mcflyconnect_vault::{CredentialId, CredentialLookup, resolve_username};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -255,15 +255,28 @@ impl RemoteDesktopManager {
                 secret.into_zeroizing(),
             ))
         };
+        let username = resolve_username(resolver, &request.username)?;
+        let gateway_username = request
+            .gateway_username
+            .as_deref()
+            .map(|value| resolve_username(resolver, value))
+            .transpose()?;
+        if username.len() > MAX_USERNAME_BYTES
+            || gateway_username
+                .as_ref()
+                .is_some_and(|value| value.len() > MAX_USERNAME_BYTES)
+        {
+            return Err("remote desktop username is invalid".into());
+        }
         let config = HelperLaunchConfig {
             program,
             protocol: request.protocol,
             host: request.host.clone(),
             port: request.port,
-            username: request.username,
+            username,
             domain: request.domain,
             gateway_endpoint: request.gateway_endpoint,
-            gateway_username: request.gateway_username,
+            gateway_username,
             gateway_credential_ref: (!gateway_credential_id.is_empty())
                 .then_some(gateway_credential_id),
             pinned_cert_sha256: request

@@ -72,12 +72,20 @@ fn push_auth_refs(auth: &AuthMethod, refs: &mut Vec<String>) {
     }
 }
 
+fn push_username_ref(username: &str, refs: &mut Vec<String>) {
+    if let Some(reference) = username.trim().strip_prefix("vault:") {
+        refs.push(reference.trim().to_owned());
+    }
+}
+
 fn referenced_credentials(sessions: &[SessionRecord]) -> Vec<String> {
     let mut refs = Vec::new();
     for session in sessions {
         push_auth_refs(&session.auth, &mut refs);
+        push_username_ref(session.username.as_deref().unwrap_or_default(), &mut refs);
         for jump in &session.jump_host_profiles {
             push_auth_refs(&jump.auth, &mut refs);
+            push_username_ref(&jump.username, &mut refs);
         }
         if let Some(gateway) = session
             .remote_desktop_profile
@@ -85,6 +93,7 @@ fn referenced_credentials(sessions: &[SessionRecord]) -> Vec<String> {
             .and_then(|profile| profile.gateway.as_ref())
         {
             refs.push(gateway.credential_ref.clone());
+            push_username_ref(&gateway.username, &mut refs);
         }
     }
     refs

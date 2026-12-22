@@ -532,9 +532,18 @@ fn validate_session_credential_references(session: &SessionRecord) -> Result<(),
         Ok(())
     }
 
+    fn validate_username(username: &str) -> Result<(), String> {
+        if let Some(reference) = username.trim().strip_prefix("vault:") {
+            CredentialId::new(reference.trim()).map_err(|error| error.to_string())?;
+        }
+        Ok(())
+    }
+
     validate_auth(&session.auth)?;
+    validate_username(session.username.as_deref().unwrap_or_default())?;
     for jump_host in &session.jump_host_profiles {
         validate_auth(&jump_host.auth)?;
+        validate_username(&jump_host.username)?;
     }
     Ok(())
 }

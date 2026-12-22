@@ -269,6 +269,34 @@ pub trait CredentialLookup: Send + Sync {
     fn get(&self, credential_id: &CredentialId) -> Result<SecretMaterial, VaultError>;
 }
 
+/// Prefix of a field whose value is kept in a credential vault: `vault:<reference>`.
+pub const VAULT_REFERENCE_PREFIX: &str = "vault:";
+
+/// Returns the user name to send: `value` itself, or the content of the vault
+/// entry when `value` is `vault:<reference>`. Never give the result back to the
+/// interface.
+pub fn resolve_username(vault: &dyn CredentialLookup, value: &str) -> Result<String, String> {
+    let Some(reference) = value.trim().strip_prefix(VAULT_REFERENCE_PREFIX) else {
+        return Ok(value.to_owned());
+    };
+    let reference = reference.trim();
+    let id = CredentialId::new(reference)
+        .map_err(|_| "the user name has an invalid vault reference".to_owned())?;
+    let secret = vault.get(&id).map_err(|error| {
+        format!(
+            "cannot read the user name from the vault entry \"{reference}\" (check that it exists and that the encrypted vault is unlocked): {error}"
+        )
+    })?;
+    let stored = secret.into_zeroizing();
+    let username = stored.trim();
+    if username.is_empty() || username.len() > 256 || username.chars().any(char::is_control) {
+        return Err(format!(
+            "the vault entry \"{reference}\" does not contain a valid user name"
+        ));
+    }
+    Ok(username.to_owned())
+}
+
 impl CredentialStore for PlatformVault {
     fn put(&self, credential_id: &CredentialId, secret: &SecretMaterial) -> Result<(), VaultError> {
         Self::put(self, credential_id, secret)
