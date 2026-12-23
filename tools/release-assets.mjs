@@ -1,12 +1,42 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 const config = JSON.parse(readFileSync('apps/desktop/src-tauri/tauri.conf.json', 'utf8'));
 const KNOWN_INSTALLER_EXTENSIONS = ['.exe', '.msi', '.deb', '.AppImage', '.rpm', '.dmg'];
+const MODES = ['all', 'windows-rpm', 'rpm-only', 'windows-only'];
+// The pre-release label chooses the packages.
+const LABEL_MODES = { beta: 'rpm-only', win: 'windows-only', test: 'windows-rpm' };
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-if (process.argv[2] === 'check-version') {
+/** What a run builds: from its tag, else (manual run) from the version of tauri.conf.json. */
+function plan(env) {
+  const version = env.GITHUB_REF?.startsWith('refs/tags/') ? env.GITHUB_REF_NAME.replace(/^v/, '') : config.version;
+  const prerelease = version.includes('-');
+  let mode = env.INPUT_PACKAGES || 'auto';
+  if (mode === 'auto') {
+    if (!prerelease) mode = 'all';
+    else {
+      const label = version.slice(version.indexOf('-') + 1).split('.')[0];
+      mode = env.PRERELEASE_DEFAULT || (Object.hasOwn(LABEL_MODES, label) ? LABEL_MODES[label] : undefined);
+      if (!mode) throw new Error(`Unknown pre-release label '${label}' in ${version} (use -beta.N, -win.N or -test.N)`);
+    }
+  }
+  if (!MODES.includes(mode)) throw new Error(`Unknown package mode: ${mode}`);
+  // An MSI only accepts numeric pre-release identifiers: a pre-release never builds one.
+  const windows = { runner: 'windows-latest', platform: 'windows-x64', bundles: mode === 'all' && !prerelease ? 'nsis,msi' : 'nsis' };
+  const linux = { runner: 'ubuntu-22.04', platform: 'linux-x64', bundles: mode === 'all' ? 'deb,appimage,rpm' : 'rpm' };
+  const mac = [{ runner: 'macos-15', platform: 'macos-arm64', bundles: 'dmg' }, { runner: 'macos-15-intel', platform: 'macos-x64', bundles: 'dmg' }];
+  const matrix = { all: [windows, linux, ...mac], 'windows-rpm': [windows, linux], 'rpm-only': [linux], 'windows-only': [windows] }[mode];
+  return { mode, prerelease, matrix };
+}
+
+if (process.argv[2] === 'plan') {
+  const result = plan(process.env);
+  const lines = `mode=${result.mode}\nprerelease=${result.prerelease}\nmatrix=${JSON.stringify(result.matrix)}\n`;
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, lines);
+  process.stdout.write(lines);
+} else if (process.argv[2] === 'check-version') {
   const tag = process.env.GITHUB_REF_NAME;
   const frontend = JSON.parse(readFileSync('apps/desktop/package.json', 'utf8'));
   const cargo = readFileSync('Cargo.toml', 'utf8').match(/\[workspace.package\]\s+version = "([^"]+)"/)[1];
@@ -18,28 +48,34 @@ if (process.argv[2] === 'check-version') {
   if (!['windows-x64', 'linux-x64', 'macos-arm64', 'macos-x64'].includes(platform)) throw new Error('Unknown platform');
   // "all": every package of the platform. "rpm-only": pre-releases publish only the Linux RPM.
   const prerelease = config.version.includes('-');
-  // The pre-release label chooses the packages: -win.K = Windows installer, anything else (-beta.K) = RPM.
   const label = /-([a-z]+)\.\d+$/.exec(config.version)?.[1];
-  const mode = process.env.RELEASE_PACKAGES || (prerelease ? (label === 'win' ? 'windows-only' : 'rpm-only') : 'all');
-  if (!['all', 'rpm-only', 'windows-only'].includes(mode)) throw new Error(`Unknown RELEASE_PACKAGES value: ${mode}`);
+  const mode = process.env.RELEASE_PACKAGES || (prerelease ? (LABEL_MODES[label] ?? 'rpm-only') : 'all');
+  if (!MODES.includes(mode)) throw new Error(`Unknown RELEASE_PACKAGES value: ${mode}`);
   if (mode === 'rpm-only' && platform !== 'linux-x64') throw new Error('An rpm-only release builds linux-x64 only');
   if (mode === 'windows-only' && platform !== 'windows-x64') throw new Error('A windows-only release builds windows-x64 only');
+  if (mode === 'windows-rpm' && !['windows-x64', 'linux-x64'].includes(platform)) throw new Error('A windows-rpm release builds windows-x64 and linux-x64 only');
   // The experimental RDP helper ships in every package next to the VNC helper.
   const helperDir = 'apps/desktop/src-tauri/helpers';
   const suffix = platform.startsWith('windows') ? '.exe' : '';
   const helpers = ['vnc', 'rdp'].map(name => `mcflyconnect-${name}-helper${suffix}`);
   if (helpers.some(helper => !existsSync(join(helperDir, helper)))) throw new Error('Invalid helper staging: the VNC and RDP helpers are both required');
+  const windows = platform === 'windows-x64';
   const extensions = mode === 'rpm-only' ? ['.rpm'] : mode === 'windows-only' ? ['.exe']
-    : platform.startsWith('windows') ? ['.exe', '.msi'] : platform.startsWith('linux') ? ['.deb', '.AppImage', '.rpm'] : ['.dmg'];
+    : mode === 'windows-rpm' ? [windows ? '.exe' : '.rpm']
+      : windows ? (prerelease ? ['.exe'] : ['.exe', '.msi']) : platform === 'linux-x64' ? ['.deb', '.AppImage', '.rpm'] : ['.dmg'];
   function walk(dir) {
-    return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
+    return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+      // Tauri leaves its AppImage build tools (linuxdeploy*.AppImage) in appimage/tools.
+      if (entry.isDirectory() && entry.name === 'tools' && basename(dir) === 'appimage') return [];
+      return entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)];
+    });
   }
   const all = walk(process.argv[4] ?? 'target/release/bundle');
   const unexpected = all.find(path => KNOWN_INSTALLER_EXTENSIONS.some(ext => path.endsWith(ext)) && !extensions.some(ext => path.endsWith(ext)));
   if (unexpected) throw new Error(`Unexpected installer for this release (${mode}, ${platform}): ${basename(unexpected)}`);
   const files = all.filter(path => extensions.some(ext => path.endsWith(ext)));
   if (extensions.some(ext => files.filter(path => path.endsWith(ext)).length !== 1)) {
-    throw new Error(`Expected exactly one installer per format: ${extensions.join(', ')}`);
+    throw new Error(`Expected exactly one installer per format: ${extensions.join(', ')}. Found: ${files.map(path => path.replaceAll('\\', '/')).join(', ') || 'none'}`);
   }
   const stem = `${config.productName}_${config.version}`;
   const core = escapeRegExp(config.version.split('-')[0]);
@@ -47,11 +83,8 @@ if (process.argv[2] === 'check-version') {
     ? new RegExp(`^${escapeRegExp(config.productName)}-${core}[-~_.][A-Za-z0-9._~-]*-1\\.x86_64\\.rpm$`)
     : `${config.productName}-${config.version}-1.x86_64.rpm`;
   // NSIS: McFlyConnect_<version>_x64-setup.exe, the Tauri 2 pattern (see docs/release/packaging.md).
-  const expectedNames = mode === 'rpm-only' ? [rpmName]
-    : mode === 'windows-only' ? [`${stem}_x64-setup.exe`]
-    : platform === 'windows-x64' ? [`${stem}_x64-setup.exe`, `${stem}_x64_en-US.msi`]
-      : platform === 'linux-x64' ? [`${stem}_amd64.deb`, `${stem}_amd64.AppImage`, rpmName]
-        : [`${stem}_${platform === 'macos-arm64' ? 'aarch64' : 'x64'}.dmg`];
+  const names = { '.exe': `${stem}_x64-setup.exe`, '.msi': `${stem}_x64_en-US.msi`, '.deb': `${stem}_amd64.deb`, '.AppImage': `${stem}_amd64.AppImage`, '.rpm': rpmName, '.dmg': `${stem}_${platform === 'macos-arm64' ? 'aarch64' : 'x64'}.dmg` };
+  const expectedNames = extensions.map(ext => names[ext]);
   for (const path of files) {
     if (!expectedNames.some(expected => expected instanceof RegExp ? expected.test(basename(path)) : expected === basename(path))) {
       throw new Error(`Installer name does not match ${platform} product, version or architecture: ${basename(path)}`);

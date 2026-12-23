@@ -266,3 +266,48 @@ test('windows-only refuses a setup installer with another name or version', () =
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Installer name does not match/);
 }));
+
+test('plan derives the packages from the tag, or from the version on a manual run', () => fixture(({ put, invokeEnv }) => {
+  const planFor = (version, env = {}) => {
+    put('apps/desktop/src-tauri/tauri.conf.json', JSON.stringify({ productName: 'McFlyConnect', version }));
+    const run = invokeEnv({ GITHUB_REF: 'refs/heads/main', GITHUB_REF_NAME: 'main', GITHUB_OUTPUT: '', INPUT_PACKAGES: 'auto', PRERELEASE_DEFAULT: '', ...env }, 'plan');
+    if (run.status !== 0) return null;
+    const out = Object.fromEntries(run.stdout.toString().trim().split('\n').map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+    return `${out.mode} ${JSON.parse(out.matrix).map(job => job.bundles).join(' ')}`;
+  };
+  assert.equal(planFor('26.12.1-win.1'), 'windows-only nsis');
+  assert.equal(planFor('26.12.1-beta.1'), 'rpm-only rpm');
+  assert.equal(planFor('26.12.2-test.1'), 'windows-rpm nsis rpm');
+  assert.equal(planFor('26.12.1'), 'all nsis,msi deb,appimage,rpm dmg dmg');
+  assert.equal(planFor('26.12.1-win.1', { INPUT_PACKAGES: 'all' }), 'all nsis deb,appimage,rpm dmg dmg', 'no MSI in a pre-release');
+  assert.equal(planFor('26.12.1', { INPUT_PACKAGES: 'windows-rpm' }), 'windows-rpm nsis rpm');
+  assert.equal(planFor('26.12.1', { GITHUB_REF: 'refs/tags/v26.12.2-test.1', GITHUB_REF_NAME: 'v26.12.2-test.1' }), 'windows-rpm nsis rpm');
+  assert.equal(planFor('26.12.1-rc.1'), null);
+}));
+
+test('a -test pre-release collects the NSIS installer and the RPM', () => fixture(({ put, invoke }) => {
+  put('apps/desktop/src-tauri/tauri.conf.json', '{"productName":"McFlyConnect","version":"26.12.2-test.1"}');
+  for (const name of ['vnc', 'rdp']) {
+    put(`apps/desktop/src-tauri/helpers/mcflyconnect-${name}-helper`, 'helper');
+    put(`apps/desktop/src-tauri/helpers/mcflyconnect-${name}-helper.exe`, 'helper');
+  }
+  put('win/nsis/McFlyConnect_26.12.2-test.1_x64-setup.exe', 'nsis');
+  put('linux/rpm/McFlyConnect-26.12.2-test.1-1.x86_64.rpm', 'rpm');
+  assert.equal(invoke('collect', 'windows-x64', 'win', 'out').status, 0);
+  assert.equal(invoke('collect', 'linux-x64', 'linux', 'out').status, 0);
+  assert.notEqual(invoke('collect', 'macos-x64', 'linux', 'out').status, 0);
+}));
+
+test('AppImage build tools are not installers, and a wrong count lists what was found', () => fixture(({ put, invoke }) => {
+  put('apps/desktop/src-tauri/tauri.conf.json', '{"productName":"McFlyConnect","version":"26.12.0"}');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper', 'helper');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper', 'helper');
+  put('b/deb/McFlyConnect_26.12.0_amd64.deb', 'deb');
+  put('b/rpm/McFlyConnect-26.12.0-1.x86_64.rpm', 'rpm');
+  put('b/appimage/tools/linuxdeploy-x86_64.AppImage', 'tool');
+  const missing = invoke('collect', 'linux-x64', 'b', 'out');
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr.toString(), /Found: .*McFlyConnect_26\.12\.0_amd64\.deb/);
+  put('b/appimage/McFlyConnect_26.12.0_amd64.AppImage', 'appimage');
+  assert.equal(invoke('collect', 'linux-x64', 'b', 'out').status, 0);
+}));
