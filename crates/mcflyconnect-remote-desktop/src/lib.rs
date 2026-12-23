@@ -1351,6 +1351,10 @@ fn helper_command(config: &HelperLaunchConfig) -> tokio::process::Command {
         .kill_on_drop(true);
     #[cfg(windows)]
     command.envs(windows_helper_environment(std::env::vars_os()));
+    // CREATE_NO_WINDOW: the app has no console, so a console child would open one.
+    // The piped stdin and stdout are unaffected.
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000);
     command
 }
 
