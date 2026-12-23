@@ -27,7 +27,7 @@ Pick the files for your system in the assets of this release. Do not use GitHub'
 | Other Linux x64 | `.AppImage` (WebKitGTK 4.1 and FUSE may be required) |
 | macOS (Apple silicon and Intel) | `.dmg`: built by the release workflow, **not tested** |
 
-A **pre-release** only contains the packages chosen by its label: `-beta.N` the Linux `.rpm`, `-win.N` the Windows `.exe` installer (no `.msi`).
+A **pre-release** only contains the packages chosen by its label: `-beta.N` the Linux `.rpm`, `-win.N` the Windows `.exe` installer, `-test.N` both (never an `.msi`).
 
 **Verify your download.** `SHA256SUMS.txt` lists every file, and each platform has its own checksum file. On Linux: `sha256sum -c --ignore-missing SHA256SUMS.txt`. On Windows, compare `Get-FileHash <file>` with the matching line. On macOS: `shasum -a 256 -c <platform checksum file>`. Checksums detect a corrupted download; they are not a publisher signature.
 
@@ -77,7 +77,7 @@ Choisissez les fichiers de votre système dans les fichiers de cette version. N'
 | Autres Linux x64 | `.AppImage` (WebKitGTK 4.1 et FUSE parfois nécessaires) |
 | macOS (Apple silicon et Intel) | `.dmg` : construit par le workflow de publication, **non testé** |
 
-Une **préversion** ne contient que les paquets choisis par son suffixe : `-beta.N` le `.rpm` Linux, `-win.N` l'installateur Windows `.exe` (pas de `.msi`).
+Une **préversion** ne contient que les paquets choisis par son suffixe : `-beta.N` le `.rpm` Linux, `-win.N` l'installateur Windows `.exe`, `-test.N` les deux (jamais de `.msi`).
 
 **Vérifiez votre téléchargement.** `SHA256SUMS.txt` liste tous les fichiers, et chaque plateforme a son propre fichier de sommes. Sous Linux : `sha256sum -c --ignore-missing SHA256SUMS.txt`. Sous Windows, comparez `Get-FileHash <fichier>` avec la ligne correspondante. Sous macOS : `shasum -a 256 -c <fichier de sommes de la plateforme>`. Les sommes détectent un téléchargement corrompu ; ce n'est pas une signature d'éditeur.
 

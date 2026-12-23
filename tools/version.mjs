@@ -1,4 +1,4 @@
-// McFlyConnect version tooling: CalVer YY.M.N (two-digit year) with an optional -beta.K or -win.K suffix
+// McFlyConnect version tooling: CalVer YY.M.N (two-digit year) with an optional -beta.K, -win.K or -test.K suffix
 // (the label chooses the pre-release packages, see docs/release/versioning.md).
 //   node tools/version.mjs check [--tag vX.Y.Z]   verify that every version place agrees
 //   node tools/version.mjs set <version> [--dry-run]   update every version place (YY.M.N[-beta.K])
@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const VERSION = /^([1-9]\d)\.([1-9]|1[0-2])\.(0|[1-9]\d*)(?:-(beta|win)\.([1-9]\d*))?$/;
+const VERSION = /^([1-9]\d)\.([1-9]|1[0-2])\.(0|[1-9]\d*)(?:-(beta|win|test)\.([1-9]\d*))?$/;
 const FIRST_YEAR = 26;
 // Path crates of each Cargo.lock whose version follows the workspace version.
 const WORKSPACE_CRATES = new Set([
@@ -22,7 +22,7 @@ const CARGO_TOML = 'Cargo.toml';
 export function validateVersion(version) {
   const match = VERSION.exec(version);
   if (!match || Number(match[1]) < FIRST_YEAR) {
-    throw new Error(`Invalid version "${version}": use YY.M.N or YY.M.N-beta.K / YY.M.N-win.K (year on two digits, 26 or more; month 1 to 12; no leading zeros, for example 27.1.0, never 27.01.0)`);
+    throw new Error(`Invalid version "${version}": use YY.M.N or YY.M.N-beta.K / YY.M.N-win.K / YY.M.N-test.K (year on two digits, 26 or more; month 1 to 12; no leading zeros, for example 27.1.0, never 27.01.0)`);
   }
   return { year: Number(match[1]), month: Number(match[2]), counter: Number(match[3]), prerelease: match[4] ? `${match[4]}.${match[5]}` : null };
 }

@@ -5,7 +5,9 @@ name: Release installers
 #  - stable tag (no "-"): every package, published as a normal release (neither draft nor
 #    pre-release, so that GitHub's "latest release" API and the in-app update notice see it);
 #  - tag with a "-" suffix: the label chooses the packages, published as a pre-release:
-#    -beta.K = the Linux RPM only, -win.K = the Windows NSIS installer only.
+#    -beta.K = the Linux RPM only, -win.K = the Windows NSIS installer only,
+#    -test.K = both of them (test build before a full release). A pre-release never has an MSI.
+# A manual run with packages=auto applies the same rules to the version of tauri.conf.json.
 # workflow_dispatch can force the package set with the "packages" input; the repository
 # variable PRERELEASE_PACKAGES (all | rpm-only | windows-only) changes the default for pre-release tags.
 on:
@@ -14,16 +16,16 @@ on:
   workflow_dispatch:
     inputs:
       packages:
-        description: 'Packages to build: auto (from the tag), all, rpm-only, or windows-only'
+        description: 'Packages to build: auto (from the tag or version), all, windows-rpm, rpm-only, or windows-only'
         type: choice
-        options: [auto, all, rpm-only, windows-only]
+        options: [auto, all, windows-rpm, rpm-only, windows-only]
         default: auto
 
 permissions:
   contents: read
 
 jobs:
-  # Decides what this run builds and how it is published.
+  # Decides what this run builds and how it is published (tools/release-assets.mjs plan).
   plan:
     runs-on: ubuntu-22.04
     outputs:
@@ -31,46 +33,15 @@ jobs:
       prerelease: ${{ steps.plan.outputs.prerelease }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - id: plan
         env:
           INPUT_PACKAGES: ${{ inputs.packages }}
           PRERELEASE_DEFAULT: ${{ vars.PRERELEASE_PACKAGES }}
-        run: |
-          set -euo pipefail
-          prerelease=false
-          label=""
-          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" == *-* ]]; then
-            prerelease=true
-            label="${GITHUB_REF_NAME#*-}"
-            label="${label%%.*}"
-          fi
-          mode="${INPUT_PACKAGES:-auto}"
-          if [ "$mode" = auto ]; then
-            if [ "$prerelease" = true ]; then
-              if [ -n "$PRERELEASE_DEFAULT" ]; then
-                mode="$PRERELEASE_DEFAULT"
-              else
-                # The pre-release label of the tag chooses the packages.
-                case "$label" in
-                  beta) mode=rpm-only ;;
-                  win) mode=windows-only ;;
-                  *) echo "Unknown pre-release label '$label' in $GITHUB_REF_NAME (use -beta.N or -win.N)" >&2; exit 1 ;;
-                esac
-              fi
-            else
-              mode=all
-            fi
-          fi
-          case "$mode" in
-            all) matrix='[{"runner":"windows-latest","platform":"windows-x64","bundles":"nsis,msi"},{"runner":"ubuntu-22.04","platform":"linux-x64","bundles":"deb,appimage,rpm"},{"runner":"macos-15","platform":"macos-arm64","bundles":"dmg"},{"runner":"macos-15-intel","platform":"macos-x64","bundles":"dmg"}]' ;;
-            rpm-only) matrix='[{"runner":"ubuntu-22.04","platform":"linux-x64","bundles":"rpm"}]' ;;
-            windows-only) matrix='[{"runner":"windows-latest","platform":"windows-x64","bundles":"nsis"}]' ;;
-            *) echo "Unknown package mode: $mode" >&2; exit 1 ;;
-          esac
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-          echo "Release plan: mode=$mode prerelease=$prerelease"
+        shell: bash
+        run: bash tools/ci-step.sh "Release plan" node tools/release-assets.mjs plan
 
   # Blocks the release on known vulnerabilities in what is actually shipped.
   # "Unmaintained"/"unsound"/"yanked" notices stay warnings (cargo-audit default).
