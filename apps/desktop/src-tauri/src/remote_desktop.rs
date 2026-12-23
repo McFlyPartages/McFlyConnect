@@ -30,7 +30,7 @@ const COMMAND_CAPACITY: usize = 32;
 /// into a profile, wiped from memory on drop and never printed.
 #[derive(Deserialize)]
 #[serde(transparent)]
-pub struct EphemeralPassword(Zeroizing<String>);
+pub struct EphemeralPassword(pub(crate) Zeroizing<String>);
 
 impl std::fmt::Debug for EphemeralPassword {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -53,6 +53,9 @@ pub struct RemoteDesktopConnectRequest {
     pub gateway_username: Option<String>,
     #[serde(default)]
     pub gateway_credential_id: Option<String>,
+    /// Gateway password typed for this connection only.
+    #[serde(default)]
+    pub gateway_password: Option<EphemeralPassword>,
     #[serde(default)]
     pub credential_id: Option<String>,
     /// Password typed for this connection only (instead of a vault reference).
@@ -244,7 +247,22 @@ impl RemoteDesktopManager {
             let secret = resolver.get(&id).map_err(|error| error.to_string())?;
             HelperCredential::from_zeroizing(secret.into_zeroizing())
         };
-        let gateway_credential = if gateway_credential_id.is_empty() {
+        let typed_gateway_password = request
+            .gateway_password
+            .as_ref()
+            .filter(|password| !password.0.is_empty());
+        if request.gateway_endpoint.is_some()
+            && gateway_credential_id.is_empty()
+            && typed_gateway_password.is_none()
+        {
+            return Err("RDP gateway requires a vault credential reference or a typed password".into());
+        }
+        let gateway_credential = if let Some(password) = typed_gateway_password {
+            Some(HelperCredential::from_zeroizing_with_kind(
+                mcflyconnect_remote_desktop::HelperCredentialKind::Gateway,
+                Zeroizing::new(password.0.as_str().to_owned()),
+            ))
+        } else if gateway_credential_id.is_empty() {
             None
         } else {
             let id =
@@ -277,8 +295,13 @@ impl RemoteDesktopManager {
             domain: request.domain,
             gateway_endpoint: request.gateway_endpoint,
             gateway_username,
-            gateway_credential_ref: (!gateway_credential_id.is_empty())
-                .then_some(gateway_credential_id),
+            gateway_credential_ref: if !gateway_credential_id.is_empty() {
+                Some(gateway_credential_id)
+            } else {
+                typed_gateway_password
+                    .is_some()
+                    .then(|| "typed-gateway-password".to_owned())
+            },
             pinned_cert_sha256: request
                 .pinned_cert_sha256
                 .as_deref()
@@ -530,7 +553,8 @@ pub(crate) fn validate_request(request: &RemoteDesktopConnectRequest) -> Result<
     }
     let gateway_fields_present = request.gateway_endpoint.is_some()
         || request.gateway_username.is_some()
-        || request.gateway_credential_id.is_some();
+        || request.gateway_credential_id.is_some()
+        || request.gateway_password.is_some();
     if request.protocol != DesktopProtocol::Rdp && gateway_fields_present {
         return Err("RDP gateway settings are supported only for RDP".into());
     }
@@ -554,16 +578,23 @@ pub(crate) fn validate_request(request: &RemoteDesktopConnectRequest) -> Result<
             MAX_USERNAME_BYTES,
             "RDP gateway username is invalid",
         )?;
-        let credential_id = request
+        // Absent: the gateway password is asked when connecting.
+        if let Some(credential_id) = request
             .gateway_credential_id
             .as_deref()
             .filter(|value| !value.trim().is_empty())
-            .ok_or_else(|| "RDP gateway credential reference is required".to_owned())?;
-        validate_metadata(
-            credential_id,
-            MAX_CREDENTIAL_REFERENCE_BYTES,
-            "RDP gateway credential reference is invalid",
-        )?;
+        {
+            validate_metadata(
+                credential_id,
+                MAX_CREDENTIAL_REFERENCE_BYTES,
+                "RDP gateway credential reference is invalid",
+            )?;
+        }
+    }
+    if let Some(password) = request.gateway_password.as_ref()
+        && password.0.len() > MAX_CREDENTIAL_BYTES
+    {
+        return Err("remote desktop password is too large".into());
     }
     if let Some(credential_id) = request.credential_id.as_deref() {
         validate_metadata(
@@ -1697,6 +1728,7 @@ mod tests {
             gateway_endpoint: None,
             gateway_username: None,
             gateway_credential_id: None,
+            gateway_password: None,
             credential_id: None,
             password: None,
             pinned_cert_sha256: None,
@@ -1950,9 +1982,9 @@ mod tests {
         request.gateway_credential_id = Some("gateway-password".into());
         validate_request(&request).unwrap();
 
+        // Without a stored secret the gateway password is asked when connecting.
         request.gateway_credential_id = None;
-        let error = validate_request(&request).unwrap_err();
-        assert!(error.contains("credential"));
+        validate_request(&request).unwrap();
 
         request.gateway_credential_id = Some("gateway-password".into());
         request.gateway_endpoint = Some("gateway.invalid".into());

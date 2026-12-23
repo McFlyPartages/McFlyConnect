@@ -130,6 +130,9 @@ struct SaveSshSessionRequest {
     /// Service icon chosen in the quick-connect dialog (`family/name`), validated on save.
     #[serde(default)]
     icon: Option<String>,
+    /// Profile already saved by this dialog: update it instead of adding another.
+    #[serde(default)]
+    replace_id: Option<SessionId>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -140,6 +143,9 @@ struct SaveSerialSessionRequest {
     /// Service icon chosen in the quick-connect dialog (`family/name`), validated on save.
     #[serde(default)]
     icon: Option<String>,
+    /// Profile already saved by this dialog: update it instead of adding another.
+    #[serde(default)]
+    replace_id: Option<SessionId>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -150,6 +156,9 @@ struct SaveTelnetSessionRequest {
     /// Service icon chosen in the quick-connect dialog (`family/name`), validated on save.
     #[serde(default)]
     icon: Option<String>,
+    /// Profile already saved by this dialog: update it instead of adding another.
+    #[serde(default)]
+    replace_id: Option<SessionId>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -160,6 +169,9 @@ struct SaveRemoteDesktopSessionRequest {
     /// Service icon chosen in the quick-connect dialog (`family/name`), validated on save.
     #[serde(default)]
     icon: Option<String>,
+    /// Profile already saved by this dialog: update it instead of adding another.
+    #[serde(default)]
+    replace_id: Option<SessionId>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -1579,12 +1591,33 @@ fn macro_delete(store: State<'_, Mutex<MacroStore>>, macro_id: uuid::Uuid) -> Re
         .map_err(|error| error.to_string())
 }
 
+/// Saves a quick-connect profile; a second save of the same dialog keeps its
+/// identity and the organisation given to it meanwhile.
+fn save_quick_session(
+    store: &State<'_, Mutex<SessionStore>>,
+    mut session: SessionRecord,
+    replace_id: Option<SessionId>,
+) -> Result<SessionRecord, String> {
+    let mut store = store
+        .lock()
+        .map_err(|_| "session store lock poisoned".to_owned())?;
+    if let Some(previous) = replace_id.and_then(|id| store.list().iter().find(|item| item.id == id))
+    {
+        session.id = previous.id;
+        session.folder.clone_from(&previous.folder);
+        session.tags.clone_from(&previous.tags);
+        session.favorite = previous.favorite;
+        session.last_used_at = previous.last_used_at;
+    }
+    store.save(session).map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 fn session_save_ssh(
     store: State<'_, Mutex<SessionStore>>,
     payload: SaveSshSessionRequest,
 ) -> Result<SessionRecord, String> {
-    let SaveSshSessionRequest { name, request, icon } = payload;
+    let SaveSshSessionRequest { name, request, icon, replace_id } = payload;
     ssh::validate_ssh_connection_policy(&request).map_err(|error| error.to_string())?;
     if let Some(x11) = &request.x11 {
         mcflyconnect_ssh::X11ForwardingOptions::parse(&x11.display, x11.single_connection)
@@ -1608,7 +1641,8 @@ fn session_save_ssh(
     let auth = match request_auth {
         SshAuthRequest::Agent => AuthMethod::Agent,
         SshAuthRequest::KeyboardInteractivePrompt => AuthMethod::KeyboardInteractivePrompt,
-        SshAuthRequest::Password { credential_id } if !credential_id.trim().is_empty() => {
+        // An empty reference is kept: the password is then asked when connecting.
+        SshAuthRequest::Password { credential_id, .. } => {
             AuthMethod::Password {
                 credential_ref: credential_id,
             }
@@ -1659,8 +1693,7 @@ fn session_save_ssh(
                     SshAuthRequest::KeyboardInteractivePrompt => {
                         Ok(AuthMethod::KeyboardInteractivePrompt)
                     }
-                    SshAuthRequest::Password { credential_id }
-                        if !credential_id.trim().is_empty() =>
+                    SshAuthRequest::Password { credential_id, .. } =>
                     {
                         Ok(AuthMethod::Password {
                             credential_ref: credential_id,
@@ -1698,11 +1731,7 @@ fn session_save_ssh(
         telnet_profile: None,
         remote_desktop_profile: None,
     };
-    store
-        .lock()
-        .map_err(|_| "session store lock poisoned".to_owned())?
-        .save(session)
-        .map_err(|error| error.to_string())
+    save_quick_session(&store, session, replace_id)
 }
 
 #[tauri::command]
@@ -1710,7 +1739,7 @@ fn session_save_serial(
     store: State<'_, Mutex<SessionStore>>,
     payload: SaveSerialSessionRequest,
 ) -> Result<SessionRecord, String> {
-    let SaveSerialSessionRequest { name, request, icon } = payload;
+    let SaveSerialSessionRequest { name, request, icon, replace_id } = payload;
     let session = SessionRecord {
         icon,
         id: SessionId::new(),
@@ -1753,11 +1782,7 @@ fn session_save_serial(
         telnet_profile: None,
         remote_desktop_profile: None,
     };
-    store
-        .lock()
-        .map_err(|_| "session store lock poisoned".to_owned())?
-        .save(session)
-        .map_err(|error| error.to_string())
+    save_quick_session(&store, session, replace_id)
 }
 
 #[tauri::command]
@@ -1765,7 +1790,7 @@ fn session_save_telnet(
     store: State<'_, Mutex<SessionStore>>,
     payload: SaveTelnetSessionRequest,
 ) -> Result<SessionRecord, String> {
-    let SaveTelnetSessionRequest { name, request, icon } = payload;
+    let SaveTelnetSessionRequest { name, request, icon, replace_id } = payload;
     let TelnetConnectRequest {
         host,
         port,
@@ -1811,11 +1836,7 @@ fn session_save_telnet(
         }),
         remote_desktop_profile: None,
     };
-    store
-        .lock()
-        .map_err(|_| "session store lock poisoned".to_owned())?
-        .save(session)
-        .map_err(|error| error.to_string())
+    save_quick_session(&store, session, replace_id)
 }
 
 #[tauri::command]
@@ -1824,7 +1845,7 @@ fn session_save_remote_desktop(
     payload: SaveRemoteDesktopSessionRequest,
 ) -> Result<SessionRecord, String> {
     remote_desktop::validate_request(&payload.request)?;
-    let SaveRemoteDesktopSessionRequest { name, request, icon } = payload;
+    let SaveRemoteDesktopSessionRequest { name, request, icon, replace_id } = payload;
     let protocol = match request.protocol {
         mcflyconnect_remote_desktop::DesktopProtocol::Rdp => Protocol::Rdp,
         mcflyconnect_remote_desktop::DesktopProtocol::Vnc => Protocol::Vnc,
@@ -1834,10 +1855,8 @@ fn session_save_remote_desktop(
         mcflyconnect_remote_desktop::DesktopProtocol::Vnc => "vnc",
     };
     let credential_ref = request.credential_id.unwrap_or_default().trim().to_owned();
+    // No stored secret: the password is asked when connecting.
     let auth = if credential_ref.is_empty() {
-        if protocol == Protocol::Rdp {
-            return Err("RDP requires a saved credential reference".into());
-        }
         AuthMethod::None
     } else {
         CredentialId::new(&credential_ref).map_err(|error| error.to_string())?;
@@ -1882,10 +1901,10 @@ fn session_save_remote_desktop(
                 request.gateway_username,
                 request.gateway_credential_id,
             ) {
-                (Some(endpoint), Some(username), Some(credential_ref)) => Some(RdpGatewayProfile {
+                (Some(endpoint), Some(username), credential_ref) => Some(RdpGatewayProfile {
                     endpoint,
                     username,
-                    credential_ref,
+                    credential_ref: credential_ref.unwrap_or_default(),
                 }),
                 (None, None, None) => None,
                 _ => return Err("RDP gateway settings are incomplete".into()),
@@ -1901,11 +1920,7 @@ fn session_save_remote_desktop(
             reconnect_attempts: request.reconnect_attempts,
         }),
     };
-    store
-        .lock()
-        .map_err(|_| "session store lock poisoned".to_owned())?
-        .save(session)
-        .map_err(|error| error.to_string())
+    save_quick_session(&store, session, replace_id)
 }
 
 #[tauri::command]

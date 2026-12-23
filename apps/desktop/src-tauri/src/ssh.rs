@@ -165,8 +165,12 @@ pub enum SshAuthRequest {
     Agent,
     KeyboardInteractivePrompt,
     Password {
-        #[serde(rename = "credentialId", alias = "credential_id")]
+        /// Empty when no secret is stored: `password` then carries the typed one.
+        #[serde(default, rename = "credentialId", alias = "credential_id")]
         credential_id: String,
+        /// Typed for this connection only; never saved with a profile.
+        #[serde(default)]
+        password: Option<crate::remote_desktop::EphemeralPassword>,
     },
     PrivateKey {
         path: String,
@@ -1998,7 +2002,14 @@ fn credentials_from_auth(
             ))
         }
         SshAuthRequest::Agent => Ok(SshCredentials::agent(username)),
-        SshAuthRequest::Password { credential_id } => {
+        SshAuthRequest::Password {
+            password: Some(password),
+            ..
+        } if !password.0.is_empty() => Ok(SshCredentials::password_secret(
+            username,
+            SshSecret::from_zeroizing(zeroize::Zeroizing::new(password.0.as_str().to_owned())),
+        )),
+        SshAuthRequest::Password { credential_id, .. } => {
             let id = CredentialId::new(credential_id.clone())?;
             let secret = vault.get(&id)?;
             Ok(SshCredentials::password_secret(
