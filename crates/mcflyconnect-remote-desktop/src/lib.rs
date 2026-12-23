@@ -1349,7 +1349,29 @@ fn helper_command(config: &HelperLaunchConfig) -> tokio::process::Command {
         // helper and avoids retaining uncontrolled process output.
         .stderr(Stdio::null())
         .kill_on_drop(true);
+    #[cfg(windows)]
+    command.envs(windows_helper_environment(std::env::vars_os()));
     command
+}
+
+/// The only variables a helper inherits, on Windows. Winsock providers,
+/// name resolution and the certificate stores are located through paths written
+/// as `%SystemRoot%\...` (or `%windir%`, `%SystemDrive%`) in the registry: with
+/// an empty environment the first TCP connection fails (WSA error 10106).
+/// Everything else, `SSL_CERT_*` and `SSLKEYLOGFILE` included, stays out.
+#[cfg(any(windows, test))]
+fn windows_helper_environment(
+    variables: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+) -> Vec<(std::ffi::OsString, std::ffi::OsString)> {
+    const INHERITED: [&str; 3] = ["SystemRoot", "windir", "SystemDrive"];
+    variables
+        .into_iter()
+        .filter(|(name, _)| {
+            INHERITED
+                .iter()
+                .any(|inherited| name.eq_ignore_ascii_case(inherited))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -1379,6 +1401,18 @@ mod tests {
             .process_arguments()
             .iter()
             .any(|argument| argument == "--pinned-cert-sha256"));
+    }
+
+    #[test]
+    fn helpers_inherit_only_the_windows_system_locations() {
+        let kept: Vec<_> = windows_helper_environment(
+            ["SYSTEMROOT", "windir", "SystemDrive", "PATH", "SSL_CERT_FILE", "SSLKEYLOGFILE"]
+                .map(|name| (name.into(), "value".into())),
+        )
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+        assert_eq!(kept, ["SYSTEMROOT", "windir", "SystemDrive"]);
     }
 
     fn launch_config() -> HelperLaunchConfig {

@@ -1018,7 +1018,12 @@ fn connection_error_message(error: &std::io::Error) -> &'static str {
         std::io::ErrorKind::ConnectionRefused => "VNC connection was refused",
         std::io::ErrorKind::TimedOut => "VNC connection timed out",
         std::io::ErrorKind::AddrNotAvailable => "VNC address is unavailable",
-        _ => "VNC connection failed",
+        _ => match error.raw_os_error() {
+            // Numeric system code only. Leaked because failure reasons are
+            // static; attempts are bounded and the helper exits afterwards.
+            Some(code) => Box::leak(format!("VNC connection failed (OS error {code})").into_boxed_str()),
+            None => "VNC connection failed",
+        },
     }
 }
 
