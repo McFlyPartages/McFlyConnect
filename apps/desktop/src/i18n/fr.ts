@@ -1516,4 +1516,12 @@ export const fr: Record<MessageKey, string> = {
   "User name to store in the vault": "Nom d’utilisateur à enregistrer dans le coffre",
   "You are now editing the copy “{saved}”. The original is not modified.": "Vous modifiez maintenant la copie « {saved} ». L’original n’est pas touché.",
   "Only vault entries whose name starts with “{prefix}” can hold a user name.": "Seules les entrées du coffre dont le nom commence par « {prefix} » peuvent contenir un nom d’utilisateur.",
+  "Try the server's DNS name instead of its IP address.": "Essayez avec le nom DNS du serveur au lieu de son adresse IP.",
+  "Could not store the key: {error}": "Impossible d’enregistrer la clé : {error}",
+  "Store this key file in the vault": "Enregistrer ce fichier de clé dans le coffre",
+  "The vault is locked: nothing was stored.": "Le coffre est verrouillé : rien n’a été enregistré.",
+  "Secret to store under “{reference}”": "Secret à enregistrer sous « {reference} »",
+  "The two entries differ: nothing was stored.": "Les deux saisies diffèrent : rien n’a été enregistré.",
+  "Secret stored under “{reference}”.": "Secret enregistré sous « {reference} ».",
+  "Save a secret in the vault…": "Enregistrer un secret dans le coffre…",
 };
