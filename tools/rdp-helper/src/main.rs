@@ -406,6 +406,9 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
 
     loop {
         tokio::select! {
+            // Queued engine events must win over the end of the engine task, which
+            // sends its failure and returns at once: otherwise the real cause is lost.
+            biased;
             _ = &mut startup_deadline, if startup_pending => {
                 input_tx.request_close();
                 stop_client_with_grace(&input_tx, &mut client_task, policy.startup_stop_grace).await;
@@ -504,16 +507,18 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
                         write_state(stdout, HelperState::Failed).await?;
                         return Ok(RdpAttemptOutcome::Fatal);
                     }
-                    Some(RdpOutputEvent::Terminated(Ok(_))) => {
+                    Some(RdpOutputEvent::Terminated(Ok(reason))) => {
                         if !active_sent {
-                            send_error(stdout, "RDP authentication or access was rejected").await?;
+                            // Reached after the logon: the reason is a protocol
+                            // disconnect description, never a credential.
+                            send_error(stdout, &format!("RDP session closed before the first image: {reason}")).await?;
                             write_state(stdout, HelperState::Failed).await?;
                             return Ok(RdpAttemptOutcome::Fatal);
                         }
                         write_state(stdout, HelperState::Stopped).await?;
                         return Ok(RdpAttemptOutcome::Stopped);
                     }
-                    Some(RdpOutputEvent::Terminated(Err(_))) => {
+                    Some(RdpOutputEvent::Terminated(Err(error))) => {
                         stop_client(&input_tx, &mut client_task).await;
                         if active_sent {
                             return Ok(lost_outcome(
@@ -529,7 +534,7 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
                                 policy.reconnecting,
                             ));
                         }
-                        send_error(stdout, "RDP session terminated unexpectedly").await?;
+                        send_error(stdout, &with_step("RDP session terminated unexpectedly", &error)).await?;
                         write_state(stdout, HelperState::Failed).await?;
                         return Ok(RdpAttemptOutcome::Fatal);
                     }
@@ -544,22 +549,24 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
                     // reconnection is not enabled in the client: the helper owns it.
                     Some(_) => {}
                     None => {
-                        stop_client(&input_tx, &mut client_task).await;
-                        if active_sent {
+                        if active_sent || policy.reconnecting {
+                            stop_client(&input_tx, &mut client_task).await;
                             return Ok(lost_outcome(
                                 "RDP connection was lost",
                                 active_sent,
                                 policy.reconnecting,
                             ));
                         }
-                        if policy.reconnecting {
-                            return Ok(lost_outcome(
-                                "RDP connection was lost",
-                                active_sent,
-                                policy.reconnecting,
-                            ));
-                        }
-                        write_state(stdout, HelperState::Crashed).await?;
+                        input_tx.request_close();
+                        let crashed = match timeout(STOP_GRACE_PERIOD, &mut client_task).await {
+                            Ok(result) => result.is_err(),
+                            Err(_) => {
+                                client_task.abort();
+                                let _ = (&mut client_task).await;
+                                false
+                            }
+                        };
+                        report_silent_end(stdout, crashed).await?;
                         return Ok(RdpAttemptOutcome::Fatal);
                     }
                 }
@@ -579,16 +586,24 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
                         policy.reconnecting,
                     ));
                 }
-                if result.is_err() {
-                    send_error(stdout, "RDP helper engine stopped unexpectedly").await?;
-                    write_state(stdout, HelperState::Crashed).await?;
-                } else {
-                    send_error(stdout, "RDP authentication or access was rejected").await?;
-                    write_state(stdout, HelperState::Failed).await?;
-                }
+                report_silent_end(stdout, result.is_err()).await?;
                 return Ok(RdpAttemptOutcome::Fatal);
             }
         }
+    }
+}
+
+/// The engine ended before the first image without saying why: do not guess.
+async fn report_silent_end<W: AsyncWrite + Unpin>(
+    stdout: &mut W,
+    crashed: bool,
+) -> Result<(), HelperProtocolError> {
+    if crashed {
+        send_error(stdout, "RDP helper engine stopped unexpectedly").await?;
+        write_state(stdout, HelperState::Crashed).await
+    } else {
+        send_error(stdout, "RDP connection ended before the first image, without a reported reason").await?;
+        write_state(stdout, HelperState::Failed).await
     }
 }
 
@@ -907,8 +922,29 @@ fn rdp_failure_text(error: &ironrdp_connector::ConnectorError) -> String {
             "{} (access denied by the server)",
             rdp_failure_message(error)
         ),
-        _ => rdp_failure_message(error).to_owned(),
+        _ => with_step(rdp_failure_message(error), error),
     }
+}
+
+/// Adds where the engine failed: the fixed context label of the error
+/// (`[label] kind`) and the category of an I/O cause. Neither their messages nor
+/// their sources are copied.
+fn with_step<E>(message: &str, error: &E) -> String
+where
+    E: std::fmt::Display + Error + 'static,
+{
+    let text = error.to_string();
+    let Some((step, _)) = text.strip_prefix('[').and_then(|rest| rest.split_once(']')) else {
+        return message.to_owned();
+    };
+    let mut source = error.source();
+    while let Some(cause) = source {
+        if let Some(io) = cause.downcast_ref::<std::io::Error>() {
+            return format!("{message} ({step}: {:?})", io.kind());
+        }
+        source = cause.source();
+    }
+    format!("{message} ({step})")
 }
 
 /// Plain-language reading of the NTSTATUS a Windows server returns when it
