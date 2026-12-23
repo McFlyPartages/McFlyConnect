@@ -179,7 +179,8 @@ impl RdpGatewayProfile {
             || host.trim().is_empty()
             || port.parse::<u16>().ok().is_none_or(|port| port == 0)
             || !valid_metadata(&self.username, 256)
-            || !valid_metadata(&self.credential_ref, MAX_CREDENTIAL_REFERENCE_BYTES)
+            || (!self.credential_ref.is_empty()
+                && !valid_metadata(&self.credential_ref, MAX_CREDENTIAL_REFERENCE_BYTES))
         {
             return Err(SessionValidationError::InvalidRemoteDesktopProfile);
         }
@@ -593,12 +594,7 @@ fn validate_auth_method(auth: &AuthMethod) -> Result<(), SessionValidationError>
     let has_control = |value: &str| value.chars().any(char::is_control);
     match auth {
         AuthMethod::None | AuthMethod::Agent | AuthMethod::KeyboardInteractivePrompt => {}
-        AuthMethod::Password { credential_ref }
-        | AuthMethod::KeyboardInteractive { credential_ref }
-            if credential_ref.trim().is_empty() =>
-        {
-            return Err(SessionValidationError::EmptyAuthReference);
-        }
+        // An empty reference means "no stored secret": it is asked when connecting.
         AuthMethod::Password { credential_ref }
         | AuthMethod::KeyboardInteractive { credential_ref }
             if has_control(credential_ref) =>
@@ -889,8 +885,14 @@ mod tests {
             AuthMethod::KeyboardInteractivePrompt
         );
 
+        // Empty means "no stored secret": the password is asked when connecting.
         session.auth = AuthMethod::Password {
-            credential_ref: "   ".into(),
+            credential_ref: String::new(),
+        };
+        session.validate().unwrap();
+
+        session.auth = AuthMethod::Password {
+            credential_ref: "a\nb".into(),
         };
         assert_eq!(
             session.validate(),

@@ -281,6 +281,7 @@ fn same_ignoring_usage(a: &SessionRecord, b: &SessionRecord) -> bool {
 fn settings_differ_beyond_sections(a: &AppSettings, b: &AppSettings) -> bool {
     let mut a = a.clone();
     a.general.sections = b.general.sections.clone();
+    a.general.section_colors = b.general.section_colors.clone();
     &a != b
 }
 
@@ -378,8 +379,10 @@ pub fn merge(
         });
         if resolutions.get("settings") == Resolution::Replace {
             let sections = settings.general.sections.clone();
+            let colors = settings.general.section_colors.clone();
             settings = contents.settings.clone();
             settings.general.sections = sections;
+            settings.general.section_colors = colors;
             summary.settings_replaced = true;
         }
     }
@@ -388,6 +391,14 @@ pub fn merge(
             settings.general.sections.push(section.clone());
             summary.sections_added += 1;
         }
+    }
+    // Group colours are unioned like sections: the local choice wins.
+    for (path, color) in &contents.settings.general.section_colors {
+        settings
+            .general
+            .section_colors
+            .entry(path.clone())
+            .or_insert_with(|| color.clone());
     }
     settings
         .validate()

@@ -946,3 +946,31 @@ body.dragging-session, body.dragging-session * { cursor: grabbing !important; us
 .quick-connect-grid textarea:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .app-shell:not(.theme-light) textarea:not(.remote-editor-textarea) { background-color: color-mix(in srgb, var(--shade) 52%, transparent); color: var(--text); border-color: var(--line); }
 .app-shell:not(.theme-light) textarea:not(.remote-editor-textarea):focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+
+/* Editor sections, settings categories, group colours and recent connections. */
+.editor-section { border-bottom: 1px solid var(--line); padding: 14px 0; }
+.editor-section .session-editor-grid { padding: 6px 0 0; }
+.editor-section > summary, .quick-connect-gateway > summary { cursor: pointer; color: var(--accent); font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
+.editor-badge { margin-left: 8px; color: var(--mint); text-transform: none; letter-spacing: 0; }
+.editor-dirty { align-self: center; color: var(--warn); font-size: 10.5px; }
+.settings-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 18px; padding-top: 8px; }
+.settings-nav { display: flex; flex-direction: column; gap: 3px; align-self: start; position: sticky; top: 0; }
+.settings-nav button { padding: 8px 10px; border: 1px solid transparent; background: transparent; color: var(--muted); text-align: left; font-size: 11.5px; cursor: pointer; }
+.settings-nav button:hover { border-color: var(--line-strong); color: var(--text); }
+.settings-nav button[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.settings-content { min-width: 0; min-height: 340px; }
+.settings-section[hidden] { display: none; }
+.settings-content .credential-modal { width: auto; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.about-notice { max-height: 220px; overflow: auto; white-space: pre-wrap; font-size: 11px; color: var(--muted); }
+@media (max-width: 640px) { .settings-layout { grid-template-columns: 1fr; } .settings-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
+.section-color-dialog { width: min(420px, calc(100vw - 40px)); padding: 20px; border: 1px solid var(--line-strong); background: var(--panel-raised); }
+.section-color-choices { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
+.section-color-choices [aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.section-color-swatch { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border: 1px solid var(--line-strong); border-radius: 50%; }
+.recent-row { display: flex; align-items: center; gap: 4px; }
+.recent-open { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; font-size: 11.5px; }
+.recent-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-open small { color: var(--faint); font-family: var(--mono); font-size: 10px; }
+.recent-open:hover { background: var(--accent-soft); }
+.recent-remove, .recent-clear { border: 0; background: transparent; color: var(--faint); cursor: pointer; font-size: 10.5px; }
+.recent-remove:hover, .recent-clear:hover { color: var(--accent); }

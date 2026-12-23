@@ -164,7 +164,7 @@ export function parseRemoteDesktopProfile(
     if (!gatewayUsername || gatewayUsername.length > MAX_GATEWAY_USERNAME || containsControlCharacter(gatewayUsername)) {
       return { ok: false, error: t("RDP gateway username is invalid.") };
     }
-    if (!gatewayCredentialRef || gatewayCredentialRef.length > MAX_CREDENTIAL_REFERENCE || containsControlCharacter(gatewayCredentialRef)) {
+    if (gatewayCredentialRef.length > MAX_CREDENTIAL_REFERENCE || containsControlCharacter(gatewayCredentialRef)) {
       return { ok: false, error: t("RDP gateway credential reference is invalid.") };
     }
   }

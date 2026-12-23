@@ -53,6 +53,9 @@ pub struct GeneralSettings {
     /// Sub-sections use `/`, for example `Production/Web`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sections: Vec<String>,
+    /// Colour chosen for a group of the session tree (path -> colour name).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub section_colors: std::collections::BTreeMap<String, String>,
     /// Interface language; absent means "follow the system".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<LanguagePreference>,
@@ -76,6 +79,8 @@ pub const MAX_SECTIONS: usize = 200;
 
 /// A section path is 1 to 8 non-empty segments of at most 64 characters, joined by `/`,
 /// without control characters or surrounding spaces (the normalised form of a folder).
+pub const SECTION_COLORS: [&str; 5] = ["red", "amber", "green", "blue", "violet"];
+
 pub fn is_valid_section_path(value: &str) -> bool {
     let segments: Vec<&str> = value.split('/').collect();
     !segments.is_empty()
@@ -94,6 +99,7 @@ impl Default for GeneralSettings {
             theme: ThemePreference::default(),
             confirm_multiline_paste: true,
             sections: Vec::new(),
+            section_colors: Default::default(),
             language: None,
             check_updates: true,
             update_include_prereleases: false,
@@ -275,6 +281,13 @@ impl AppSettings {
     pub fn validate(&self) -> Result<(), SettingsValidationError> {
         if self.general.sections.len() > MAX_SECTIONS
             || !self.general.sections.iter().all(|section| is_valid_section_path(section))
+        {
+            return Err(SettingsValidationError::InvalidSections);
+        }
+        if self.general.section_colors.len() > MAX_SECTIONS
+            || !self.general.section_colors.iter().all(|(path, color)| {
+                is_valid_section_path(path) && SECTION_COLORS.contains(&color.as_str())
+            })
         {
             return Err(SettingsValidationError::InvalidSections);
         }
@@ -460,6 +473,17 @@ fn default_shortcut_emergency_broadcast_disable() -> String {
 mod tests {
     use super::SecretBackend;
     use super::{AppSettings, LanguagePreference, SettingsValidationError, is_valid_section_path};
+
+    #[test]
+    fn section_colors_are_optional_and_validated() {
+        let mut settings: AppSettings = serde_json::from_str(r#"{"general":{"sections":["Lab"]}}"#).unwrap();
+        assert!(settings.general.section_colors.is_empty());
+        assert!(!serde_json::to_string(&settings).unwrap().contains("sectionColors"));
+        settings.general.section_colors.insert("Lab".into(), "red".into());
+        settings.validate().unwrap();
+        settings.general.section_colors.insert("Lab".into(), "#ff0000".into());
+        assert!(settings.validate().is_err());
+    }
 
     #[test]
     fn declared_sections_are_validated_and_optional() {

@@ -299,3 +299,28 @@ export function renameSectionPaths(sections: string[], from: string, to: string)
   }
   return mapped;
 }
+
+/** Colour of a group: its own, else the nearest parent's, else the automatic one. */
+export function sectionHue(folder: string | null | undefined, colors: Record<string, string> | undefined): string | undefined {
+  const parts = (folder ?? "").split("/");
+  for (let depth = parts.length; depth > 0; depth -= 1) {
+    const color = colors?.[parts.slice(0, depth).join("/").trim()];
+    if (color && Object.hasOwn(sessionAccentOptions, color)) return sessionAccentOptions[color as SessionAccent].hue;
+  }
+  return groupHue(folder);
+}
+
+/** Moves the colours with a renamed group; `dropOwn` when the group itself is deleted. */
+export function renameSectionColors(colors: Record<string, string> | undefined, from: string, to: string, dropOwn = false): Record<string, string> {
+  const kept: Record<string, string> = {};
+  const moved: Record<string, string> = {};
+  for (const [path, color] of Object.entries(colors ?? {})) {
+    if (path === from && dropOwn) continue;
+    if (path !== from && !path.startsWith(`${from}/`)) kept[path] = color;
+    else {
+      const target = [to, path.slice(from.length + 1)].filter(Boolean).join("/");
+      if (target) moved[target] = color;
+    }
+  }
+  return { ...moved, ...kept };
+}

@@ -56,7 +56,11 @@ pub trait CredentialBackend {
 fn push_auth_refs(auth: &AuthMethod, refs: &mut Vec<String>) {
     match auth {
         AuthMethod::Password { credential_ref }
-        | AuthMethod::KeyboardInteractive { credential_ref } => refs.push(credential_ref.clone()),
+        | AuthMethod::KeyboardInteractive { credential_ref } => {
+            if !credential_ref.is_empty() {
+                refs.push(credential_ref.clone());
+            }
+        }
         AuthMethod::PrivateKey {
             key_ref,
             credential_ref,
@@ -92,7 +96,9 @@ fn referenced_credentials(sessions: &[SessionRecord]) -> Vec<String> {
             .as_ref()
             .and_then(|profile| profile.gateway.as_ref())
         {
-            refs.push(gateway.credential_ref.clone());
+            if !gateway.credential_ref.is_empty() {
+                refs.push(gateway.credential_ref.clone());
+            }
             push_username_ref(&gateway.username, &mut refs);
         }
     }
@@ -285,7 +291,9 @@ pub fn apply_import_with(
             .as_ref()
             .and_then(|profile| profile.gateway.as_ref())
         {
-            secret_refs.push(gateway.credential_ref.clone());
+            if !gateway.credential_ref.is_empty() {
+                secret_refs.push(gateway.credential_ref.clone());
+            }
         }
     }
     if let Some(write) = writes.iter().find(|write| {
