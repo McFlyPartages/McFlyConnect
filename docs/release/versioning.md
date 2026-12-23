@@ -119,7 +119,7 @@ Les deux helpers (`mcflyconnect-rdp-helper`, `mcflyconnect-vnc-helper`) et la cr
 1. Choisissez la version (`AA.M.N`, compteur +1, remis à 0 au changement de mois, ou `…-beta.K`).
 2. Sur une branche : `cargo xtask set-version 26.12.1` (ajoutez `--dry-run` pour prévisualiser), puis `cargo xtask check-version`.
 3. Mettez à jour la documentation et `docs/release/release-notes.md` si besoin, lancez les contrôles, ouvrez une demande de fusion et fusionnez-la.
-   - **Tests ciblés** : aucun accès GitHub n'est nécessaire à part pousser un tag : `-beta.K` pour n'obtenir que le RPM, `-win.K` pour n'obtenir que l'installateur Windows.
+   - **Tests ciblés** : aucun accès GitHub n'est nécessaire à part pousser un tag : `-beta.K` pour n'obtenir que le RPM, `-win.K` pour n'obtenir que l'installateur Windows, `-test.K` pour obtenir les deux.
 4. Sur `main` à jour, créez le tag : `git tag v26.12.1 && git push origin v26.12.1`. Le workflow vérifie que le tag égale la version de tous les fichiers, lance les audits et les tests, construit et publie.
 5. Suivez le workflow dans GitHub Actions ; vérifiez la page de la release et les sommes de contrôle.
 
