@@ -940,7 +940,14 @@ where
     let mut source = error.source();
     while let Some(cause) = source {
         if let Some(io) = cause.downcast_ref::<std::io::Error>() {
-            return format!("{message} ({step}: {:?})", io.kind());
+            let kind = format!("{:?}", io.kind());
+            // "Uncategorized" and "Other" say nothing: add the numeric system code.
+            return match io.raw_os_error() {
+                Some(code) if kind == "Uncategorized" || kind == "Other" => {
+                    format!("{message} ({step}: {kind}, OS error {code})")
+                }
+                _ => format!("{message} ({step}: {kind})"),
+            };
         }
         source = cause.source();
     }
