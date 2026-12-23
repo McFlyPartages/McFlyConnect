@@ -58,7 +58,7 @@ import { ServiceIcon, ServiceIconPicker } from "./ServiceIcon";
 import { broadcastTargetLabels, clampSidebarWidth, clampSftpDockWidth, folderTree, inFolder, normalizeFolder, isValidSectionPath, parentSection, addSection, renameSectionPaths, pushClosed, readUiPref, resolveGroupName, runBounded, sshSessionIdsByFolder, writeUiPref, groupHue, parsePinnedGroups, parseRestoredTabs, SFTP_DOCK_DEFAULT, SFTP_DOCK_MAX, SFTP_DOCK_MIN, parseSessionAccents, sessionAccentOptions, type SessionAccent, preapproveStartup, startupPreapproved } from "./workspace-layout";
 import { MobaXtermImportDialog } from "./MobaXtermImportDialog";
 import { Modal } from "./Modal";
-import {
+import { isIpAddress,
   preserveRemoteDesktopError,
   REMOTE_DESKTOP_FALLBACK_ERROR,
 } from "./remote-desktop-errors";
@@ -425,6 +425,34 @@ async function ensureVaultReady(): Promise<boolean> {
   const status = await invoke<PortableVaultStatus>("portable_vault_status");
   if (!neededVaultAction(status)) return true;
   return vaultRequester ? vaultRequester() : false;
+}
+
+/** Name of a new vault entry: readable in the vault dialog, never reused, never in the `user-` namespace. */
+function newEntryName(kind: "secret" | "key", host: string): string {
+  const label = host.replace(/[^A-Za-z0-9.-]+/g, "-").slice(0, 60) || "entry";
+  return `${kind}-${label}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+/** Vault entries created by an open form, so that cancelling it leaves none behind. */
+function useCreatedSecrets() {
+  const created = useRef(new Set<string>());
+  const discard = useCallback((keep: string[] = []) => {
+    for (const credentialId of created.current) {
+      if (!keep.includes(credentialId)) void invoke("vault_delete", { payload: { credentialId } }).catch(() => undefined);
+    }
+    created.current.clear();
+  }, []);
+  return { created, discard };
+}
+
+/** Copies a private-key file into the vault; returns the `vault:<reference>` path, or null if the vault stays closed. */
+async function storeKeyFile(path: string, host: string, backend: VaultBackend, created: Set<string>): Promise<string | null> {
+  if (!await ensureVaultReady()) return null;
+  const status = await invoke<PortableVaultStatus>("portable_vault_status");
+  const credentialId = newEntryName("key", host);
+  await invoke("vault_import_key_file", { payload: { credentialId, path: path.trim(), portable: backend === "portable" && status.enabled } });
+  created.add(credentialId);
+  return `vault:${credentialId}`;
 }
 
 /** Native file chooser for a path field: only the chosen path comes back (null if cancelled or in the preview). */
@@ -1470,7 +1498,9 @@ function RemoteDesktopViewport({ workspaceId, instanceKey, request, onStatusChan
       const certificateFingerprint = request.protocol === "rdp" ? error.match(/((?:[0-9A-F]{2}:){31}[0-9A-F]{2})/)?.[1] : undefined;
       const certificateChanged = error.includes("certificate changed");
       return <div className="remote-desktop-reconnect" role="alert">
-        <div><strong>{t("Remote desktop unavailable")}</strong><small>{error}</small></div>
+        <div><strong>{t("Remote desktop unavailable")}</strong><small>{error}</small>
+          {request.protocol === "rdp" && error.includes("authentication or access was rejected") && isIpAddress(request.host) && <small>{t("Try the server's DNS name instead of its IP address.")}</small>}
+        </div>
         {certificateFingerprint && <>
           <button type="button" className="outline-button" onClick={() => {
             void navigator.clipboard.writeText(certificateFingerprint).then(() => {
@@ -5362,10 +5392,10 @@ function App() {
       {migrationPending && <VaultMigrationDialog pending={migrationPending} onClose={() => setMigrationPending(null)} onMigrate={(ids) => invoke<MigrationReport>("vault_migrate", { credentialIds: ids })} onCleanup={(ids) => invoke<MigrationReport>("vault_migration_cleanup", { credentialIds: ids })} />}
       {helpOpen && <HelpModal keyboard={settings.keyboard} onClose={() => setHelpOpen(false)} />}
       {dragSession && <div className="drag-ghost" role="presentation" style={{ left: dragSession.x + 14, top: dragSession.y + 10 }}>{dragSession.name}</div>}
-      {quickConnectOpen && <QuickConnectDialog catalog={savedSessions} error={connectionError} onServiceIconChange={(icon) => { pendingServiceIcon.current = icon; }} onClose={() => { setQuickConnectOpen(false); setConnectionError(null); }} onConnectSsh={connectNewSsh} onConnectTelnet={connectTelnet} onConnectSerial={connectSerial} onConnectRemoteDesktop={connectRemoteDesktop} />}
+      {quickConnectOpen && <QuickConnectDialog vaultBackend={settings.general.secretBackend ?? "portable"} catalog={savedSessions} error={connectionError} onServiceIconChange={(icon) => { pendingServiceIcon.current = icon; }} onClose={() => { setQuickConnectOpen(false); setConnectionError(null); }} onConnectSsh={connectNewSsh} onConnectTelnet={connectTelnet} onConnectSerial={connectSerial} onConnectRemoteDesktop={connectRemoteDesktop} />}
       {tunnelDraft && <TunnelDialog kind={tunnelDraft.kind} onClose={() => setTunnelDraft(null)} onStart={startTunnel} />}
       {wslTerminalOpen && <WslTerminalDialog onClose={() => setWslTerminalOpen(false)} onSelect={startWslTerminal} />}
-      {editingSession && <SessionEditor key={editingSession.id} catalog={savedSessions} isNewCopy={copiedSessionId === editingSession.id} session={editingSession} savedAccent={sessionAccents.get(editingSession.id) ?? "default"} savedRunWithoutAsking={startupPreapproved(editingSession.id, editingSession.startup_command)} onClose={() => { setEditingSession(null); setCopiedSessionId(null); }} onSave={saveEditedSession} onDuplicate={duplicateSavedSession} />}
+      {editingSession && <SessionEditor key={editingSession.id} vaultBackend={settings.general.secretBackend ?? "portable"} catalog={savedSessions} isNewCopy={copiedSessionId === editingSession.id} session={editingSession} savedAccent={sessionAccents.get(editingSession.id) ?? "default"} savedRunWithoutAsking={startupPreapproved(editingSession.id, editingSession.startup_command)} onClose={() => { setEditingSession(null); setCopiedSessionId(null); }} onSave={saveEditedSession} onDuplicate={duplicateSavedSession} />}
       {batchEditorOpen && <SessionBatchEditor sessions={savedSessions} onClose={closeBatchEditor} onSave={applyBatchSessionEdit} />}
       {packageDialog && <PackageTransferDialog mode={packageDialog} onClose={() => setPackageDialog(null)} onFinished={(message) => { setSessionNotice(message); setConnectionError(null); refreshSavedSessions(); refreshSettings(); refreshPortableVaultStatus(); }} />}
       {settingsOpen && <SettingsModal settings={settings} terminalAppearance={terminalAppearance} error={settingsError} portableVaultStatus={portableVaultStatus} onClose={() => setSettingsOpen(false)} onSave={saveSettings} onReset={resetSettings} onExport={exportSettings} onImport={importSettings} onExportDiagnostics={exportDiagnostics} onPortableCreate={createPortableVault} onPortableUnlock={unlockPortableVault} onPortableLock={lockPortableVault} onPackage={(mode) => { setSettingsOpen(false); setPackageDialog(mode); }} />}
@@ -6778,7 +6808,7 @@ function SnippetForm({ snippet, isNew, onSave, onDelete, onCopy }: { snippet: Sn
   </form>;
 }
 
-function SessionEditor({ session, catalog, isNewCopy, savedAccent, savedRunWithoutAsking, onClose, onSave, onDuplicate }: { session: SavedSession; catalog: SavedSession[]; isNewCopy: boolean; savedAccent: SessionAccent; savedRunWithoutAsking: boolean; onClose: () => void; onSave: (original: SavedSession, session: SavedSession, accent: SessionAccent, runWithoutAsking: boolean) => Promise<void>; onDuplicate: (session: SavedSession) => Promise<void> }) {
+function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent, savedRunWithoutAsking, onClose, onSave, onDuplicate }: { session: SavedSession; vaultBackend: VaultBackend; catalog: SavedSession[]; isNewCopy: boolean; savedAccent: SessionAccent; savedRunWithoutAsking: boolean; onClose: () => void; onSave: (original: SavedSession, session: SavedSession, accent: SessionAccent, runWithoutAsking: boolean) => Promise<void>; onDuplicate: (session: SavedSession) => Promise<void> }) {
   const [name, setName] = useState(session.name);
   const [accent, setAccent] = useState(savedAccent);
   const [folder, setFolder] = useState(session.folder ?? "");
@@ -6801,6 +6831,10 @@ function SessionEditor({ session, catalog, isNewCopy, savedAccent, savedRunWitho
   const [port, setPort] = useState(String(session.port));
   const [username, setUsername] = useState(session.username ?? "");
   const [applyToShared, setApplyToShared] = useState(false);
+  // Entries created here are deleted on close unless the saved profile refers to them.
+  const { created, discard } = useCreatedSecrets();
+  const keptRefs = useRef<string[]>([]);
+  useEffect(() => () => discard(keptRefs.current), [discard]);
   const endpointChanged = hasEndpoint && (hostname.trim() !== session.hostname || Number(port) !== session.port);
   const usernameChanged = hasUsername && username.trim() !== (session.username ?? "");
   const sharedWith = (reference: string) => reference.trim() ? catalog.filter((other) => other.id !== session.id && sessionCredentialRefs(other).includes(reference.trim())).map((other) => other.name) : [];
@@ -6815,7 +6849,7 @@ function SessionEditor({ session, catalog, isNewCopy, savedAccent, savedRunWitho
     const reserved = current.trim().toLowerCase().startsWith("user-");
     const separate = !current.trim() || reserved || (!applyToShared && sharedWith(current).length > 0);
     const suffix = crypto.randomUUID().slice(0, 8);
-    const reference = !separate ? current.trim() : current.trim() && !reserved ? `${current.trim().slice(0, 110)}-${suffix}` : `secret-${suffix}`;
+    const reference = !separate ? current.trim() : current.trim() && !reserved ? `${current.trim().slice(0, 110)}-${suffix}` : newEntryName("secret", hostname);
     const typed = await promptText(t("New secret for “{reference}” (replaces the stored one)", { reference }), "", { secret: true });
     if (!typed) return;
     const again = await promptText(t("Type it again to confirm"), "", { secret: true });
@@ -6826,6 +6860,7 @@ function SessionEditor({ session, catalog, isNewCopy, savedAccent, savedRunWitho
     }
     try {
       await putSecret(reference, typed);
+      if (separate) created.current.add(reference);
       setAuthError(null);
       setReference(reference);
       setSecretNotice(separate ? t("Secret stored under “{reference}” for this profile only. Save the profile to use it.", { reference }) : t("Secret for “{reference}” replaced.", { reference }));
@@ -6993,8 +7028,10 @@ function SessionEditor({ session, catalog, isNewCopy, savedAccent, savedRunWitho
     };
     setSaving(true);
     try {
+      keptRefs.current = sessionCredentialRefs(updated);
       await onSave(session, updated, accent, runWithoutAsking);
     } catch (error) {
+      keptRefs.current = [];
       setSaveError(nativeError(error));
     } finally {
       setSaving(false);
@@ -7191,6 +7228,9 @@ function SessionEditor({ session, catalog, isNewCopy, savedAccent, savedRunWitho
               {t("Private key path or reference")}
               <span className="path-field"><input value={keyRef} onChange={(event) => setKeyRef(event.target.value)} placeholder={t("path or approved key reference")} /><button type="button" className="outline-button" onClick={() => void pickLocalFile("privateKey").then((path) => { if (path) setKeyRef(path); })}>{t("Browse…")}</button></span>
               <small><Trans id={msg("Only this non-secret path crosses IPC. The key file is never opened by the editor. Use {reference} for a key stored in a credential vault.")} values={{ reference: <code>vault:reference</code> }} /></small>
+              {IS_TAURI && keyRef.trim() && !keyRef.trim().startsWith("vault:") && <button type="button" className="outline-button" onClick={() => void storeKeyFile(keyRef, hostname, vaultBackend, created.current)
+                .then((stored) => { if (stored) setKeyRef(stored); })
+                .catch((error) => setAuthError(t("Could not store the key: {error}", { error: nativeError(error) })))}><KeyRound size={13} /> {t("Store this key file in the vault")}</button>}
             </label>}
             {(authKind === "password" || authKind === "keyboardInteractive" || authKind === "privateKey") && <div className="quick-connect-wide username-field">
               <label>
@@ -7402,7 +7442,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
   );
 }
 
-function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onConnectSsh, onConnectTelnet, onConnectSerial, onConnectRemoteDesktop }: { catalog: SavedSession[]; error: string | null; onClose: () => void; onServiceIconChange: (icon: string | null) => void; onConnectSsh: (request: SshConnectRequest) => void; onConnectTelnet: (request: TelnetConnectRequest) => void; onConnectSerial: (request: SerialConnectRequest) => void; onConnectRemoteDesktop: (request: RemoteDesktopConnectRequest) => void }) {
+function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onServiceIconChange, onConnectSsh, onConnectTelnet, onConnectSerial, onConnectRemoteDesktop }: { vaultBackend: VaultBackend; catalog: SavedSession[]; error: string | null; onClose: () => void; onServiceIconChange: (icon: string | null) => void; onConnectSsh: (request: SshConnectRequest) => void; onConnectTelnet: (request: TelnetConnectRequest) => void; onConnectSerial: (request: SerialConnectRequest) => void; onConnectRemoteDesktop: (request: RemoteDesktopConnectRequest) => void }) {
   const hostInput = useRef<HTMLInputElement>(null);
   const [uri, setUri] = useState("");
   const [serviceIcon, setServiceIcon] = useState<string | null>(null);
@@ -7451,6 +7491,40 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
   const [parity, setParity] = useState<SerialConnectRequest["parity"]>("none");
   const [flowControl, setFlowControl] = useState<SerialConnectRequest["flowControl"]>("none");
   const [lineEnding, setLineEnding] = useState<SerialConnectRequest["lineEnding"]>("cr-lf");
+  const { created, discard } = useCreatedSecrets();
+  const submitted = useRef(false);
+  const [secretStatus, setSecretStatus] = useState<{ field: string; message: string; error: boolean } | null>(null);
+  // A cancelled form removes what it stored; after a successful connection the dialog closes without this.
+  const cancel = () => {
+    if (!submitted.current || error) discard();
+    onClose();
+  };
+  const storeSecretFor = async (field: string, current: string, setReference: (reference: string) => void) => {
+    const report = (message: string, failed: boolean) => setSecretStatus({ field, message, error: failed });
+    setSecretStatus(null);
+    try {
+      if (!await ensureVaultReady()) return report(t("The vault is locked: nothing was stored."), true);
+      const typedName = current.trim();
+      if (typedName && !created.current.has(typedName)) {
+        const [entry] = await invoke<Array<{ present: boolean }>>("vault_presence", { payload: { credentialIds: [typedName] } });
+        if (entry?.present && !await confirmAction(t("Replace what is stored under “{reference}”? Every profile that uses it changes too.", { reference: typedName }))) return;
+      }
+      const reference = typedName || newEntryName("secret", host);
+      const typed = await promptText(t("Secret to store under “{reference}”", { reference }), "", { secret: true });
+      if (!typed) return;
+      if (await promptText(t("Type it again to confirm"), "", { secret: true }) !== typed) return report(t("The two entries differ: nothing was stored."), true);
+      await putSecret(reference, typed);
+      if (!typedName) created.current.add(reference);
+      setReference(reference);
+      report(t("Secret stored under “{reference}”.", { reference }), false);
+    } catch (failure) {
+      report(t("Could not store the secret: {error}", { error: nativeError(failure) }), true);
+    }
+  };
+  const secretStore = (field: string, current: string, setReference: (reference: string) => void) => <>
+    {IS_TAURI && <button type="button" className="outline-button" onClick={() => void storeSecretFor(field, current, setReference)}><KeyRound size={13} /> {t("Save a secret in the vault…")}</button>}
+    {secretStatus?.field === field && <small role={secretStatus.error ? "alert" : "status"}>{secretStatus.message}</small>}
+  </>;
   const nativeRdpClipboardAvailable = supportsNativeRdpClipboard();
 
   const applyUri = () => {
@@ -7535,6 +7609,7 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
         setValidationError(t("Reconnect attempts must be between 0 and 10."));
         return;
       }
+      submitted.current = true;
       onConnectRemoteDesktop({
         protocol,
         host: host.trim(),
@@ -7585,6 +7660,7 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
     const jumpHosts = jumpHost.trim() && Number.isInteger(parsedJumpPort) && parsedJumpPort > 0 && parsedJumpPort <= 65535
       ? [{ host: jumpHost.trim(), port: parsedJumpPort, username: jumpUsername.trim() || username.trim(), auth: { method: "agent" as const } }]
       : undefined;
+    submitted.current = true;
     onConnectSsh({
       host: host.trim(),
       port: Number(port),
@@ -7602,11 +7678,11 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
   };
 
   return (
-    <Modal label={t("Quick connect")} onClose={onClose}>
+    <Modal label={t("Quick connect")} onClose={cancel}>
       <form className="quick-connect quick-connect-form" onSubmit={submit}>
         <div className="quick-connect-heading">
           <h2>{t("Quick connect")}</h2>
-          <button type="button" className="icon-button" aria-label={t("Close quick connect")} onClick={onClose}>
+          <button type="button" className="icon-button" aria-label={t("Close quick connect")} onClick={cancel}>
             <X size={17} />
           </button>
         </div>
@@ -7736,11 +7812,16 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
                           {t("Private key path")}
                           <span className="path-field"><input required value={keyPath} onChange={(event) => setKeyPath(event.target.value)} placeholder="~/.ssh/id_ed25519" /><button type="button" className="outline-button" onClick={() => void pickLocalFile("privateKey").then((path) => { if (path) setKeyPath(path); })}>{t("Browse…")}</button></span>
                           <small>{t("OpenSSH, PEM and PuTTY .ppk keys. The file stays where it is.")}</small>
+                          {IS_TAURI && keyPath.trim() && !keyPath.trim().startsWith("vault:") && <button type="button" className="outline-button" onClick={() => void storeKeyFile(keyPath, host, vaultBackend, created.current)
+                            .then((stored) => { if (stored) setKeyPath(stored); })
+                            .catch((failure) => setSecretStatus({ field: "key", message: t("Could not store the key: {error}", { error: nativeError(failure) }), error: true }))}><KeyRound size={13} /> {t("Store this key file in the vault")}</button>}
+                          {secretStatus?.field === "key" && <small role="alert">{secretStatus.message}</small>}
                         </label>
                         <label className="quick-connect-wide">
                           {t("Vault name of the passphrase")} <span className="optional">{t("optional")}</span>
                           <input value={passphraseCredentialId} onChange={(event) => setPassphraseCredentialId(event.target.value)} placeholder={t("Leave empty to be asked")} />
                           <small>{t("If the key has a passphrase, McFlyConnect asks for it when you connect.")}</small>
+                          {secretStore("passphrase", passphraseCredentialId, setPassphraseCredentialId)}
                         </label>
                       </>
                     ) : method === "password" || method === "keyboardInteractive" ? (
@@ -7748,6 +7829,7 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
                         {method === "keyboardInteractive" ? t("Keyboard-interactive response reference") : t("Credential reference")}
                         <input required value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder="prod-bastion-password" />
                         <small>{method === "keyboardInteractive" ? t("The native layer answers non-echo prompts with this vault secret; echo prompts are refused.") : t("Only an opaque vault reference crosses IPC, never the password.")}</small>
+                        {secretStore("ssh", credentialId, setCredentialId)}
                       </label>
                     ) : (
                       <div className="quick-connect-wide quick-connect-hint">
@@ -7830,12 +7912,14 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
                         {t("Gateway credential reference")} <span className="optional">{t("required with gateway")}</span>
                         <input value={gatewayCredentialId} onChange={(event) => setGatewayCredentialId(event.target.value)} placeholder="rdg-password" autoComplete="off" />
                         <small>{t("Separate opaque vault reference; the secret is sent only through the native helper pipe.")}</small>
+                        {secretStore("gateway", gatewayCredentialId, setGatewayCredentialId)}
                       </label>
                     </>}
                     <label className="quick-connect-wide">
                       {t("Credential reference")} <span className="optional">{protocol === "vnc" ? t("optional for no-auth") : t("vault reference, or type a password below")}</span>
                       <input required={protocol === "rdp" && !desktopPassword} value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder={protocol === "rdp" ? "windows-admin-password" : "vnc-password"} />
                       <small>{t("Only an opaque vault reference crosses IPC. The secret is handed to the isolated native helper.")}</small>
+                      {secretStore("desktop", credentialId, (reference) => { setCredentialId(reference); setDesktopPassword(""); })}
                     </label>
                     {protocol === "rdp" && <label className="quick-connect-wide">
                       {t("Password")} <span className="optional">{t("this connection only · not saved")}</span>
@@ -7924,7 +8008,7 @@ function QuickConnectDialog({ catalog, error, onClose, onServiceIconChange, onCo
                 : t("Serial device traffic is not encrypted by McFlyConnect.")}
           </span>
           <div>
-            <button type="button" className="outline-button" onClick={onClose}>{t("Cancel")}</button>
+            <button type="button" className="outline-button" onClick={cancel}>{t("Cancel")}</button>
             <button className="primary-button" type="submit">
               <Network size={14} />
               {protocol === "ssh" ? t("Connect SSH") : protocol === "telnet" ? t("Connect Telnet") : protocol === "rdp" ? t("Connect RDP") : protocol === "vnc" ? t("Connect VNC") : t("Connect Serial")}
