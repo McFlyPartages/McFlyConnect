@@ -363,7 +363,11 @@ async fn run_diagnostic_command(
     timeout: Duration,
     cancellation: &mut watch::Receiver<bool>,
 ) -> Result<Output, NetworkDiagnosticError> {
-    let child = Command::new(program)
+    let mut command = Command::new(program);
+    // CREATE_NO_WINDOW: the app has no console, so a console child would open one.
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000);
+    let child = command
         .args(arguments)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

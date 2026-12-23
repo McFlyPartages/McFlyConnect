@@ -502,7 +502,11 @@ async fn run_rdp_attempt<W: AsyncWrite + Unpin>(
                                 policy.reconnecting,
                             ));
                         }
-                        send_error(stdout, &rdp_failure_text(&error)).await?;
+                        let mut text = rdp_failure_text(&error);
+                        if matches!(error.kind(), ironrdp_connector::ConnectorErrorKind::Credssp(_)) {
+                            text.push_str(&identity_summary(arguments));
+                        }
+                        send_error(stdout, &text).await?;
                         stop_client(&input_tx, &mut client_task).await;
                         write_state(stdout, HelperState::Failed).await?;
                         return Ok(RdpAttemptOutcome::Fatal);
@@ -924,6 +928,24 @@ fn rdp_failure_text(error: &ironrdp_connector::ConnectorError) -> String {
         ),
         _ => with_step(rdp_failure_message(error), error),
     }
+}
+
+/// Tells how the account was presented after a refused logon, without any value.
+/// No Kerberos configuration is given to the engine, so CredSSP uses NTLM only.
+fn identity_summary(arguments: &Arguments) -> String {
+    let form = if arguments.username.contains('\\') {
+        "DOMAIN\\user"
+    } else if arguments.username.contains('@') {
+        "user@domain"
+    } else {
+        "plain name"
+    };
+    let domain = if arguments.domain.as_deref().is_some_and(|value| !value.is_empty()) {
+        "filled"
+    } else {
+        "empty"
+    };
+    format!(" [sign-in: NTLM only; user name form: {form}; Domain field: {domain}]")
 }
 
 /// Adds where the engine failed: the fixed context label of the error

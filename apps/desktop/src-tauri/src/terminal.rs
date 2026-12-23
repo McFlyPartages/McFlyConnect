@@ -620,9 +620,12 @@ pub async fn list_wsl_distributions() -> Result<Vec<String>, TerminalError> {
         use std::process::Stdio;
         use tokio::process::Command;
 
+        let mut command = Command::new("wsl.exe");
+        // CREATE_NO_WINDOW: the app has no console, so a console child would open one.
+        command.creation_flags(0x0800_0000);
         let output = tokio::time::timeout(
             Duration::from_secs(3),
-            Command::new("wsl.exe")
+            command
                 .args(["--list", "--quiet"])
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
