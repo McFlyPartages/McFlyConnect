@@ -12,8 +12,10 @@ mod telnet;
 mod terminal;
 mod updates;
 mod vault_service;
+mod web;
 
 use mcflyconnect_core::{
+    WebProfile, WebScheme,
     AppSettings, AuditEvent, AuditEventKind, AuthMethod, JumpHostRecord, Protocol,
     RdpGatewayProfile, RemoteDesktopProfile, SerialProfile, SessionId, SessionRecord,
     TelnetProfile,
@@ -1664,6 +1666,7 @@ fn session_save_ssh(
         _ => return Err("cannot save an SSH session with incomplete authentication".into()),
     };
     let session = SessionRecord {
+        web_profile: None,
         icon,
         id: SessionId::new(),
         name,
@@ -1741,6 +1744,7 @@ fn session_save_serial(
 ) -> Result<SessionRecord, String> {
     let SaveSerialSessionRequest { name, request, icon, replace_id } = payload;
     let session = SessionRecord {
+        web_profile: None,
         icon,
         id: SessionId::new(),
         name,
@@ -1785,6 +1789,72 @@ fn session_save_serial(
     save_quick_session(&store, session, replace_id)
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WebAddress {
+    url: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SaveWebSessionRequest {
+    name: String,
+    request: WebAddress,
+    #[serde(default)]
+    icon: Option<String>,
+    #[serde(default)]
+    replace_id: Option<SessionId>,
+}
+
+#[tauri::command]
+fn session_save_web(
+    store: State<'_, Mutex<SessionStore>>,
+    payload: SaveWebSessionRequest,
+) -> Result<SessionRecord, String> {
+    let SaveWebSessionRequest { name, request, icon, replace_id } = payload;
+    let url = web::parse_web_url(&request.url)?;
+    let mut path = url.path().to_owned();
+    if let Some(query) = url.query() {
+        path = format!("{path}?{query}");
+    }
+    if let Some(fragment) = url.fragment() {
+        path = format!("{path}#{fragment}");
+    }
+    let session = SessionRecord {
+        web_profile: Some(WebProfile {
+            scheme: if url.scheme() == "http" { WebScheme::Http } else { WebScheme::Https },
+            path,
+        }),
+        icon,
+        id: SessionId::new(),
+        name,
+        protocol: Protocol::Web,
+        hostname: web::bare_host(&url),
+        port: url.port_or_known_default().unwrap_or(443),
+        username: None,
+        auth: AuthMethod::None,
+        last_used_at: None,
+        known_hosts_path: None,
+        pinned_fingerprint: None,
+        x11_display: None,
+        x11_single_connection: false,
+        server_alive_interval: None,
+        folder: Some("Web".into()),
+        tags: vec!["web".into()],
+        favorite: false,
+        startup_directory: None,
+        startup_command: None,
+        environment: Vec::new(),
+        jump_hosts: Vec::new(),
+        jump_host_profiles: Vec::new(),
+        notes: None,
+        serial_profile: None,
+        telnet_profile: None,
+        remote_desktop_profile: None,
+    };
+    save_quick_session(&store, session, replace_id)
+}
+
 #[tauri::command]
 fn session_save_telnet(
     store: State<'_, Mutex<SessionStore>>,
@@ -1804,6 +1874,7 @@ fn session_save_telnet(
         mcflyconnect_telnet::TelnetEncoding::Windows1252 => "windows-1252",
     };
     let session = SessionRecord {
+        web_profile: None,
         icon,
         id: SessionId::new(),
         name,
@@ -1863,6 +1934,7 @@ fn session_save_remote_desktop(
         AuthMethod::Password { credential_ref }
     };
     let session = SessionRecord {
+        web_profile: None,
         icon,
         id: SessionId::new(),
         name,
@@ -2947,6 +3019,19 @@ fn remote_editor_set_open(
         .set_open(open)
 }
 
+/// Commands answer the main window only: web session windows show remote pages.
+fn main_window_only(
+    handler: impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    move |invoke| {
+        if invoke.message.webview_ref().label() != "main" {
+            invoke.resolver.reject("command not allowed from this window");
+            return true;
+        }
+        handler(invoke)
+    }
+}
+
 fn main() {
     if let Some(message) = cli_message(std::env::args().nth(1).as_deref()) {
         println!("{message}");
@@ -3108,7 +3193,7 @@ fn main() {
             app.manage(RemoteDesktopManager::default());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(main_window_only(tauri::generate_handler![
             app_snapshot,
             diagnostic_export,
             session_list,
@@ -3231,15 +3316,18 @@ fn main() {
             terminal_list_wsl,
             terminal_write,
             terminal_resize,
-            terminal_close
-        ])
+            terminal_close,
+            session_save_web,
+            web::web_open
+        ]))
         .build(tauri::generate_context!())
         .expect("error while building McFlyConnect");
     desktop.run(move |app, event| match event {
         RunEvent::WindowEvent {
+            label,
             event: WindowEvent::CloseRequested { api, .. },
             ..
-        } if !exit_ready.load(Ordering::Acquire) => {
+        } if label == "main" && !exit_ready.load(Ordering::Acquire) => {
             api.prevent_close();
             app.exit(0);
         }

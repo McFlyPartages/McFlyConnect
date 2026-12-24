@@ -1533,6 +1533,16 @@ export const en = {
   "You type it when the server asks. McFlyConnect does not save it.": "You type it when the server asks. McFlyConnect does not save it.",
   "Your command preview will appear here.": "Your command preview will appear here.",
   "Your passwords and key passphrases are kept in an encrypted vault (Argon2id and AES-256-GCM) protected by a passphrase that only you know.": "Your passwords and key passphrases are kept in an encrypted vault (Argon2id and AES-256-GCM) protected by a passphrase that only you know.",
+  "Web interface": "Web interface",
+  "Web address (URL)": "Web address (URL)",
+  "Web sessions require the desktop application.": "Web sessions require the desktop application.",
+  "The web page could not be opened: {error}": "The web page could not be opened: {error}",
+  "This web profile has no saved address.": "This web profile has no saved address.",
+  "Enter a web address starting with http:// or https://, without user name or password.": "Enter a web address starting with http:// or https://, without user name or password.",
+  "Only for a certificate the system does not trust. Leave empty: you are asked at the first connection.": "Only for a certificate the system does not trust. Leave empty: you are asked at the first connection.",
+  "Opens in its own window. You sign in inside the page.": "Opens in its own window. You sign in inside the page.",
+  "An untrusted certificate is only accepted after you approve its fingerprint.": "An untrusted certificate is only accepted after you approve its fingerprint.",
+  "Host or port changed: the pinned certificate is forgotten on save.": "Host or port changed: the pinned certificate is forgotten on save.",
 } as const;
 
 export type MessageKey = keyof typeof en;

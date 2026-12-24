@@ -41,6 +41,8 @@ pub enum Protocol {
     Telnet,
     Serial,
     Local,
+    /// Web administration interface, opened in its own window.
+    Web,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -279,6 +281,37 @@ pub struct JumpHostRecord {
     pub server_alive_interval: Option<u64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WebScheme {
+    Http,
+    Https,
+}
+
+/// What a web session adds to its host and port.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WebProfile {
+    pub scheme: WebScheme,
+    /// Path, query and fragment, starting with `/`.
+    pub path: String,
+}
+
+impl WebProfile {
+    pub fn validate(&self) -> Result<(), SessionValidationError> {
+        if !self.path.starts_with('/')
+            || self.path.len() > 2048
+            || self
+                .path
+                .chars()
+                .any(|c| c.is_control() || c.is_whitespace())
+        {
+            return Err(SessionValidationError::InvalidWebProfile);
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionRecord {
@@ -328,6 +361,8 @@ pub struct SessionRecord {
     /// `servers/proxmox`). `None` uses the default icon of the protocol.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web_profile: Option<WebProfile>,
 }
 
 /// Service icons are referenced by a bounded `family/name` identifier. The
@@ -349,6 +384,8 @@ pub fn is_valid_service_icon_id(value: &str) -> bool {
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum SessionValidationError {
+    #[error("web address is invalid")]
+    InvalidWebProfile,
     #[error("the service icon identifier is invalid")]
     InvalidIcon,
     #[error("session name cannot be empty")]
@@ -430,6 +467,7 @@ impl std::fmt::Debug for SessionRecord {
 impl SessionRecord {
     pub fn local_terminal(name: impl Into<String>) -> Self {
         Self {
+            web_profile: None,
             icon: None,
             id: SessionId::new(),
             name: name.into(),
@@ -496,6 +534,19 @@ impl SessionRecord {
         match (self.protocol, &self.telnet_profile) {
             (Protocol::Telnet, Some(profile)) => profile.validate()?,
             (Protocol::Telnet, None) => return Err(SessionValidationError::InvalidTelnetProfile),
+            (_, Some(profile)) => profile.validate()?,
+            (_, None) => {}
+        }
+        match (self.protocol, &self.web_profile) {
+            (Protocol::Web, None) => return Err(SessionValidationError::InvalidWebProfile),
+            (Protocol::Web, Some(profile)) => {
+                profile.validate()?;
+                if self.hostname.chars().any(|c| {
+                    c.is_control() || c.is_whitespace() || matches!(c, '/' | '\\' | '@' | '?' | '#')
+                }) {
+                    return Err(SessionValidationError::InvalidWebProfile);
+                }
+            }
             (_, Some(profile)) => profile.validate()?,
             (_, None) => {}
         }
@@ -628,7 +679,17 @@ mod tests {
     fn service_icon_ids_are_bounded_and_the_field_is_backward_compatible() {
         assert!(is_valid_service_icon_id("servers/proxmox"));
         assert!(is_valid_service_icon_id("remote-access/rdp"));
-        for bad in ["", "proxmox", "/x", "x/", "a/b/c", "Servers/Proxmox", "servers/pro xmox", "../etc/passwd", "servers/proxmox\n"] {
+        for bad in [
+            "",
+            "proxmox",
+            "/x",
+            "x/",
+            "a/b/c",
+            "Servers/Proxmox",
+            "servers/pro xmox",
+            "../etc/passwd",
+            "servers/proxmox\n",
+        ] {
             assert!(!is_valid_service_icon_id(bad), "{bad:?}");
         }
         assert!(!is_valid_service_icon_id(&format!("{}/x", "a".repeat(33))));
@@ -637,7 +698,10 @@ mod tests {
         let mut session = SessionRecord::local_terminal("shell");
         assert_eq!(session.icon, None);
         let json = serde_json::to_string(&session).unwrap();
-        assert!(!json.contains("\"icon\""), "an unset icon is not written, so older files stay identical");
+        assert!(
+            !json.contains("\"icon\""),
+            "an unset icon is not written, so older files stay identical"
+        );
 
         // A saved file from before this field existed still loads.
         let reloaded: SessionRecord = serde_json::from_str(&json).unwrap();
@@ -645,7 +709,8 @@ mod tests {
 
         session.icon = Some("servers/proxmox".into());
         assert_eq!(session.validate(), Ok(()));
-        let with_icon: SessionRecord = serde_json::from_str(&serde_json::to_string(&session).unwrap()).unwrap();
+        let with_icon: SessionRecord =
+            serde_json::from_str(&serde_json::to_string(&session).unwrap()).unwrap();
         assert_eq!(with_icon.icon.as_deref(), Some("servers/proxmox"));
 
         session.icon = Some("not an icon".into());
@@ -663,6 +728,7 @@ mod tests {
     #[test]
     fn remote_sessions_require_a_port() {
         let session = SessionRecord {
+            web_profile: None,
             icon: None,
             id: SessionId::new(),
             name: "production".into(),

@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { RemoteFramebufferQueue } from "./remote-desktop-framebuffer";
 import { listen, type Event as TauriEvent, type UnlistenFn } from "@tauri-apps/api/event";
+import { formatWebUrl, parseWebUrl } from "./web-url";
 import { getCurrentWebview, type DragDropEvent } from "@tauri-apps/api/webview";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
@@ -526,6 +527,9 @@ type SessionListItem = {
   lastUsedAt?: number | null;
 };
 
+type WebOpenRequest = { url: string; title: string; pinnedCertSha256?: string; profileId?: string };
+type WebCertificateRejected = { url: string; title: string; host: string; fingerprint: string; changed: boolean; profileId?: string | null };
+
 type SavedSession = {
   id: string;
   name: string;
@@ -537,6 +541,7 @@ type SavedSession = {
   known_hosts_path?: string | null;
   pinned_fingerprint?: string | null;
   icon?: string | null;
+  web_profile?: { scheme: "http" | "https"; path: string } | null;
   x11_display?: string | null;
   x11_single_connection?: boolean;
   server_alive_interval?: number | null;
@@ -785,7 +790,7 @@ type SshTransferEvent = {
 };
 
 type AuditEventKind = "sessionOpened" | "connectionSucceeded" | "connectionFailed" | "disconnected" | "transferCompleted" | "transferFailed";
-type AuditProtocol = "SSH" | "SFTP" | "SCP" | "RDP" | "VNC" | "TELNET" | "SERIAL" | "LOCAL";
+type AuditProtocol = "SSH" | "SFTP" | "SCP" | "RDP" | "VNC" | "TELNET" | "SERIAL" | "LOCAL" | "WEB";
 type AuditEvent = {
   id: string;
   timestamp: number;
@@ -907,7 +912,7 @@ async function readClipboardText(): Promise<string> {
 
 function auditProtocol(protocol: string | null | undefined): AuditProtocol | null {
   const normalized = protocol?.toUpperCase();
-  return normalized === "SSH" || normalized === "SFTP" || normalized === "SCP" || normalized === "RDP" || normalized === "VNC" || normalized === "TELNET" || normalized === "SERIAL" || normalized === "LOCAL"
+  return normalized === "SSH" || normalized === "SFTP" || normalized === "SCP" || normalized === "RDP" || normalized === "VNC" || normalized === "TELNET" || normalized === "SERIAL" || normalized === "LOCAL" || normalized === "WEB"
     ? normalized
     : null;
 }
@@ -3170,6 +3175,46 @@ function App() {
     }
   }, [refreshSavedSessions, savedSessions, terminalTabs]);
 
+  // A web window was closed because the platform does not trust the server certificate.
+  useEffect(() => {
+    if (!IS_TAURI) return;
+    let disposed = false;
+    let unlisten: UnlistenFn | null = null;
+    void listen<WebCertificateRejected>("web://certificate", async ({ payload }) => {
+      const { url, title, host, fingerprint, changed, profileId } = payload;
+      const question = changed
+        ? t("The certificate of {host} is DIFFERENT from the one you pinned.\n\nThis can be a reinstalled server, or someone intercepting the connection. Trust the new certificate?\n\nSHA-256: {fingerprint}", { host, fingerprint })
+        : t("Trust the certificate presented by {host}?\n\nOnly accept it if you expect this server: McFlyConnect will then accept exactly this certificate and refuse any other.\n\nSHA-256: {fingerprint}", { host, fingerprint });
+      if (!await confirmAction(question)) return;
+      if (profileId) {
+        try {
+          const profile = (await invoke<SessionListResponse>("session_list")).sessions.find((session) => session.id === profileId);
+          if (profile) {
+            await invoke<SavedSession>("session_save", { session: { ...profile, pinned_fingerprint: fingerprint }, original: profile });
+            refreshSavedSessions();
+            setSessionNotice(t("Certificate pinned for {name}.", { name: profile.name }));
+          }
+        } catch (error) {
+          setConnectionError(t("Connecting, but the certificate could not be saved: {error}", { error: nativeError(error) }));
+        }
+      } else {
+        setSessionNotice(t("Certificate trusted for this connection only (the session is not saved)."));
+      }
+      try {
+        await invoke("web_open", { request: { url, title, pinnedCertSha256: fingerprint, profileId: profileId ?? undefined } });
+      } catch (error) {
+        setConnectionError(t("The web page could not be opened: {error}", { error: nativeError(error) }));
+      }
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [refreshSavedSessions]);
+
   const importOpenSshConfig = useCallback(async () => {
     if (!IS_TAURI) return;
     const requestedPath = await promptText(t("OpenSSH config path (explicit path only; never read automatically)"), "");
@@ -3344,6 +3389,21 @@ function App() {
     return pinned;
   }, [refreshSavedSessions]);
 
+  /** Opens the administration page in its own window; an untrusted certificate comes back as an event. */
+  const openWebSession = useCallback(async (request: WebOpenRequest) => {
+    if (!IS_TAURI) {
+      setConnectionError(t("Web sessions require the desktop application."));
+      return;
+    }
+    setConnectionError(null);
+    try {
+      await invoke("web_open", { request });
+      setQuickConnectOpen(false);
+    } catch (error) {
+      setConnectionError(t("The web page could not be opened: {error}", { error: nativeError(error) }));
+    }
+  }, []);
+
   const connectSavedSession = useCallback(async (session: SavedSession, reviewFirstKey = false, catalog = savedSessions, unsaved = false) => {
     if (session.protocol === "LOCAL") {
       return openSavedLocalSession(session);
@@ -3353,6 +3413,19 @@ function App() {
     recordAudit("sessionOpened", session.protocol, session.id);
     if (!unsaved) touchSavedSession(session.id);
     const profileId = unsaved ? undefined : session.id;
+    if (session.protocol === "WEB") {
+      const profile = session.web_profile;
+      if (!profile || session.port === 0) {
+        setConnectionError(t("This web profile has no saved address."));
+        return;
+      }
+      return openWebSession({
+        url: formatWebUrl(profile.scheme, session.hostname, session.port, profile.path),
+        title: session.name,
+        pinnedCertSha256: session.pinned_fingerprint ?? undefined,
+        profileId,
+      });
+    }
     if (session.protocol === "TELNET") {
       const profile = session.telnet_profile;
       if (!profile || session.port === 0) {
@@ -3444,7 +3517,7 @@ function App() {
       if (!saved) return result;
       current = saved;
     }
-  }, [connectRemoteDesktop, connectSerial, connectSsh, connectTelnet, openSavedLocalSession, recordAudit, requestVault, reviewSavedHostKeys, savedSessions, touchSavedSession]);
+  }, [connectRemoteDesktop, connectSerial, connectSsh, connectTelnet, openSavedLocalSession, openWebSession, recordAudit, requestVault, reviewSavedHostKeys, savedSessions, touchSavedSession]);
 
   /** Connects the form of the editor without saving it. */
   const connectDraft = useCallback(async (draft: SavedSession, unsaved: boolean) => {
@@ -5013,7 +5086,7 @@ function App() {
     window.addEventListener("pointercancel", finish);
   }, [moveSessionToSection]);
   const collapseAllSections = useCallback(() => {
-    const folders = savedSessions.filter((session) => ["SSH", "TELNET", "SERIAL", "RDP", "VNC"].includes(session.protocol)).map((session) => normalizeFolder(session.folder, "Unfiled"));
+    const folders = savedSessions.filter((session) => ["SSH", "TELNET", "SERIAL", "RDP", "VNC", "WEB"].includes(session.protocol)).map((session) => normalizeFolder(session.folder, "Unfiled"));
     setCollapsedFolders(new Set(folderTree(folders, declaredSections).map((node) => node.path)));
   }, [declaredSections, savedSessions]);
   const expandAllSections = useCallback(() => { setCollapsedFolders(new Set()); setServersCollapsed(false); }, []);
@@ -5042,7 +5115,7 @@ function App() {
             ))}
             {(remoteSessionCount > 0 || (declaredSections.length > 0 && !search && !recentOnly && !favoritesOnly)) && <button type="button" className="folder-heading muted-folder servers-toggle" aria-expanded={!serversCollapsed} title={serversCollapsed ? t("Show the servers") : t("Hide the servers")} onClick={() => setServersCollapsed((current) => !current)}>{serversCollapsed && !search ? <ChevronRight size={13} /> : <ChevronDown size={13} />} {t("Servers")} <span>{remoteSessionCount}</span></button>}
             {(() => {
-              const remoteRows = filteredSessions.filter((session) => session.type === "SSH" || session.type === "TELNET" || session.type === "SERIAL" || session.type === "RDP" || session.type === "VNC");
+              const remoteRows = filteredSessions.filter((session) => session.type === "SSH" || session.type === "TELNET" || session.type === "SERIAL" || session.type === "RDP" || session.type === "VNC" || session.type === "WEB");
               const grouped = new Map(groupSessionsByFolder(remoteRows).map(([folder, sessions]) => [normalizeFolder(folder, "Unfiled"), sessions] as const));
               const showDeclared = !search && !recentOnly && !favoritesOnly;
               const allNodes = folderTree(remoteRows.map((session) => normalizeFolder(session.folder, "Unfiled")), showDeclared ? declaredSections : []);
@@ -5412,7 +5485,7 @@ function App() {
         void saveSections(settingsRef.current.general.sections ?? [], next);
         setColorPath(null);
       }} />}
-      {quickConnectOpen && <QuickConnectDialog vaultBackend={settings.general.secretBackend ?? "portable"} catalog={savedSessions} error={connectionError} onSaved={refreshSavedSessions} onClose={() => { setQuickConnectOpen(false); setConnectionError(null); }} onConnectSsh={connectNewSsh} onConnectTelnet={connectTelnet} onConnectSerial={connectSerial} onConnectRemoteDesktop={connectRemoteDesktop} />}
+      {quickConnectOpen && <QuickConnectDialog vaultBackend={settings.general.secretBackend ?? "portable"} catalog={savedSessions} error={connectionError} onSaved={refreshSavedSessions} onClose={() => { setQuickConnectOpen(false); setConnectionError(null); }} onConnectSsh={connectNewSsh} onConnectTelnet={connectTelnet} onConnectSerial={connectSerial} onConnectWeb={(request) => void openWebSession(request)} onConnectRemoteDesktop={connectRemoteDesktop} />}
       {tunnelDraft && <TunnelDialog kind={tunnelDraft.kind} onClose={() => setTunnelDraft(null)} onStart={startTunnel} />}
       {wslTerminalOpen && <WslTerminalDialog onClose={() => setWslTerminalOpen(false)} onSelect={startWslTerminal} />}
       {editingSession && <SessionEditor key={editingSession.id} vaultBackend={settings.general.secretBackend ?? "portable"} catalog={savedSessions} isNewCopy={copiedSessionId === editingSession.id} session={editingSession} savedAccent={sessionAccents.get(editingSession.id) ?? "default"} savedRunWithoutAsking={startupPreapproved(editingSession.id, editingSession.startup_command)} onClose={() => { setEditingSession(null); setCopiedSessionId(null); }} onSave={saveEditedSession} onConnect={connectDraft} onDuplicate={duplicateSavedSession} />}
@@ -5555,6 +5628,9 @@ function toSessionListItem(session: SavedSession): SessionListItem {
   }
   if (session.protocol === "SERIAL" && session.serial_profile) {
     return { id: session.id, icon: session.icon ?? null, name: session.name, detail: `${session.serial_profile.device} · ${session.serial_profile.baud_rate}`, type: session.protocol, folder: session.folder ?? t("Serial devices"), active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
+  }
+  if (session.protocol === "WEB" && session.web_profile) {
+    return { id: session.id, icon: session.icon ?? null, name: session.name, detail: formatWebUrl(session.web_profile.scheme, session.hostname, session.port, session.web_profile.path), type: session.protocol, folder: session.folder ?? "Web", active: false, favorite: session.favorite, tags: session.tags, lastUsedAt: session.last_used_at };
   }
   if (session.protocol === "TELNET") {
     const port = session.port && session.port !== 23 ? `:${session.port}` : "";
@@ -6840,7 +6916,10 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
   const remoteDesktopClipboardAvailable = session.protocol === "VNC" || nativeRdpClipboardAvailable;
   const supportsStartup = isSsh || isLocal;
   const hasUsername = isSsh || isRemoteDesktop || session.protocol === "SFTP" || session.protocol === "SCP";
-  const hasEndpoint = hasUsername || session.protocol === "TELNET";
+  const isWeb = session.protocol === "WEB";
+  const hasEndpoint = hasUsername || isWeb || session.protocol === "TELNET";
+  const pinsCertificate = session.protocol === "RDP" || isWeb;
+  const [webUrl, setWebUrl] = useState(session.web_profile ? formatWebUrl(session.web_profile.scheme, session.hostname, session.port, session.web_profile.path) : "");
   const [hostname, setHostname] = useState(session.hostname);
   const [port, setPort] = useState(String(session.port));
   const [username, setUsername] = useState(session.username ?? "");
@@ -6856,7 +6935,7 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
   const usernameChanged = hasUsername && username.trim() !== (session.username ?? "");
   const sharedWith = (reference: string) => reference.trim() ? catalog.filter((other) => other.id !== session.id && sessionCredentialRefs(other).includes(reference.trim())).map((other) => other.name) : [];
   const [desktopDomain, setDesktopDomain] = useState(session.remote_desktop_profile?.domain ?? "");
-  const [rdpPinnedCert, setRdpPinnedCert] = useState(session.protocol === "RDP" ? session.pinned_fingerprint ?? "" : "");
+  const [rdpPinnedCert, setRdpPinnedCert] = useState(session.protocol === "RDP" || session.protocol === "WEB" ? session.pinned_fingerprint ?? "" : "");
   const [secretNotice, setSecretNotice] = useState("");
   const [serviceIcon, setServiceIcon] = useState<string | null>(session.icon ?? null);
   const replaceVaultSecret = async (current: string, setReference: (reference: string) => void) => {
@@ -6921,7 +7000,7 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
     </>}
   </>;
 
-  const snapshot = JSON.stringify([name, accent, folder, tags, startupDirectory, startupCommand, runWithoutAsking, environmentText, notes, favorite, hostname, port, username, desktopDomain, rdpPinnedCert, serviceIcon, gatewayEndpoint, gatewayUsername, gatewayCredentialRef, desktopWidth, desktopHeight, desktopColorDepth, desktopClipboardEnabled, vncQuality, allowInsecureVnc, desktopReconnectEnabled, desktopReconnectAttempts, authKind, credentialRef, keyRef, serverAliveInterval]);
+  const snapshot = JSON.stringify([name, accent, folder, tags, startupDirectory, startupCommand, runWithoutAsking, environmentText, notes, favorite, hostname, port, username, desktopDomain, rdpPinnedCert, serviceIcon, gatewayEndpoint, gatewayUsername, gatewayCredentialRef, desktopWidth, desktopHeight, desktopColorDepth, desktopClipboardEnabled, vncQuality, allowInsecureVnc, desktopReconnectEnabled, desktopReconnectAttempts, authKind, credentialRef, keyRef, serverAliveInterval, webUrl]);
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
   const dirty = snapshot !== savedSnapshot;
   const requestClose = async () => {
@@ -6979,6 +7058,11 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
       }
     }
     const portNumber = Number(port);
+    const webAddress = isWeb ? parseWebUrl(webUrl) : null;
+    if (isWeb && !webAddress) {
+      setSaveError(t("Enter a web address starting with http:// or https://, without user name or password."));
+      return null;
+    }
     if (hasEndpoint && (!hostname.trim() || /\s/.test(hostname.trim()) || !Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535)) {
       setSaveError(t("Enter a host name or address and a port between 1 and 65535."));
       return null;
@@ -7004,9 +7088,9 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
     // A pinned host key or certificate belongs to the previous server: forget it,
     // unless the certificate field was edited in this same form.
     const keptPin = endpointChanged ? null : session.pinned_fingerprint ?? null;
-    const rdpCertEdited = rdpPinnedCert !== (session.protocol === "RDP" ? session.pinned_fingerprint ?? "" : "");
+    const rdpCertEdited = rdpPinnedCert !== (pinsCertificate ? session.pinned_fingerprint ?? "" : "");
     let remoteDesktopProfile = session.remote_desktop_profile;
-    if (session.protocol === "RDP" && rdpPinnedCert.trim() && !/^[0-9a-fA-F]{64}$/.test(rdpPinnedCert.trim().replace(/:/g, ""))) {
+    if (pinsCertificate && rdpPinnedCert.trim() && !/^[0-9a-fA-F]{64}$/.test(rdpPinnedCert.trim().replace(/:/g, ""))) {
       setAuthError(t("The server certificate fingerprint must be 64 hexadecimal digits (SHA-256)."));
       return null;
     }
@@ -7046,8 +7130,9 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
       hostname: hasEndpoint ? hostname.trim() : session.hostname,
       port: hasEndpoint ? portNumber : session.port,
       username: hasUsername ? username.trim() || null : session.username,
-      pinned_fingerprint: session.protocol === "RDP" && (rdpCertEdited || !endpointChanged) ? rdpPinnedCert.trim() || null : keptPin,
+      pinned_fingerprint: pinsCertificate && (rdpCertEdited || !endpointChanged) ? rdpPinnedCert.trim() || null : keptPin,
       icon: serviceIcon,
+      web_profile: webAddress ? { scheme: webAddress.scheme, path: webAddress.path } : session.web_profile,
       server_alive_interval: isSsh ? parsedServerAliveInterval : session.server_alive_interval ?? null,
     };
     return updated;
@@ -7082,7 +7167,7 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
     void onConnect(dirty ? { ...draft, id: crypto.randomUUID() } : session, dirty);
   };
 
-  const endpoint = username.trim() ? `${username.trim()}@${hostname}:${port}` : `${hostname}:${port}`;
+  const endpoint = isWeb ? webUrl : username.trim() ? `${username.trim()}@${hostname}:${port}` : `${hostname}:${port}`;
   const authLabel = isSsh
     ? authKind === "keyboardInteractivePrompt" ? t("Ask each SSH challenge") : authKind === "agent" ? t("SSH agent") : authKind === "password" ? t("Vault credential reference") : authKind === "keyboardInteractive" ? t("Keyboard-interactive vault response") : t("Private key reference")
     : session.auth.kind === "keyboardInteractivePrompt" ? t("Ask each SSH challenge") : session.auth.kind === "none" ? t("No authentication") : session.auth.kind === "agent" ? t("SSH agent") : session.auth.kind === "password" ? t("Vault credential reference") : session.auth.kind === "keyboardInteractive" ? t("Keyboard-interactive vault response") : t("Private key reference");
@@ -7116,7 +7201,24 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
             {t("Session name")}
             <input data-initial-focus required value={name} onChange={(event) => setName(event.target.value)} />
           </label>
-          {hasEndpoint && <>
+          {isWeb && <label className="quick-connect-wide">
+            {t("Web address (URL)")}
+            <input required value={webUrl} onChange={(event) => {
+              setWebUrl(event.target.value);
+              const address = parseWebUrl(event.target.value);
+              // Host and port drive the "pinned certificate is forgotten" rule.
+              if (address) {
+                setHostname(address.host);
+                setPort(String(address.port));
+              }
+            }} placeholder="https://proxmox.example.com:8006" />
+          </label>}
+          {isWeb && <label className="quick-connect-wide">
+            {t("Server certificate SHA-256")} <span className="optional">{t("optional")}</span>
+            <input value={rdpPinnedCert} onChange={(event) => setRdpPinnedCert(event.target.value)} placeholder={t("AA:BB:CC:… (64 hex digits)")} />
+            <small>{t("Only for a certificate the system does not trust. Leave empty: you are asked at the first connection.")}</small>
+          </label>}
+          {hasEndpoint && !isWeb && <>
             <label>
               {t("Host or IP address")}
               <input required value={hostname} onChange={(event) => setHostname(event.target.value)} />
@@ -7128,7 +7230,7 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
           </>}
           {hasUsername && <UsernameField label={t("Username")} value={username} onChange={setUsername} catalog={catalog} storeSecret={putUsername} ensureVault={ensureVaultReady} describeError={nativeError} required={isSsh || session.protocol === "RDP"} />}
           {(endpointChanged || usernameChanged) && <div className="quick-connect-wide workspace-notice" role="status">
-            {endpointChanged ? t("Host or port changed: the pinned host key or certificate is forgotten on save, and the stored secret will be sent to the new server.") : t("User name changed: the stored secret is kept. Replace it if it belongs to the previous user.")}
+            {endpointChanged && isWeb ? t("Host or port changed: the pinned certificate is forgotten on save.") : endpointChanged ? t("Host or port changed: the pinned host key or certificate is forgotten on save, and the stored secret will be sent to the new server.") : t("User name changed: the stored secret is kept. Replace it if it belongs to the previous user.")}
           </div>}
             {isSsh && <>
             <label className="quick-connect-wide">
@@ -7543,7 +7645,7 @@ function SettingsModal({ settings, terminalAppearance, error, portableVaultStatu
   );
 }
 
-function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, onConnectSsh, onConnectTelnet, onConnectSerial, onConnectRemoteDesktop }: { vaultBackend: VaultBackend; catalog: SavedSession[]; error: string | null; onClose: () => void; onSaved: () => void; onConnectSsh: (request: SshConnectRequest) => void; onConnectTelnet: (request: TelnetConnectRequest) => void; onConnectSerial: (request: SerialConnectRequest) => void; onConnectRemoteDesktop: (request: RemoteDesktopConnectRequest) => void }) {
+function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, onConnectSsh, onConnectTelnet, onConnectSerial, onConnectWeb, onConnectRemoteDesktop }: { onConnectWeb: (request: WebOpenRequest) => void; vaultBackend: VaultBackend; catalog: SavedSession[]; error: string | null; onClose: () => void; onSaved: () => void; onConnectSsh: (request: SshConnectRequest) => void; onConnectTelnet: (request: TelnetConnectRequest) => void; onConnectSerial: (request: SerialConnectRequest) => void; onConnectRemoteDesktop: (request: RemoteDesktopConnectRequest) => void }) {
   const hostInput = useRef<HTMLInputElement>(null);
   const [uri, setUri] = useState("");
   const [serviceIcon, setServiceIcon] = useState<string | null>(null);
@@ -7561,7 +7663,8 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
   const [host, setHost] = useState("");
   const [port, setPort] = useState("22");
   const [username, setUsername] = useState("");
-  const [protocol, setProtocol] = useState<"ssh" | "telnet" | "serial" | DesktopProtocol>("ssh");
+  const [protocol, setProtocol] = useState<"ssh" | "telnet" | "serial" | "web" | DesktopProtocol>("ssh");
+  const [webUrl, setWebUrl] = useState("");
   const [method, setMethod] = useState<"agent" | "privateKey" | "password" | "keyboardInteractive" | "keyboardInteractivePrompt">(() => (["agent", "privateKey"] as const).find((value) => value === readUiPref("sshAuthMethod")) ?? "keyboardInteractivePrompt");
   const [keyPath, setKeyPath] = useState("");
   const [passphraseCredentialId, setPassphraseCredentialId] = useState("");
@@ -7633,6 +7736,13 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
   const nativeRdpClipboardAvailable = supportsNativeRdpClipboard();
 
   const applyUri = () => {
+    if (/^https?:\/\//i.test(uri.trim()) && parseWebUrl(uri)) {
+      setProtocol("web");
+      setWebUrl(uri.trim());
+      setUriError(null);
+      setValidationError(null);
+      return;
+    }
     try {
       const parsed = parseQuickConnectUri(uri);
       setProtocol(parsed.protocol);
@@ -7683,8 +7793,14 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
     | { kind: "ssh"; request: SshConnectRequest }
     | { kind: "telnet"; request: TelnetConnectRequest }
     | { kind: "serial"; request: SerialConnectRequest }
+    | { kind: "web"; request: { url: string } }
     | { kind: "desktop"; request: RemoteDesktopConnectRequest };
   const build = (): Built | null => {
+    if (protocol === "web") {
+      const valid = !!parseWebUrl(webUrl);
+      setValidationError(valid ? null : t("Enter a web address starting with http:// or https://, without user name or password."));
+      return valid ? { kind: "web", request: { url: webUrl.trim() } } : null;
+    }
     const targetError = experimentalDesktopTargetError(protocol, host, allowInsecureVnc);
     if (targetError) {
       setValidationError(targetError);
@@ -7792,16 +7908,17 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
     if (built.kind === "ssh") onConnectSsh(built.request);
     else if (built.kind === "telnet") onConnectTelnet(built.request);
     else if (built.kind === "serial") onConnectSerial(built.request);
+    else if (built.kind === "web") onConnectWeb({ url: built.request.url, title: name.trim() || built.request.url });
     else onConnectRemoteDesktop(built.request);
   };
 
-  const snapshot = JSON.stringify([name, serviceIcon, protocol, host, port, username, method, keyPath, passphraseCredentialId, credentialId, sshPassword, desktopPassword, gatewayPassword, domain, gatewayEndpoint, gatewayUsername, gatewayCredentialId, desktopWidth, desktopHeight, desktopColorDepth, vncQuality, allowInsecureVnc, desktopClipboardEnabled, desktopReconnectEnabled, desktopReconnectAttempts, knownHostsPath, pinnedFingerprint, x11Enabled, x11Display, x11SingleConnection, serverAliveInterval, environmentText, jumpHost, jumpPort, jumpUsername, terminal, encoding, serialDevice, baudRate, dataBits, stopBits, parity, flowControl, lineEnding]);
+  const snapshot = JSON.stringify([name, serviceIcon, protocol, host, port, username, method, keyPath, passphraseCredentialId, credentialId, sshPassword, desktopPassword, gatewayPassword, domain, gatewayEndpoint, gatewayUsername, gatewayCredentialId, desktopWidth, desktopHeight, desktopColorDepth, vncQuality, allowInsecureVnc, desktopClipboardEnabled, desktopReconnectEnabled, desktopReconnectAttempts, knownHostsPath, pinnedFingerprint, x11Enabled, x11Display, x11SingleConnection, serverAliveInterval, environmentText, jumpHost, jumpPort, jumpUsername, terminal, encoding, serialDevice, baudRate, dataBits, stopBits, parity, flowControl, lineEnding, webUrl]);
   const [initialSnapshot] = useState(snapshot);
   const savedSnapshot = useRef(initialSnapshot);
 
   // Closing removes the vault entries made here that no saved or connected profile uses.
   const cancel = async () => {
-    const unsaved = snapshot !== savedSnapshot.current && !!(host.trim() || serialDevice.trim() || name.trim());
+    const unsaved = snapshot !== savedSnapshot.current && !!(host.trim() || serialDevice.trim() || webUrl.trim() || name.trim());
     if (unsaved && !(submitted.current && !error) && !await confirmAction(t("Close without saving this connection?"))) return;
     if (!submitted.current || error) discard(savedRefs.current);
     onClose();
@@ -7813,7 +7930,7 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
     const built = build();
     if (!built) return;
     if (!IS_TAURI) return;
-    const suggested = built.kind === "serial" ? `${built.request.device} · ${built.request.baudRate}` : `${username.trim() && vaultReference(username) === null ? `${username.trim()}@` : ""}${host.trim()}`;
+    const suggested = built.kind === "web" ? parseWebUrl(built.request.url)?.host ?? built.request.url : built.kind === "serial" ? `${built.request.device} · ${built.request.baudRate}` : `${username.trim() && vaultReference(username) === null ? `${username.trim()}@` : ""}${host.trim()}`;
     const profileName = name.trim() || suggested;
     let request: object = built.request;
     if (built.kind === "ssh") request = withoutSshPasswords(built.request);
@@ -7875,7 +7992,7 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
               <select
                 value={protocol}
                 onChange={(event) => {
-                  const next = event.target.value as "ssh" | "telnet" | "serial" | DesktopProtocol;
+                  const next = event.target.value as "ssh" | "telnet" | "serial" | "web" | DesktopProtocol;
                   setProtocol(next);
                   setAllowInsecureVnc(false);
                   setPort(next === "ssh" ? "22" : next === "telnet" ? "23" : next === "rdp" ? "3389" : next === "vnc" ? "5900" : "0");
@@ -7887,10 +8004,17 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
                 <option value="rdp">{t("RDP · experimental")}</option>
                 <option value="vnc">{t("VNC · experimental")}</option>
                 <option value="serial">{t("Serial device")}</option>
+                <option value="web">{t("Web interface")}</option>
               </select>
             </label>
 
-            {protocol === "serial" ? (
+            {protocol === "web" ? (
+              <label className="quick-connect-wide">
+                {t("Web address (URL)")}
+                <input autoFocus required value={webUrl} onChange={(event) => setWebUrl(event.target.value)} placeholder="https://proxmox.example.com:8006" />
+                <small>{t("Opens in its own window. You sign in inside the page.")}</small>
+              </label>
+            ) : protocol === "serial" ? (
               <>
                 <label className="quick-connect-wide">
                   {t("Device path")}
@@ -8181,6 +8305,8 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
                   ? t("RDP uses the isolated helper; credentials stay in the native vault boundary.")
                   : protocol === "vnc"
                     ? t("VNC capability is isolated; legacy VNC password transport is not SSH-level encryption.")
+                    : protocol === "web"
+                      ? t("An untrusted certificate is only accepted after you approve its fingerprint.")
                 : t("Serial device traffic is not encrypted by McFlyConnect.")}
           </span>
           <div>

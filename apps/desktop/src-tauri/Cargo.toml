@@ -11,6 +11,8 @@ tauri-build = { version = "2.4", features = [] }
 
 [dependencies]
 anyhow.workspace = true
+base64 = "0.22"
+sha2.workspace = true
 mcflyconnect-core = { path = "../../../crates/mcflyconnect-core" }
 mcflyconnect-telnet = { path = "../../../crates/mcflyconnect-telnet" }
 mcflyconnect-ssh = { path = "../../../crates/mcflyconnect-ssh" }
@@ -36,6 +38,11 @@ tracing-subscriber.workspace = true
 uuid.workspace = true
 zeroize = { workspace = true, features = ["serde"] }
 
+# Certificate check of the web session windows (same versions as Tauri's webview).
+[target.'cfg(target_os = "linux")'.dependencies]
+gio = "0.22"
+webkit2gtk = { version = "3", features = ["v2_6"] }
+
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
@@ -45,6 +52,8 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAp
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSProcessInfo", "NSString"] }
 
 [target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
 windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
