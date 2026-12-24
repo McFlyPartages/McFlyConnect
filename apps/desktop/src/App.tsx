@@ -527,8 +527,8 @@ type SessionListItem = {
   lastUsedAt?: number | null;
 };
 
-type WebOpenRequest = { url: string; title: string; pinnedCertSha256?: string; profileId?: string };
-type WebCertificateRejected = { url: string; title: string; host: string; fingerprint: string; changed: boolean; profileId?: string | null };
+type WebOpenRequest = { url: string; title: string; pinnedCertSha256?: string; profileId?: string; username?: string; credentialRef?: string };
+type WebCertificateRejected = { url: string; title: string; host: string; fingerprint: string; changed: boolean; profileId?: string | null; username?: string | null; credentialRef?: string | null };
 
 type SavedSession = {
   id: string;
@@ -3181,7 +3181,7 @@ function App() {
     let disposed = false;
     let unlisten: UnlistenFn | null = null;
     void listen<WebCertificateRejected>("web://certificate", async ({ payload }) => {
-      const { url, title, host, fingerprint, changed, profileId } = payload;
+      const { url, title, host, fingerprint, changed, profileId, username, credentialRef } = payload;
       const question = changed
         ? t("The certificate of {host} is DIFFERENT from the one you pinned.\n\nThis can be a reinstalled server, or someone intercepting the connection. Trust the new certificate?\n\nSHA-256: {fingerprint}", { host, fingerprint })
         : t("Trust the certificate presented by {host}?\n\nOnly accept it if you expect this server: McFlyConnect will then accept exactly this certificate and refuse any other.\n\nSHA-256: {fingerprint}", { host, fingerprint });
@@ -3201,7 +3201,7 @@ function App() {
         setSessionNotice(t("Certificate trusted for this connection only (the session is not saved)."));
       }
       try {
-        await invoke("web_open", { request: { url, title, pinnedCertSha256: fingerprint, profileId: profileId ?? undefined } });
+        await invoke("web_open", { request: { url, title, pinnedCertSha256: fingerprint, profileId: profileId ?? undefined, username: username ?? undefined, credentialRef: credentialRef ?? undefined } });
       } catch (error) {
         setConnectionError(t("The web page could not be opened: {error}", { error: nativeError(error) }));
       }
@@ -3424,6 +3424,8 @@ function App() {
         title: session.name,
         pinnedCertSha256: session.pinned_fingerprint ?? undefined,
         profileId,
+        username: session.username ?? undefined,
+        credentialRef: session.auth.kind === "password" ? session.auth.credentialRef : undefined,
       });
     }
     if (session.protocol === "TELNET") {
@@ -6915,7 +6917,7 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
   const nativeRdpClipboardAvailable = session.protocol === "RDP" && supportsNativeRdpClipboard();
   const remoteDesktopClipboardAvailable = session.protocol === "VNC" || nativeRdpClipboardAvailable;
   const supportsStartup = isSsh || isLocal;
-  const hasUsername = isSsh || isRemoteDesktop || session.protocol === "SFTP" || session.protocol === "SCP";
+  const hasUsername = isSsh || isRemoteDesktop || session.protocol === "WEB" || session.protocol === "SFTP" || session.protocol === "SCP";
   const isWeb = session.protocol === "WEB";
   const hasEndpoint = hasUsername || isWeb || session.protocol === "TELNET";
   const pinsCertificate = session.protocol === "RDP" || isWeb;
@@ -7076,7 +7078,7 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
       setSaveError(t("Only vault entries whose name starts with “{prefix}” can hold a user name.", { prefix: "user-" }));
       return null;
     }
-    if (isRemoteDesktop) {
+    if (isRemoteDesktop || isWeb) {
       const reference = credentialRef.trim();
       if (reference && !isValidVaultReference(reference)) {
         setSaveError(t("A vault entry name uses only letters, digits, dots, dashes and underscores."));
@@ -7229,8 +7231,16 @@ function SessionEditor({ session, vaultBackend, catalog, isNewCopy, savedAccent,
             </label>
           </>}
           {hasUsername && <UsernameField label={t("Username")} value={username} onChange={setUsername} catalog={catalog} storeSecret={putUsername} ensureVault={ensureVaultReady} describeError={nativeError} required={isSsh || session.protocol === "RDP"} />}
+          {isWeb && <div className="quick-connect-wide username-field">
+            <label>
+              {t("Password (vault entry)")} <span className="optional">{t("optional")}</span>
+              <input value={credentialRef} onChange={(event) => setCredentialRef(event.target.value)} placeholder="web-password" autoComplete="off" />
+              <small>{t("Filled into the login page over HTTPS only; you click to sign in. For Proxmox, enter the user name without the realm. Open the session again to fill the form again.")}</small>
+            </label>
+            {secretActions(credentialRef, setCredentialRef, true)}
+          </div>}
           {(endpointChanged || usernameChanged) && <div className="quick-connect-wide workspace-notice" role="status">
-            {endpointChanged && isWeb ? t("Host or port changed: the pinned certificate is forgotten on save.") : endpointChanged ? t("Host or port changed: the pinned host key or certificate is forgotten on save, and the stored secret will be sent to the new server.") : t("User name changed: the stored secret is kept. Replace it if it belongs to the previous user.")}
+            {endpointChanged ? t("Host or port changed: the pinned host key or certificate is forgotten on save, and the stored secret will be sent to the new server.") : t("User name changed: the stored secret is kept. Replace it if it belongs to the previous user.")}
           </div>}
             {isSsh && <>
             <label className="quick-connect-wide">
@@ -7739,6 +7749,9 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
     if (/^https?:\/\//i.test(uri.trim()) && parseWebUrl(uri)) {
       setProtocol("web");
       setWebUrl(uri.trim());
+      // A pasted link must not get the credentials typed for another server.
+      setUsername("");
+      setCredentialId("");
       setUriError(null);
       setValidationError(null);
       return;
@@ -7793,13 +7806,13 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
     | { kind: "ssh"; request: SshConnectRequest }
     | { kind: "telnet"; request: TelnetConnectRequest }
     | { kind: "serial"; request: SerialConnectRequest }
-    | { kind: "web"; request: { url: string } }
+    | { kind: "web"; request: { url: string; username?: string; credentialRef?: string } }
     | { kind: "desktop"; request: RemoteDesktopConnectRequest };
   const build = (): Built | null => {
     if (protocol === "web") {
       const valid = !!parseWebUrl(webUrl);
       setValidationError(valid ? null : t("Enter a web address starting with http:// or https://, without user name or password."));
-      return valid ? { kind: "web", request: { url: webUrl.trim() } } : null;
+      return valid ? { kind: "web", request: { url: webUrl.trim(), username: username.trim() || undefined, credentialRef: credentialId.trim() || undefined } } : null;
     }
     const targetError = experimentalDesktopTargetError(protocol, host, allowInsecureVnc);
     if (targetError) {
@@ -7908,7 +7921,7 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
     if (built.kind === "ssh") onConnectSsh(built.request);
     else if (built.kind === "telnet") onConnectTelnet(built.request);
     else if (built.kind === "serial") onConnectSerial(built.request);
-    else if (built.kind === "web") onConnectWeb({ url: built.request.url, title: name.trim() || built.request.url });
+    else if (built.kind === "web") onConnectWeb({ ...built.request, title: name.trim() || built.request.url });
     else onConnectRemoteDesktop(built.request);
   };
 
@@ -8009,11 +8022,22 @@ function QuickConnectDialog({ vaultBackend, catalog, error, onClose, onSaved, on
             </label>
 
             {protocol === "web" ? (
+              <>
               <label className="quick-connect-wide">
                 {t("Web address (URL)")}
                 <input autoFocus required value={webUrl} onChange={(event) => setWebUrl(event.target.value)} placeholder="https://proxmox.example.com:8006" />
                 <small>{t("Opens in its own window. You sign in inside the page.")}</small>
               </label>
+              <UsernameField label={<>{t("Username")} <span className="optional">{t("optional")}</span></>} value={username} onChange={setUsername} catalog={catalog} storeSecret={putUsername} ensureVault={ensureVaultReady} describeError={nativeError} />
+              <div className="quick-connect-wide username-field">
+                <label>
+                  {t("Password (vault entry)")} <span className="optional">{t("optional")}</span>
+                  <input value={credentialId} onChange={(event) => setCredentialId(event.target.value)} placeholder="web-password" autoComplete="off" />
+                  <small>{t("Filled into the login page over HTTPS only; you click to sign in. For Proxmox, enter the user name without the realm. Open the session again to fill the form again.")}</small>
+                </label>
+                {secretStore("web", credentialId, setCredentialId)}
+              </div>
+              </>
             ) : protocol === "serial" ? (
               <>
                 <label className="quick-connect-wide">

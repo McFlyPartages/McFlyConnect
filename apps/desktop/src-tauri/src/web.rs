@@ -3,17 +3,23 @@
 //! The page is untrusted. Its window has no capability, the command handler only answers
 //! the main window, and navigation is limited to web addresses. A certificate the platform
 //! does not trust is refused unless its host and SHA-256 fingerprint are the pinned ones.
+//!
+//! Saved credentials are written into the login form by this module only (`web_fill.js`):
+//! session window (never a popup), HTTPS, exact origin of the session. The values are read
+//! from the vault at each fill and are never returned to the main window.
 
 use base64::Engine as _;
 use mcflyconnect_core::SessionId;
+use mcflyconnect_vault::{CredentialId, CredentialLookup, resolve_username};
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::webview::{NewWindowFeatures, NewWindowResponse};
+use tauri::webview::{NewWindowFeatures, NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry,
 };
+use zeroize::Zeroizing;
 
 const CERTIFICATE_EVENT: &str = "web://certificate";
 const POPUP_PREFIX: &str = "web-popup-";
@@ -28,6 +34,12 @@ pub struct WebOpenRequest {
     pinned_cert_sha256: Option<String>,
     #[serde(default)]
     profile_id: Option<SessionId>,
+    /// Plain user name or `vault:user-…` entry.
+    #[serde(default)]
+    username: Option<String>,
+    /// Vault entry holding the password.
+    #[serde(default)]
+    credential_ref: Option<String>,
 }
 
 struct Target {
@@ -37,6 +49,8 @@ struct Target {
     title: String,
     profile_id: Option<SessionId>,
     data_dir: PathBuf,
+    username: Option<String>,
+    credential_ref: Option<String>,
     reported: AtomicBool,
 }
 
@@ -49,6 +63,8 @@ struct CertificateRejected {
     fingerprint: String,
     changed: bool,
     profile_id: Option<SessionId>,
+    username: Option<String>,
+    credential_ref: Option<String>,
 }
 
 /// Addresses the application serves to itself must never be loaded in a web window.
@@ -148,6 +164,8 @@ fn certificate_accepted(
             fingerprint,
             changed: target.pin.is_some(),
             profile_id: target.profile_id,
+            username: target.username.clone(),
+            credential_ref: target.credential_ref.clone(),
         };
         let app = app.clone();
         let label = label.to_owned();
@@ -171,6 +189,72 @@ fn navigation_allowed(url: &Url) -> bool {
         "about" | "blob" | "data" => true,
         _ => false,
     }
+}
+
+/// Credentials are only ever sent to an HTTPS page of the exact origin of the session.
+fn may_fill(target: &Target, page: &Url) -> bool {
+    target.url.scheme() == "https"
+        && page.origin() == target.url.origin()
+        && (target.username.is_some() || target.credential_ref.is_some())
+}
+
+type Secrets = (Option<Zeroizing<String>>, Option<Zeroizing<String>>);
+
+fn read_secrets(app: &AppHandle, target: &Target) -> Result<Secrets, String> {
+    let vault = app.state::<crate::CredentialResolver>();
+    let username = target
+        .username
+        .as_deref()
+        .map(|value| resolve_username(vault.inner(), value).map(Zeroizing::new))
+        .transpose()?;
+    let password = target
+        .credential_ref
+        .as_deref()
+        .map(|reference| {
+            let id = CredentialId::new(reference).map_err(|error| error.to_string())?;
+            vault
+                .get(&id)
+                .map(|secret| secret.into_zeroizing())
+                .map_err(|error| format!("cannot read the password from the vault: {error}"))
+        })
+        .transpose()?;
+    Ok((username, password))
+}
+
+fn fill_script(origin: &str, secrets: &Secrets) -> Option<Zeroizing<String>> {
+    // JSON strings are valid JavaScript literals, whatever the characters.
+    let literal = |value: Option<&str>| serde_json::to_string(&value).ok().map(Zeroizing::new);
+    let origin = literal(Some(origin))?;
+    let username = literal(secrets.0.as_ref().map(|value| value.as_str()))?;
+    let password = literal(secrets.1.as_ref().map(|value| value.as_str()))?;
+    let function = include_str!("web_fill.js").trim_end();
+    Some(Zeroizing::new(format!(
+        "{function}({}, {}, {});",
+        origin.as_str(),
+        username.as_str(),
+        password.as_str()
+    )))
+}
+
+/// Fills the login form of the page shown, if that page may receive the credentials.
+fn fill_login(window: &WebviewWindow, target: &Arc<Target>, page: &Url) {
+    if !may_fill(target, page) {
+        return;
+    }
+    let window = window.clone();
+    let target = Arc::clone(target);
+    // Off the UI thread: the system keyring may block.
+    tauri::async_runtime::spawn_blocking(move || {
+        let Ok(secrets) = read_secrets(window.app_handle(), &target) else {
+            tracing::warn!(event = "web_login_fill_skipped");
+            return;
+        };
+        if let Some(script) = fill_script(&target.url.origin().ascii_serialization(), &secrets)
+            && window.eval(script.as_str()).is_err()
+        {
+            tracing::warn!(event = "web_login_fill_failed");
+        }
+    });
 }
 
 fn window_builder<'a>(
@@ -337,10 +421,6 @@ pub async fn web_open(app: AppHandle, request: WebOpenRequest) -> Result<(), Str
         Some(id) => format!("web-{id}"),
         None => format!("web-{}", uuid::Uuid::new_v4()),
     };
-    if let Some(window) = app.get_webview_window(&label) {
-        let _ = window.unminimize();
-        return window.set_focus().map_err(|error| error.to_string());
-    }
     let data_dir = match crate::detect_portable_data_dir() {
         Some(path) => path,
         None => app
@@ -360,10 +440,37 @@ pub async fn web_open(app: AppHandle, request: WebOpenRequest) -> Result<(), Str
         pin,
         title,
         profile_id: request.profile_id,
-        data_dir: data_dir.join("web-profile"),
+        // One profile per saved session: a certificate accepted for one is not for another.
+        data_dir: data_dir.join("web-profile").join(match request.profile_id {
+            Some(id) => id.to_string(),
+            None => "quick".into(),
+        }),
+        username: request.username.filter(|value| !value.trim().is_empty()),
+        credential_ref: request
+            .credential_ref
+            .filter(|value| !value.trim().is_empty()),
         reported: AtomicBool::new(false),
     });
+    if let Some(window) = app.get_webview_window(&label) {
+        // Opening a session again brings its window back and offers the credentials again.
+        if let Ok(page) = window.url() {
+            fill_login(&window, &target, &page);
+        }
+        let _ = window.unminimize();
+        return window.set_focus().map_err(|error| error.to_string());
+    }
+    if url.scheme() == "https" {
+        // Report a locked vault or a missing entry now rather than leave the form empty.
+        read_secrets(&app, &target)?;
+    }
+    let loaded = Arc::clone(&target);
     let window = window_builder(&app, &label, &target)
+        // Set here and not in `window_builder`: popups never receive credentials.
+        .on_page_load(move |window, payload| {
+            if matches!(payload.event(), PageLoadEvent::Finished) {
+                fill_login(&window, &loaded, payload.url());
+            }
+        })
         .inner_size(1280.0, 860.0)
         .build()
         .map_err(|error| error.to_string())?;

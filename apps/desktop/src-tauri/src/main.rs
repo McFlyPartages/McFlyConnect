@@ -1793,6 +1793,10 @@ fn session_save_serial(
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct WebAddress {
     url: String,
+    #[serde(default)]
+    username: Option<String>,
+    #[serde(default)]
+    credential_ref: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -1831,8 +1835,11 @@ fn session_save_web(
         protocol: Protocol::Web,
         hostname: web::bare_host(&url),
         port: url.port_or_known_default().unwrap_or(443),
-        username: None,
-        auth: AuthMethod::None,
+        username: request.username.filter(|value| !value.trim().is_empty()),
+        auth: match request.credential_ref.filter(|value| !value.trim().is_empty()) {
+            Some(credential_ref) => AuthMethod::Password { credential_ref },
+            None => AuthMethod::None,
+        },
         last_used_at: None,
         known_hosts_path: None,
         pinned_fingerprint: None,
@@ -1852,6 +1859,7 @@ fn session_save_web(
         telnet_profile: None,
         remote_desktop_profile: None,
     };
+    validate_session_credential_references(&session)?;
     save_quick_session(&store, session, replace_id)
 }
 

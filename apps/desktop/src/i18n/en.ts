@@ -1542,7 +1542,8 @@ export const en = {
   "Only for a certificate the system does not trust. Leave empty: you are asked at the first connection.": "Only for a certificate the system does not trust. Leave empty: you are asked at the first connection.",
   "Opens in its own window. You sign in inside the page.": "Opens in its own window. You sign in inside the page.",
   "An untrusted certificate is only accepted after you approve its fingerprint.": "An untrusted certificate is only accepted after you approve its fingerprint.",
-  "Host or port changed: the pinned certificate is forgotten on save.": "Host or port changed: the pinned certificate is forgotten on save.",
+  "Password (vault entry)": "Password (vault entry)",
+  "Filled into the login page over HTTPS only; you click to sign in. For Proxmox, enter the user name without the realm. Open the session again to fill the form again.": "Filled into the login page over HTTPS only; you click to sign in. For Proxmox, enter the user name without the realm. Open the session again to fill the form again.",
 } as const;
 
 export type MessageKey = keyof typeof en;

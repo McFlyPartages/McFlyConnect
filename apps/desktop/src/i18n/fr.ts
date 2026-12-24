@@ -1544,5 +1544,6 @@ export const fr: Record<MessageKey, string> = {
   "Only for a certificate the system does not trust. Leave empty: you are asked at the first connection.": "Uniquement pour un certificat que le système ne reconnaît pas. Laissez vide : la question vous est posée à la première connexion.",
   "Opens in its own window. You sign in inside the page.": "S’ouvre dans sa propre fenêtre. Vous vous identifiez dans la page.",
   "An untrusted certificate is only accepted after you approve its fingerprint.": "Un certificat non reconnu n’est accepté qu’après votre accord sur son empreinte.",
-  "Host or port changed: the pinned certificate is forgotten on save.": "Hôte ou port modifié : le certificat épinglé est oublié à l’enregistrement.",
+  "Password (vault entry)": "Mot de passe (entrée du coffre)",
+  "Filled into the login page over HTTPS only; you click to sign in. For Proxmox, enter the user name without the realm. Open the session again to fill the form again.": "Rempli dans la page de connexion, en HTTPS seulement ; vous cliquez pour vous connecter. Pour Proxmox, saisissez le nom d’utilisateur sans le royaume. Rouvrez la session pour remplir à nouveau le formulaire.",
 };
