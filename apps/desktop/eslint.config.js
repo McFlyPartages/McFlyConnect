@@ -9,6 +9,12 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    // Injected into web pages by web.rs, which appends the call: a bare function expression.
+    files: ["src-tauri/src/web_fill.js"],
+    languageOptions: { sourceType: "script", globals: globals.browser },
+    rules: { "@typescript-eslint/no-unused-expressions": "off" },
+  },
+  {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
       ecmaVersion: 2022,
