@@ -11,6 +11,7 @@ Versions are numbered `YY.M.N` (for example `26.12.0`: year, month, counter of t
 - **SSH** with host-key verification, jump hosts, X11 forwarding, tunnels, keepalive; **SFTP/SCP** file panel next to the terminal.
 - **RDP (experimental)**: tested by the author from Fedora to Windows (connection and input work); the clipboard is unavailable and the RDS gateway is untested. The RDP helper is included in every package.
 - **VNC** (experimental), **Telnet**, **serial**, local terminals (and WSL on Windows).
+- **Web sessions** for administration interfaces: each one opens in its own window, an unrecognised certificate is accepted per host and pinned by fingerprint, and the login form can be filled (never submitted) from the vault, over HTTPS only.
 - **Encrypted vault** (Argon2id and AES-256-GCM): passwords and SSH keys are kept by name, the interface never gets a secret back; it locks itself after inactivity.
 - **Sections** in the sidebar (drag and drop, icons), **encrypted package** (`.mcfpkg`) to back up or move everything, **snippets and macros** that ask for approval before they run.
 - Dark and light themes, interface in **English and French**, update notification (a notice only, never an automatic install; can be turned off).
@@ -61,6 +62,7 @@ Les versions sont numérotées `AA.M.N` (par exemple `26.12.0` : année, mois, c
 - **SSH** avec vérification des clés d'hôte, hôtes de rebond, redirection X11, tunnels, keepalive ; panneau **SFTP/SCP** à côté du terminal.
 - **RDP (expérimental)** : testé par l'auteur depuis Fedora vers Windows (connexion et saisie OK) ; presse-papiers indisponible, passerelle RDS non testée. Le helper RDP est inclus dans tous les paquets.
 - **VNC** (expérimental), **Telnet**, **série**, terminaux locaux (et WSL sous Windows).
+- **Sessions Web** pour les interfaces d'administration : chacune s'ouvre dans sa propre fenêtre, un certificat non reconnu est accepté par hôte et épinglé par empreinte, et le formulaire de connexion peut être rempli (jamais validé) depuis le coffre, en HTTPS uniquement.
 - **Coffre chiffré** (Argon2id et AES-256-GCM) : mots de passe et clés SSH rangés par nom, l'interface ne récupère jamais un secret ; il se verrouille après inactivité.
 - **Sections** dans la barre latérale (glisser-déposer, icônes), **paquet chiffré** (`.mcfpkg`) pour tout sauvegarder ou déplacer, **extraits et macros** qui demandent votre accord avant de s'exécuter.
 - Thèmes sombre et clair, interface en **français et en anglais**, notification de mise à jour (simple avis, jamais d'installation automatique ; désactivable).
