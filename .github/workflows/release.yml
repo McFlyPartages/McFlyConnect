@@ -7,6 +7,9 @@ name: Release installers
 #  - tag with a "-" suffix: the label chooses the packages, published as a pre-release:
 #    -beta.K = the Linux RPM only, -win.K = the Windows NSIS installer only,
 #    -test.K = both of them (test build before a full release). A pre-release never has an MSI.
+# Every Windows build also produces the portable .zip.
+# macOS is optional: if a macOS build fails or never gets a runner, the release is still published
+# once every Windows and Linux package is present (the run itself stays red).
 # A manual run with packages=auto applies the same rules to the version of tauri.conf.json.
 # workflow_dispatch can force the package set with the "packages" input; the repository
 # variable PRERELEASE_PACKAGES (all | rpm-only | windows-only) changes the default for pre-release tags.
@@ -135,6 +138,18 @@ jobs:
           binary=target/release/mcflyconnect
           if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
           bash tools/ci-step.sh "Check binary startup" "$binary" --version
+      - name: Build the Windows portable package
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release-assets.mjs stage-portable
+          target/portable/McFlyConnect/mcflyconnect.exe --version
+          version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          mkdir -p target/release/bundle/portable
+          zip="$PWD/target/release/bundle/portable/McFlyConnect_${version}_x64-portable.zip"
+          (cd target/portable && 7z a -tzip "$zip" McFlyConnect)
+          7z t "$zip"
       - name: Collect installers and checksums
         env:
           RELEASE_PACKAGES: ${{ needs.plan.outputs.mode }}
@@ -147,8 +162,9 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: [plan, build]
+    # Runs even if a build failed: "Check required packages" below decides.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.plan.result == 'success' && needs.audit.result == 'success' }}
+    needs: [plan, audit, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -159,12 +175,18 @@ jobs:
           pattern: installers-*
           path: release-assets
           merge-multiple: true
+      - name: Check required packages
+        id: complete
+        env:
+          RELEASE_PACKAGES: ${{ needs.plan.outputs.mode }}
+        run: node tools/release-assets.mjs check-complete release-assets
       - name: Merge and verify checksums
         run: node tools/release-assets.mjs merge-checksums release-assets
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+          MISSING_MACOS: ${{ steps.complete.outputs.missing-macos }}
         run: |
           set -euo pipefail
           if [ "$PRERELEASE" = true ]; then
@@ -175,4 +197,9 @@ jobs:
             flags=(--latest)
             title="McFlyConnect ${GITHUB_REF_NAME#v}"
           fi
-          gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag "${flags[@]}" --title "$title" --notes-file docs/release/release-notes.md
+          notes=docs/release/release-notes.md
+          if [ -n "$MISSING_MACOS" ]; then
+            notes=$(mktemp)
+            printf '> **macOS**: not available in this release / non disponible dans cette version : `%s`\n\n' "$MISSING_MACOS" | cat - docs/release/release-notes.md > "$notes"
+          fi
+          gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag "${flags[@]}" --title "$title" --notes-file "$notes"

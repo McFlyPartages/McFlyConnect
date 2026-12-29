@@ -3120,7 +3120,7 @@ fn main() {
                 }
             }
             let portable_dir = detect_portable_data_dir();
-            let (data_dir, _portable_mode) = match portable_dir {
+            let (data_dir, portable_mode) = match portable_dir {
                 Some(path) => (path, true),
                 None => (
                     app.path()
@@ -3199,6 +3199,21 @@ fn main() {
             app.manage(Mutex::new(macros));
             app.manage(Mutex::new(audit));
             app.manage(RemoteDesktopManager::default());
+            // The window is created here (`"create": false` in tauri.conf.json) because its web
+            // engine profile must follow the data directory: by default WebView2 would write
+            // to %LOCALAPPDATA% even in portable mode.
+            let window = app
+                .config()
+                .app
+                .windows
+                .first()
+                .cloned()
+                .ok_or("the main window is not configured")?;
+            let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), &window)?;
+            if portable_mode {
+                window = window.data_directory(data_dir.join("webview"));
+            }
+            window.build()?;
             Ok(())
         })
         .invoke_handler(main_window_only(tauri::generate_handler![

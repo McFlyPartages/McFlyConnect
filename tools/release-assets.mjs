@@ -3,11 +3,23 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readF
 import { basename, join } from 'node:path';
 
 const config = JSON.parse(readFileSync('apps/desktop/src-tauri/tauri.conf.json', 'utf8'));
-const KNOWN_INSTALLER_EXTENSIONS = ['.exe', '.msi', '.deb', '.AppImage', '.rpm', '.dmg'];
+const KNOWN_INSTALLER_EXTENSIONS = ['.exe', '.msi', '.zip', '.deb', '.AppImage', '.rpm', '.dmg'];
 const MODES = ['all', 'windows-rpm', 'rpm-only', 'windows-only'];
 // The pre-release label chooses the packages.
 const LABEL_MODES = { beta: 'rpm-only', win: 'windows-only', test: 'windows-rpm' };
+// Platforms that must be complete before a release is published. macOS (untested) is optional:
+// a missing macOS runner must not block the Windows and Linux packages.
+const REQUIRED_PLATFORMS = { all: ['windows-x64', 'linux-x64'], 'windows-rpm': ['windows-x64', 'linux-x64'], 'rpm-only': ['linux-x64'], 'windows-only': ['windows-x64'] };
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Package formats of one platform. The portable .zip comes with every Windows build. */
+function formats(mode, platform, prerelease) {
+  if (platform === 'windows-x64') return mode === 'all' && !prerelease ? ['.exe', '.msi', '.zip'] : ['.exe', '.zip'];
+  if (platform === 'linux-x64') return mode === 'all' ? ['.deb', '.AppImage', '.rpm'] : ['.rpm'];
+  return ['.dmg'];
+}
+/** Name of a published file. */
+const assetName = (platform, ext) => `McFlyConnect-${config.version}-${platform}${ext === '.zip' ? '-portable' : ''}${ext}`;
 
 /** What a run builds: from its tag, else (manual run) from the version of tauri.conf.json. */
 function plan(env) {
@@ -59,10 +71,7 @@ if (process.argv[2] === 'plan') {
   const suffix = platform.startsWith('windows') ? '.exe' : '';
   const helpers = ['vnc', 'rdp'].map(name => `mcflyconnect-${name}-helper${suffix}`);
   if (helpers.some(helper => !existsSync(join(helperDir, helper)))) throw new Error('Invalid helper staging: the VNC and RDP helpers are both required');
-  const windows = platform === 'windows-x64';
-  const extensions = mode === 'rpm-only' ? ['.rpm'] : mode === 'windows-only' ? ['.exe']
-    : mode === 'windows-rpm' ? [windows ? '.exe' : '.rpm']
-      : windows ? (prerelease ? ['.exe'] : ['.exe', '.msi']) : platform === 'linux-x64' ? ['.deb', '.AppImage', '.rpm'] : ['.dmg'];
+  const extensions = formats(mode, platform, prerelease);
   function walk(dir) {
     return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
       // Tauri leaves its AppImage build tools (linuxdeploy*.AppImage) in appimage/tools.
@@ -83,7 +92,7 @@ if (process.argv[2] === 'plan') {
     ? new RegExp(`^${escapeRegExp(config.productName)}-${core}[-~_.][A-Za-z0-9._~-]*-1\\.x86_64\\.rpm$`)
     : `${config.productName}-${config.version}-1.x86_64.rpm`;
   // NSIS: McFlyConnect_<version>_x64-setup.exe, the Tauri 2 pattern (see docs/release/packaging.md).
-  const names = { '.exe': `${stem}_x64-setup.exe`, '.msi': `${stem}_x64_en-US.msi`, '.deb': `${stem}_amd64.deb`, '.AppImage': `${stem}_amd64.AppImage`, '.rpm': rpmName, '.dmg': `${stem}_${platform === 'macos-arm64' ? 'aarch64' : 'x64'}.dmg` };
+  const names = { '.exe': `${stem}_x64-setup.exe`, '.msi': `${stem}_x64_en-US.msi`, '.zip': `${stem}_x64-portable.zip`, '.deb': `${stem}_amd64.deb`, '.AppImage': `${stem}_amd64.AppImage`, '.rpm': rpmName, '.dmg': `${stem}_${platform === 'macos-arm64' ? 'aarch64' : 'x64'}.dmg` };
   const expectedNames = extensions.map(ext => names[ext]);
   for (const path of files) {
     if (!expectedNames.some(expected => expected instanceof RegExp ? expected.test(basename(path)) : expected === basename(path))) {
@@ -97,11 +106,38 @@ if (process.argv[2] === 'plan') {
   }
   mkdirSync(out, { recursive: true });
   const checksums = files.map(path => {
-    const name = `McFlyConnect-${config.version}-${platform}${extensions.find(ext => path.endsWith(ext))}`;
+    const name = assetName(platform, extensions.find(ext => path.endsWith(ext)));
     copyFileSync(path, join(out, name));
     return `${createHash('sha256').update(readFileSync(path)).digest('hex')}  ${basename(name)}`;
   });
   writeFileSync(join(out, `SHA256SUMS-${platform}.txt`), `${checksums.sort((x, y) => (x.split('  ')[1] < y.split('  ')[1] ? -1 : 1)).join('\n')}\n`);
+} else if (process.argv[2] === 'stage-portable') {
+  // Lay out the Windows portable folder; the workflow then zips it. portable.flag makes the
+  // application keep its data in portable-data, next to the executable.
+  const release = process.argv[3] ?? 'target/release';
+  const out = process.argv[4] ?? 'target/portable/McFlyConnect';
+  if (existsSync(out)) throw new Error(`Portable staging already exists: ${out}`);
+  const helpers = ['vnc', 'rdp'].map(name => `mcflyconnect-${name}-helper.exe`);
+  const sources = [[join(release, 'mcflyconnect.exe'), 'mcflyconnect.exe'], ['LICENSE', 'LICENSE'], ['NOTICE', 'NOTICE'],
+    ...helpers.map(name => [join('apps/desktop/src-tauri/helpers', name), join('helpers', name)])];
+  const missing = sources.find(([source]) => !existsSync(source));
+  if (missing) throw new Error(`Missing file for the portable package: ${missing[0]}`);
+  mkdirSync(join(out, 'helpers'), { recursive: true });
+  for (const [source, target] of sources) copyFileSync(source, join(out, target));
+  writeFileSync(join(out, 'portable.flag'), 'Keep this file: it makes McFlyConnect store its data in the portable-data folder.\r\nGardez ce fichier : grace a lui, McFlyConnect range ses donnees dans le dossier portable-data.\r\n');
+} else if (process.argv[2] === 'check-complete') {
+  // Before publishing: every required package must be there; missing macOS ones are only reported.
+  const dir = process.argv[3] ?? 'release-assets';
+  const mode = process.env.RELEASE_PACKAGES;
+  if (!MODES.includes(mode)) throw new Error(`Unknown RELEASE_PACKAGES value: ${mode}`);
+  const prerelease = config.version.includes('-');
+  const absent = platforms => platforms.flatMap(platform => [...formats(mode, platform, prerelease).map(ext => assetName(platform, ext)), `SHA256SUMS-${platform}.txt`])
+    .filter(name => !existsSync(join(dir, name)));
+  const required = absent(REQUIRED_PLATFORMS[mode]);
+  if (required.length) throw new Error(`Required release files are missing: ${required.join(', ')}`);
+  const macos = mode === 'all' ? absent(['macos-arm64', 'macos-x64']).filter(name => name.endsWith('.dmg')) : [];
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `missing-macos=${macos.join(' ')}\n`);
+  process.stdout.write(macos.length ? `Published without: ${macos.join(', ')}\n` : 'Every package is present\n');
 } else if (process.argv[2] === 'merge-checksums') {
   // Merge the per-platform manifests of a release directory into one SHA256SUMS.txt
   // and check that every listed file is present and matches its hash.
@@ -121,5 +157,5 @@ if (process.argv[2] === 'plan') {
   if (unlisted) throw new Error(`Release file without checksum: ${unlisted}`);
   writeFileSync(join(dir, 'SHA256SUMS.txt'), `${lines.join('\n')}\n`);
 } else {
-  throw new Error('Use check-version, collect <platform> or merge-checksums <dir>');
+  throw new Error('Use plan, check-version, collect <platform>, stage-portable, check-complete <dir> or merge-checksums <dir>');
 }

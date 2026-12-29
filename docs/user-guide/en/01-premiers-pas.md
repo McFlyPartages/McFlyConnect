@@ -9,14 +9,24 @@ Installers are published on the project's [Releases page](https://github.com/McF
 | System | Format | Notes |
 | --- | --- | --- |
 | Windows, 64-bit | Installer (`.exe`) and `.msi` | Not signed: Windows may show a warning. |
+| Windows, 64-bit, portable | `-portable.zip` | No installation, see [below](#portable-version-windows). |
 | Debian and Ubuntu, x64 | `.deb` | |
 | Other Linux, x64 | AppImage | Make it executable (`chmod +x`) and run it. |
 | Fedora and other RPM systems | `.rpm` | Published with every release, pre-releases included. The package is named `mc-fly-connect` for `dnf`. |
 | macOS | `.dmg` | Built by the release workflow, **not tested** by McFlyConnect. |
 
-Versions are numbered `YY.M.N` (for example `26.12.0`, see [versioning](../../release/versioning.md)); a pre-release only contains the package of its label (`-beta.N`: the `.rpm`, `-win.N`: the Windows `.exe`). Every release has a `SHA256SUMS.txt` file to verify your download (see the [README](../../../README.md#download)).
+Versions are numbered `YY.M.N` (for example `26.12.0`, see [versioning](../../release/versioning.md)); a pre-release only contains the package of its label (`-beta.N`: the `.rpm`, `-win.N`: the Windows `.exe` and portable `.zip`). Every release has a `SHA256SUMS.txt` file to verify your download (see the [README](../../../README.md#download)).
 
 To build from source or to build an RPM, see [Install in the README](../../../README.md#install). The RDP helper is included in the packages, but RDP is experimental (see [Protocols](03-protocoles.md#rdp-experimental)).
+
+### Portable version (Windows)
+
+1. Extract the whole `.zip` to a folder you can write to (a USB stick for example), not to `Program Files`.
+2. Run `mcflyconnect.exe`. Keep `portable.flag` and the `helpers` folder next to it.
+
+Sessions, settings, the vault and the web engine profile are stored in `portable-data`, in the same folder. The system keyring option, if you choose it, stays on the computer: keep the encrypted vault to carry your secrets with you. The Microsoft WebView2 runtime must be present (it is part of Windows 11, and of most Windows 10 computers).
+
+To update, close McFlyConnect and extract the new `.zip` over the folder: `portable-data` is not in the archive and is kept.
 
 ## First launch
 

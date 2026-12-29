@@ -85,11 +85,11 @@ The up-to-date status is in [SECURITY.md](SECURITY.md) and in the [dependency au
 
 ### Download
 
-Installers are published on the [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) when a version is released. Versions look like `26.12.0` (see [versioning](docs/release/versioning.md)); a pre-release only contains the package of its label (`-beta.N`: the RPM, `-win.N`: the Windows installer). Each release contains:
+Installers are published on the [Releases page](https://github.com/McFlyPartages/McFlyConnect/releases) when a version is released. Versions look like `26.12.0` (see [versioning](docs/release/versioning.md)); a pre-release only contains the package of its label (`-beta.N`: the RPM, `-win.N`: the Windows installer and the portable `.zip`). Each release contains:
 
 | System | Files |
 | --- | --- |
-| Windows, 64-bit | Installer `.exe` (NSIS) and `.msi` |
+| Windows, 64-bit | Installer `.exe` (NSIS) and `.msi`; portable `.zip` |
 | Debian and Ubuntu, x64 | `.deb` |
 | Other Linux, x64 | AppImage |
 | Fedora and other RPM-based systems, x64 | `.rpm` |
@@ -99,7 +99,7 @@ Every release also has checksum files (`SHA256SUMS.txt` for all files, plus one 
 
 The experimental RDP helper is included in every package.
 
-A portable Windows version and a Flatpak are under consideration.
+The portable Windows version runs without installation and keeps its data in its own folder: see the [user guide](docs/user-guide/en/01-premiers-pas.md#portable-version-windows). A Flatpak is under consideration.
 
 ### Build from source
 

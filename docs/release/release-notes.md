@@ -23,12 +23,13 @@ Pick the files for your system in the assets of this release. Do not use GitHub'
 | System | Files |
 | --- | --- |
 | Windows x64 | `.exe` installer and `.msi` |
+| Windows x64, without installation | `-portable.zip`: extract it, run `mcflyconnect.exe` (WebView2 required) |
 | Debian / Ubuntu x64 | `.deb` |
 | Fedora and other RPM systems x64 | `.rpm` |
 | Other Linux x64 | `.AppImage` (WebKitGTK 4.1 and FUSE may be required) |
 | macOS (Apple silicon and Intel) | `.dmg`: built by the release workflow, **not tested** |
 
-A **pre-release** only contains the packages chosen by its label: `-beta.N` the Linux `.rpm`, `-win.N` the Windows `.exe` installer, `-test.N` both (never an `.msi`).
+A **pre-release** only contains the packages chosen by its label: `-beta.N` the Linux `.rpm`, `-win.N` the Windows `.exe` installer and portable `.zip`, `-test.N` both (never an `.msi`).
 
 **Verify your download.** `SHA256SUMS.txt` lists every file, and each platform has its own checksum file. On Linux: `sha256sum -c --ignore-missing SHA256SUMS.txt`. On Windows, compare `Get-FileHash <file>` with the matching line. On macOS: `shasum -a 256 -c <platform checksum file>`. Checksums detect a corrupted download; they are not a publisher signature.
 
@@ -74,12 +75,13 @@ Choisissez les fichiers de votre système dans les fichiers de cette version. N'
 | Système | Fichiers |
 | --- | --- |
 | Windows x64 | installateur `.exe` et `.msi` |
+| Windows x64, sans installation | `-portable.zip` : à extraire, puis lancer `mcflyconnect.exe` (WebView2 nécessaire) |
 | Debian / Ubuntu x64 | `.deb` |
 | Fedora et autres systèmes RPM x64 | `.rpm` |
 | Autres Linux x64 | `.AppImage` (WebKitGTK 4.1 et FUSE parfois nécessaires) |
 | macOS (Apple silicon et Intel) | `.dmg` : construit par le workflow de publication, **non testé** |
 
-Une **préversion** ne contient que les paquets choisis par son suffixe : `-beta.N` le `.rpm` Linux, `-win.N` l'installateur Windows `.exe`, `-test.N` les deux (jamais de `.msi`).
+Une **préversion** ne contient que les paquets choisis par son suffixe : `-beta.N` le `.rpm` Linux, `-win.N` l'installateur Windows `.exe` et le `.zip` portable, `-test.N` les deux (jamais de `.msi`).
 
 **Vérifiez votre téléchargement.** `SHA256SUMS.txt` liste tous les fichiers, et chaque plateforme a son propre fichier de sommes. Sous Linux : `sha256sum -c --ignore-missing SHA256SUMS.txt`. Sous Windows, comparez `Get-FileHash <fichier>` avec la ligne correspondante. Sous macOS : `shasum -a 256 -c <fichier de sommes de la plateforme>`. Les sommes détectent un téléchargement corrompu ; ce n'est pas une signature d'éditeur.
 

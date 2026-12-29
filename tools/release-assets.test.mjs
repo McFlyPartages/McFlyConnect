@@ -64,6 +64,7 @@ test('Windows collector preserves installer bytes and hashes the delivered file'
   put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper.exe', 'helper');
   put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper.exe', 'helper');
   put('target/release/bundle/nsis/McFlyConnect_0.1.0_x64-setup.exe', 'windows-package');
+  put('target/release/bundle/portable/McFlyConnect_0.1.0_x64-portable.zip', 'portable-package');
   assert.notEqual(invoke('collect', 'windows-x64').status, 0);
   put('target/release/bundle/msi/McFlyConnect_0.1.0_x64_en-US.msi', 'msi-package');
   assert.equal(invoke('collect', 'windows-x64').status, 0);
@@ -72,12 +73,12 @@ test('Windows collector preserves installer bytes and hashes the delivered file'
   const msi = 'McFlyConnect-0.1.0-windows-x64.msi';
   assert.equal(readFileSync(join(cwd, 'target/release-assets', msi), 'utf8'), 'msi-package');
   assert.equal(readFileSync(join(cwd, 'target/release-assets/SHA256SUMS-windows-x64.txt'), 'utf8'),
-    `${createHash('sha256').update('windows-package').digest('hex')}  ${name}\n${createHash('sha256').update('msi-package').digest('hex')}  ${msi}\n`);
+    `${createHash('sha256').update('portable-package').digest('hex')}  McFlyConnect-0.1.0-windows-x64-portable.zip\n${createHash('sha256').update('windows-package').digest('hex')}  ${name}\n${createHash('sha256').update('msi-package').digest('hex')}  ${msi}\n`);
 }));
 
 test('collector rejects source product, version and architecture mismatches before writing', () => {
   const packages = {
-    'windows-x64': ['McFlyConnect_0.1.0_x64-setup.exe', 'McFlyConnect_0.1.0_x64_en-US.msi'],
+    'windows-x64': ['McFlyConnect_0.1.0_x64-setup.exe', 'McFlyConnect_0.1.0_x64_en-US.msi', 'McFlyConnect_0.1.0_x64-portable.zip'],
     'linux-x64': ['McFlyConnect_0.1.0_amd64.deb', 'McFlyConnect_0.1.0_amd64.AppImage', 'McFlyConnect-0.1.0-1.x86_64.rpm'],
     'macos-arm64': ['McFlyConnect_0.1.0_aarch64.dmg'],
     'macos-x64': ['McFlyConnect_0.1.0_x64.dmg'],
@@ -189,6 +190,7 @@ test('every Windows installer carries the full YY.M.N version', () => fixture(({
   put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper.exe', 'helper');
   put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper.exe', 'helper');
   put('target/release/bundle/nsis/McFlyConnect_26.12.0_x64-setup.exe', 'exe');
+  put('target/release/bundle/portable/McFlyConnect_26.12.0_x64-portable.zip', 'portable-package');
   put('target/release/bundle/msi/McFlyConnect_2026.12.0_x64_en-US.msi', 'old-scheme-name');
   assert.notEqual(invoke('collect', 'windows-x64').status, 0, 'a name with another version is refused');
   rmSync(join(cwd, 'target/release/bundle/msi/McFlyConnect_2026.12.0_x64_en-US.msi'));
@@ -226,6 +228,7 @@ test('the collector tests ignore RELEASE_PACKAGES exported by the CI job', () =>
       put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper.exe', 'helper');
       put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper.exe', 'helper');
       put('target/release/bundle/nsis/McFlyConnect_0.1.0_x64-setup.exe', 'exe');
+      put('target/release/bundle/portable/McFlyConnect_0.1.0_x64-portable.zip', 'portable-package');
       put('target/release/bundle/msi/McFlyConnect_0.1.0_x64_en-US.msi', 'msi');
       assert.equal(invoke('collect', 'windows-x64').status, 0, 'a stable Windows collect must not inherit rpm-only');
     });
@@ -239,6 +242,7 @@ test('a -win pre-release collects only the Windows NSIS installer', () => fixtur
   put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper.exe', 'helper');
   put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper.exe', 'helper');
   put('target/release/bundle/nsis/McFlyConnect_0.1.1-win.1_x64-setup.exe', 'nsis');
+  put('target/release/bundle/portable/McFlyConnect_0.1.1-win.1_x64-portable.zip', 'portable-package');
   assert.equal(invoke('collect', 'windows-x64').status, 0, 'mode derived from the -win label');
   assert.equal(readFileSync(join(cwd, 'target/release-assets/McFlyConnect-0.1.1-win.1-windows-x64.exe'), 'utf8'), 'nsis');
   assert.match(readFileSync(join(cwd, 'target/release-assets/SHA256SUMS-windows-x64.txt'), 'utf8'), /McFlyConnect-0\.1\.1-win\.1-windows-x64\.exe\n$/);
@@ -262,6 +266,7 @@ test('windows-only refuses a setup installer with another name or version', () =
   put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper.exe', 'helper');
   put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper.exe', 'helper');
   put('target/release/bundle/nsis/McFlyConnect_0.1.0_x64-setup.exe', 'old');
+  put('target/release/bundle/portable/McFlyConnect_0.1.1-win.1_x64-portable.zip', 'portable-package');
   const result = invoke('collect', 'windows-x64');
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Installer name does not match/);
@@ -292,6 +297,7 @@ test('a -test pre-release collects the NSIS installer and the RPM', () => fixtur
     put(`apps/desktop/src-tauri/helpers/mcflyconnect-${name}-helper.exe`, 'helper');
   }
   put('win/nsis/McFlyConnect_26.12.2-test.1_x64-setup.exe', 'nsis');
+  put('win/portable/McFlyConnect_26.12.2-test.1_x64-portable.zip', 'portable-package');
   put('linux/rpm/McFlyConnect-26.12.2-test.1-1.x86_64.rpm', 'rpm');
   assert.equal(invoke('collect', 'windows-x64', 'win', 'out').status, 0);
   assert.equal(invoke('collect', 'linux-x64', 'linux', 'out').status, 0);
@@ -310,4 +316,40 @@ test('AppImage build tools are not installers, and a wrong count lists what was 
   assert.match(missing.stderr.toString(), /Found: .*McFlyConnect_26\.12\.0_amd64\.deb/);
   put('b/appimage/McFlyConnect_26.12.0_amd64.AppImage', 'appimage');
   assert.equal(invoke('collect', 'linux-x64', 'b', 'out').status, 0);
+}));
+
+test('stage-portable lays out the Windows folder with its flag and both helpers', () => fixture(({ cwd, put, invoke }) => {
+  put('target/release/mcflyconnect.exe', 'app');
+  put('LICENSE', 'license');
+  put('NOTICE', 'notice');
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-vnc-helper.exe', 'vnc');
+  const missing = invoke('stage-portable');
+  assert.notEqual(missing.status, 0, 'the RDP helper is required');
+  assert.match(missing.stderr, /rdp-helper/);
+  assert.equal(existsSync(join(cwd, 'target/portable')), false);
+  put('apps/desktop/src-tauri/helpers/mcflyconnect-rdp-helper.exe', 'rdp');
+  assert.equal(invoke('stage-portable').status, 0);
+  const root = join(cwd, 'target/portable/McFlyConnect');
+  assert.equal(readFileSync(join(root, 'mcflyconnect.exe'), 'utf8'), 'app');
+  assert.equal(readFileSync(join(root, 'helpers/mcflyconnect-rdp-helper.exe'), 'utf8'), 'rdp');
+  for (const name of ['portable.flag', 'LICENSE', 'NOTICE', 'helpers/mcflyconnect-vnc-helper.exe']) assert.ok(existsSync(join(root, name)), name);
+}));
+
+test('check-complete lets macOS be missing, never Windows or Linux', () => fixture(({ cwd, put, invokeEnv }) => {
+  const check = (mode = 'all') => invokeEnv({ RELEASE_PACKAGES: mode, GITHUB_OUTPUT: join(cwd, 'output') }, 'check-complete', 'rel');
+  const asset = suffix => put(`rel/McFlyConnect-0.1.0-${suffix}`, 'package');
+  for (const suffix of ['windows-x64.exe', 'windows-x64.msi', 'windows-x64-portable.zip', 'linux-x64.deb', 'linux-x64.rpm']) asset(suffix);
+  put('rel/SHA256SUMS-windows-x64.txt', 'sums');
+  put('rel/SHA256SUMS-linux-x64.txt', 'sums');
+  const incomplete = check();
+  assert.notEqual(incomplete.status, 0);
+  assert.match(incomplete.stderr, /linux-x64\.AppImage/);
+  asset('linux-x64.AppImage');
+  asset('macos-arm64.dmg');
+  put('rel/SHA256SUMS-macos-arm64.txt', 'sums');
+  assert.equal(check().status, 0);
+  assert.equal(readFileSync(join(cwd, 'output'), 'utf8'), 'missing-macos=McFlyConnect-0.1.0-macos-x64.dmg\n');
+  assert.equal(check('windows-only').status, 0);
+  rmSync(join(cwd, 'rel/McFlyConnect-0.1.0-windows-x64-portable.zip'));
+  assert.notEqual(check('windows-only').status, 0);
 }));

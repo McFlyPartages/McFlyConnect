@@ -85,11 +85,11 @@ L'état à jour figure dans [SECURITY.md](SECURITY.md) et dans l'[audit des dép
 
 ### Téléchargement
 
-Les installateurs sont publiés sur la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases) lorsqu'une version sort. Les versions ressemblent à `26.12.0` (voir [versionnement](docs/release/versioning.md)) ; une préversion ne contient que le paquet de son suffixe (`-beta.N` : le RPM, `-win.N` : l'installateur Windows). Chaque version contient :
+Les installateurs sont publiés sur la [page des versions](https://github.com/McFlyPartages/McFlyConnect/releases) lorsqu'une version sort. Les versions ressemblent à `26.12.0` (voir [versionnement](docs/release/versioning.md)) ; une préversion ne contient que le paquet de son suffixe (`-beta.N` : le RPM, `-win.N` : l'installateur Windows et le `.zip` portable). Chaque version contient :
 
 | Système | Fichiers |
 | --- | --- |
-| Windows, 64 bits | Installateur `.exe` (NSIS) et `.msi` |
+| Windows, 64 bits | Installateur `.exe` (NSIS) et `.msi` ; `.zip` portable |
 | Debian et Ubuntu, x64 | `.deb` |
 | Autres Linux, x64 | AppImage |
 | Fedora et autres systèmes RPM, x64 | `.rpm` |
@@ -99,7 +99,7 @@ Chaque version comporte aussi des fichiers de sommes de contrôle (`SHA256SUMS.t
 
 Le helper RDP expérimental est inclus dans tous les paquets.
 
-Une version portable pour Windows et un Flatpak sont à l'étude.
+La version portable pour Windows s'utilise sans installation et garde ses données dans son propre dossier : voir le [guide](docs/user-guide/fr/01-premiers-pas.md#version-portable-windows). Un Flatpak est à l'étude.
 
 ### Compilation depuis les sources
 

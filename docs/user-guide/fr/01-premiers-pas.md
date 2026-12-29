@@ -9,14 +9,24 @@ Les installateurs sont publiés sur la [page des versions](https://github.com/Mc
 | Système | Format | Remarques |
 | --- | --- | --- |
 | Windows, 64 bits | Installateur (`.exe`) et `.msi` | Non signé : Windows peut afficher un avertissement. |
+| Windows, 64 bits, portable | `-portable.zip` | Sans installation, voir [plus bas](#version-portable-windows). |
 | Debian et Ubuntu, x64 | `.deb` | |
 | Autres Linux, x64 | AppImage | Rendez-le exécutable (`chmod +x`) puis lancez-le. |
 | Fedora et autres systèmes RPM | `.rpm` | Publié avec chaque version, préversions comprises. Pour `dnf`, le paquet s’appelle `mc-fly-connect`. |
 | macOS | `.dmg` | Construit par le workflow de publication, **non testé** par McFlyConnect. |
 
-Les versions sont numérotées `AA.M.N` (par exemple `26.12.0`, voir le [versionnement](../../release/versioning.md)) ; une préversion ne contient que le paquet de son suffixe (`-beta.N` : le `.rpm`, `-win.N` : le `.exe` Windows). Chaque version comporte un fichier `SHA256SUMS.txt` pour vérifier votre téléchargement (voir le [README](../../../README.fr.md#téléchargement)).
+Les versions sont numérotées `AA.M.N` (par exemple `26.12.0`, voir le [versionnement](../../release/versioning.md)) ; une préversion ne contient que le paquet de son suffixe (`-beta.N` : le `.rpm`, `-win.N` : le `.exe` et le `.zip` portable Windows). Chaque version comporte un fichier `SHA256SUMS.txt` pour vérifier votre téléchargement (voir le [README](../../../README.fr.md#téléchargement)).
 
 Pour compiler depuis les sources ou construire un RPM, voir [Installation dans le README](../../../README.fr.md#installation). Le helper RDP est inclus dans les paquets, mais RDP est expérimental (voir [Protocoles](03-protocoles.md#rdp-expérimental)).
+
+### Version portable (Windows)
+
+1. Extrayez tout le `.zip` dans un dossier où vous pouvez écrire (une clé USB par exemple), pas dans `Program Files`.
+2. Lancez `mcflyconnect.exe`. Gardez `portable.flag` et le dossier `helpers` à côté de lui.
+
+Les sessions, les réglages, le coffre et le profil du moteur Web sont rangés dans `portable-data`, dans le même dossier. L’option du trousseau du système, si vous la choisissez, reste sur l’ordinateur : gardez le coffre chiffré pour emporter vos secrets. Le composant Microsoft WebView2 doit être présent (il fait partie de Windows 11 et de la plupart des Windows 10).
+
+Pour mettre à jour, fermez McFlyConnect et extrayez le nouveau `.zip` par-dessus le dossier : `portable-data` n’est pas dans l’archive et il est conservé.
 
 ## Premier lancement
 

@@ -65,13 +65,13 @@ output directory for local releases. The collector refuses an output directory
 containing installers from another version, preserving those files for review
 instead of mixing them into a new upload.
 It requires exactly one installer of each target format before writing any
-output: EXE and MSI for Windows, DMG for macOS, and DEB, AppImage and RPM for
+output: EXE, MSI and portable ZIP for Windows, DMG for macOS, and DEB, AppImage and RPM for
 Linux. Two files of the same format cannot substitute for the full set or
 overwrite the same canonical output with duplicate checksum entries.
 `merge-checksums <dir>` then builds one `SHA256SUMS.txt` from the per-platform
 manifests and refuses missing, modified or unlisted files; the release job runs it
 before publishing. Both the VNC and the RDP helper must be
-staged. A pre-release (a version containing `-`) collects only the package of its label (`-beta`: the RPM, `-win`: the NSIS installer, `-test`: both), and the
+staged. A pre-release (a version containing `-`) collects only the package of its label (`-beta`: the RPM, `-win`: the NSIS installer and the portable ZIP, `-test`: both), and the
 collector refuses any other installer; `RELEASE_PACKAGES=all|rpm-only` overrides
 this. Every installer carries the same `YY.M.N` version
 (see [versioning](versioning.md)). These collection
@@ -82,7 +82,7 @@ For McFlyConnect, the current Tauri filename patterns are:
 
 | Target | Source installer names |
 | --- | --- |
-| Windows x64 | `McFlyConnect_<version>_x64-setup.exe` and `McFlyConnect_<version>_x64_en-US.msi` |
+| Windows x64 | `McFlyConnect_<version>_x64-setup.exe`, `McFlyConnect_<version>_x64_en-US.msi` and `McFlyConnect_<version>_x64-portable.zip` (made by the workflow from `stage-portable`, not by Tauri) |
 | Linux x64 | `McFlyConnect_<version>_amd64.deb`, `McFlyConnect_<version>_amd64.AppImage` and `McFlyConnect-<version>-1.x86_64.rpm` |
 | macOS ARM64 | `McFlyConnect_<version>_aarch64.dmg` |
 | macOS x64 | `McFlyConnect_<version>_x64.dmg` |
