@@ -88,6 +88,7 @@ export function defaultServiceIconId(protocol: string): string | null {
     case "VNC": return "remote-access/remote-desktop";
     case "TELNET": return "network/router";
     case "SERIAL": return "network/patch-panel";
+    case "WEB": return "servers/web-server";
     default: return null;
   }
 }

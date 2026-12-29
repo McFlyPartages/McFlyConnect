@@ -2659,6 +2659,8 @@ name = "mcflyconnect"
 version = "26.12.1-win.1"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
+ "gio",
  "libc",
  "mcflyconnect-core",
  "mcflyconnect-network",
@@ -2679,6 +2681,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tempfile",
@@ -2687,6 +2690,9 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+ "webkit2gtk",
+ "webview2-com",
+ "windows-core",
  "windows-sys 0.61.2",
  "zeroize",
 ]

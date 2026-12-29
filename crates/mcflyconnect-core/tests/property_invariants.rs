@@ -15,6 +15,7 @@ fn ssh_session(
     server_alive_interval: Option<u64>,
 ) -> SessionRecord {
     SessionRecord {
+        web_profile: None,
         icon: None,
         id: SessionId::new(),
         name,
